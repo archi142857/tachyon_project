@@ -1,18 +1,41 @@
 // 그림 테마(태양계 · 오선지 · 뉴모피즘)의 고리가 같이 쓰는 것: 좌표 · 호 · 시각 글자 · 누르는 띠 · 틀(svg + 가운데 글자 칸).
 // 모든 고리가 지키는 '고리 약속'(web/design/README.md)은 여기서 정한다. 고리 파일은 그림만 다르게 그린다.
 // 앱(DayRing.jsx)과 시안 쪽(web/design)이 같은 파일을 쓴다. svg 이름은 'art'(앱의 .ring 규칙이 그림에 번지지 않게).
-import { useEffect, useState } from 'react';
 import './art.css';
 export { WAKE, hm } from '../../slots.js';
-export { ringRuns } from '../DayRing.jsx'; // 붙은 일정 가르기(seps)는 앱 기본 고리와 같은 계산
 
 export const VIEW = '-136 -136 272 272'; // 앱 고리와 같은 크기
-export const MID_FREE = 56; // 가운데 글자 칸: 이 반지름 안에는 진한 그림을 두지 않는다
 const HIT = 86; // 누르는 띠의 가운데 반지름(앱 DayRing의 MID와 거의 같다)
 
 // timetable → 수업, ics · memo → 내 일정, slot → 할 일을 넣어 본 자리
 export const look = (kind) => (kind === 'timetable' ? 'class' : kind === 'slot' ? 'slot' : 'mine');
 export const KIND_NAME = { class: '수업', mine: '내 일정', slot: '할 일 추천 시간' };
+
+// 붙은 일정 가르기(앱 기본 고리 DayRing과 같은 계산, 사람 11-13 "분간이 안 됨"). TOUCH분보다 가까우면 이어져 보인다.
+// 여기에 둔다: DayRing.jsx에서 가져오면 DayRing이 이 폴더의 고리를 부르니 서로 부르는 import가 된다(고리 파일 맨 위에서 이 파일 값을 쓰면 앱이 멈춤).
+//  - seps: 뒤 구간이 시작하는 분(앞 구간과 겹치면 앞 구간이 끝나는 분). 앞 구간 안에 다 들어간 구간은 건너뛴다.
+//  - alt: 같은 겉모양(look)끼리 붙어 있으면 번갈아 속을 뒤집어 그릴 구간 key
+const TOUCH = 30;
+function runs(list, onTouch) {
+  let last = null;
+  for (const c of [...list].sort((x, y) => x.from - y.from || x.to - y.to)) {
+    if (last && c.to <= last.to) continue;
+    if (last && c.from - last.to < TOUCH) onTouch(last, c);
+    last = c;
+  }
+}
+export function ringRuns(arcs) {
+  const seps = [];
+  runs(arcs, (p, c) => seps.push(Math.max(c.from, p.to)));
+  const alt = new Set();
+  for (const k of new Set(arcs.map((a) => look(a.kind)))) {
+    runs(
+      arcs.filter((a) => look(a.kind) === k),
+      (p, c) => !alt.has(p.key) && alt.add(c.key),
+    );
+  }
+  return { alt, seps };
+}
 
 export const f1 = (v) => Number(v).toFixed(1);
 
@@ -49,6 +72,13 @@ export function radial(r1, r2, min) {
   return { x1: f1(x1), y1: f1(y1), x2: f1(x2), y2: f1(y2) };
 }
 
+/** 네 갈래로 반짝이는 별 모양(크기 s, 허리 k) — 고리 별(태양계)과 화면 뒤 별(Backdrop) */
+export function sparkle(s, k = 0.14) {
+  const a = f1(s);
+  const b = f1(s * k);
+  return `M0 -${a}L${b} -${b}L${a} 0L${b} ${b}L0 ${a}L-${b} ${b}L-${a} 0L-${b} -${b}Z`;
+}
+
 /** 같은 열쇠면 같은 수가 나오는 0~1 난수(그릴 때마다 별·새 자리가 바뀌지 않게) */
 export function seeded(key) {
   let h = 2166136261;
@@ -63,20 +93,6 @@ export function seeded(key) {
 
 /** 지난 일정 'past' · 지금 걸친 일정 'now' · 앞으로 '' */
 export const when = (a, nowMin) => (a.to <= nowMin ? 'past' : a.from <= nowMin ? 'now' : '');
-
-/** 움직임을 멈출지: 기기의 '동작 줄이기' 또는 시안 쪽의 '움직임 끄기'(html[data-still]) */
-export function useStill() {
-  const read = () =>
-    typeof window !== 'undefined' &&
-    (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.still === '1');
-  const [still, setStill] = useState(read);
-  useEffect(() => {
-    const mo = new MutationObserver(() => setStill(read()));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-still'] });
-    return () => mo.disconnect();
-  }, []);
-  return still;
-}
 
 const gap = (a, b) => Math.abs(((((a - b) % 1440) + 1440 + 720) % 1440) - 720); // 하루 둘레 위 두 분 사이(0~720)
 

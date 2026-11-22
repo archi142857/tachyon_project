@@ -29,6 +29,13 @@ export default function WidgetGrid({ wide, layout, order, editing, onSwap, child
     if (!on) {
       setPicked(null);
       setOver(null);
+      // 끄는 중에 배치 바꾸기가 꺼지면(손잡이가 사라져 손 뗌을 못 받는다) 끈 카드를 제자리로
+      const d = drag.current;
+      drag.current = null;
+      if (d?.moved) {
+        d.el.style.transition = '';
+        d.el.style.transform = '';
+      }
     }
   }, [on]);
 
@@ -80,6 +87,7 @@ export default function WidgetGrid({ wide, layout, order, editing, onSwap, child
     if (!d.moved && Math.hypot(dx, dy) < 6) return;
     if (!d.moved) {
       d.moved = true;
+      d.el.style.transition = 'none'; // 끄는 동안은 손을 바로 따라오게(.card의 transform 전환을 끈다 — 놓으면 FLIP · 제자리 미끄러짐이 다시 정한다)
       setPicked({ id: d.id, by: 'drag' });
     }
     d.el.style.transform = `translate(${dx}px, ${dy}px)`;
@@ -106,18 +114,36 @@ export default function WidgetGrid({ wide, layout, order, editing, onSwap, child
       d.el.addEventListener('transitionend', () => (d.el.style.transition = ''), { once: true });
     }
   }
+  // 끄는 중 Esc = 손 뗌 취소(놓지 않고 제자리로). 끌 때는 초점이 칸 밖(대개 body)이라 창에서 먼저 받는다
+  useEffect(() => {
+    if (picked?.by !== 'drag') return undefined;
+    const esc = (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      up(e, true);
+    };
+    window.addEventListener('keydown', esc, true);
+    return () => window.removeEventListener('keydown', esc, true);
+  }, [picked]);
+  // ← · → = 앞 · 뒤 칸과 바꾸기(↑ · ↓는 배치마다 화면 위아래와 어긋나 받지 않는다). 집기를 푸는 Esc는 아래 격자 div 한 곳에서 받는다
   function key(e, id) {
-    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (step) {
       e.preventDefault();
       const j = order.indexOf(id) + step;
       if (j >= 0 && j < order.length) swap(id, order[j]);
-      else setSay(step < 0 ? '맨 앞 칸이에요' : '맨 뒤 칸이에요');
-    } else if (e.key === 'Escape' && picked) {
-      e.preventDefault();
-      e.stopPropagation();
-      setPicked(null);
+      else {
+        setSay(''); // 같은 말을 또 해도 다시 읽히게 비웠다가 다음 틀에 넣는다
+        requestAnimationFrame(() => setSay(step < 0 ? '맨 앞 칸이에요' : '맨 뒤 칸이에요'));
+      }
     }
+  }
+  // 집기를 푼다. 누른 '여기에 놓기'가 사라져 초점이 빠졌으면 그 위젯 손잡이로(키보드로 이어 옮기게)
+  function letGo(id) {
+    setPicked(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) gridRef.current?.querySelector(`.card[data-widget="${id}"] .widget-grip`)?.focus();
+    });
   }
 
   const widget = (id) => {
@@ -155,8 +181,9 @@ export default function WidgetGrid({ wide, layout, order, editing, onSwap, child
       data-layout={wide ? layout : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && picked) {
+          e.preventDefault();
           e.stopPropagation();
-          setPicked(null);
+          letGo(picked.id);
         }
       }}
     >
@@ -173,7 +200,7 @@ export default function WidgetGrid({ wide, layout, order, editing, onSwap, child
         order
           .filter((w) => w !== picked.id)
           .map((w) => (
-            <button key={w} type="button" className="drop-zone tap" style={{ gridArea: slots[w] }} onClick={() => (swap(picked.id, w), setPicked(null))}>
+            <button key={w} type="button" className="drop-zone tap" style={{ gridArea: slots[w] }} onClick={() => (swap(picked.id, w), letGo(picked.id))}>
               여기에 놓기<span className="sr-only">: {WIDGET_NAME[w]} 자리</span>
             </button>
           ))}

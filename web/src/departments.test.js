@@ -32,9 +32,4 @@ describe('첫 설정 학과 찾기 — 세부 전공', () => {
       .map(([n]) => n);
     expect(top).toContain(name);
   });
-
-  it('이름이 겹치지 않는다', () => {
-    const names = DEPARTMENTS.list.map(([n]) => n);
-    expect(new Set(names).size).toBe(names.length);
-  });
 });

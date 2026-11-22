@@ -1,6 +1,6 @@
 /* 테마: 화면 구조는 그대로 두고 색·모서리·글꼴 값 묶음만 바꾼다.
-   기본 테마(바우하우스)의 값은 styles.css 맨 위에 있고, 여기에는 나머지 테마가 블록 하나씩 있다.
-   새 테마 = 블록 하나를 더하고 themes.js의 BUILT_IN에 이름을 적는다(docs/tachyon/디자인/테마_만드는_법.md).
+   기본 테마(바우하우스)의 값은 styles.css 맨 위에 있고, 여기에는 나머지 테마가 블록 하나씩 있다(실제 화면의 입자 둘은 nine.css가 9판 --t 값으로 덮는다).
+   새 테마 = 블록 하나 + themes.js BUILT_IN 이름 + index.html 첫 칠 표 + calendar1120.css 일정 색(필요하면 polish1121.css ②) — 차례는 docs/tachyon/디자인/테마_만드는_법.md 2절.
    글자와 바탕의 대비는 themes.test.js가 잰다(npm test). html[…]은 실제 화면, […]은 테마 고르기 창의 색 견본이다. */
 
 /* 입자 밤: 검은 바탕에 보라·청록 (팀원 시연 9판의 어두운 쪽) */
@@ -16,7 +16,7 @@ html[data-theme='입자 밤'], [data-theme='입자 밤'] {
   --ev-class: #2a2466; --ev-ics: #0f4a41; --ev-memo: #5a2440;
   --snack-bg: #f2f1f7; --snack-text: #0b0b0e; --snack-action: #5f49dc;
   --scrim: #000000a6; --shadow: 0 8px 24px #000000a6;
-  --r-chip: 6px; --r-postit: 8px; --r-card: 16px; --r-btn: 12px; --r-bubble: 14px; --r-sheet: 20px;
+  --r-chip: 9px; --r-postit: 8px; --r-card: 26px; --r-btn: 10px; --r-bubble: 14px; --r-sheet: 26px;
   --map-bg: #0f0f14; --map-dot: #2c2b38; --map-halo: #040406; --map-route: #8f7bff; --map-pin: #8f7bff; --map-pin-text: #0b0714; --map-label: #d6d3e4;
   --mark-class: #8f7bff; --mark-task: #f5c84c; --ev-mine-line: transparent;
   --together: #5ad6a8; --together-bg: #10342a;
@@ -36,9 +36,9 @@ html[data-theme='입자 낮'], [data-theme='입자 낮'] {
   --ev-class: #d9d2fb; --ev-ics: #bfe9df; --ev-memo: #f8cfd6;
   --snack-bg: #1d1b22; --snack-text: #fcf9f3; --snack-action: #c3b9ff;
   --scrim: #1d1b2266; --shadow: 0 8px 24px #1d1b2224;
-  --r-chip: 6px; --r-postit: 8px; --r-card: 16px; --r-btn: 12px; --r-bubble: 14px; --r-sheet: 20px;
+  --r-chip: 9px; --r-postit: 8px; --r-card: 26px; --r-btn: 10px; --r-bubble: 14px; --r-sheet: 26px;
   --map-bg: #f1ede3; --map-dot: #d2ccbf; --map-halo: #ffffff; --map-route: #5f49dc; --map-pin: #5f49dc; --map-pin-text: #ffffff; --map-label: #3a3740;
-  --mark-class: #5f49dc; --mark-task: #f2c94c; --ev-mine-line: transparent;
+  --mark-class: #5f49dc; --mark-task: #a06c10; --ev-mine-line: transparent;
   --together: #1a7356; --together-bg: #def1e8;
   color-scheme: light;
 }
@@ -60,7 +60,7 @@ html[data-theme='태양계'], [data-theme='태양계'] {
   --ev-class: #4a3a1c; --ev-ics: #18284f; --ev-memo: #2c1f4f;
   --snack-bg: #e8ecff; --snack-text: #0c1330; --snack-action: #7a4f00;
   --scrim: #000000a6; --shadow: 0 12px 40px #00000066;
-  --r-chip: 6px; --r-postit: 8px; --r-card: 6px; --r-btn: 999px; --r-bubble: 14px; --r-sheet: 10px;
+  --r-chip: 6px; --r-postit: 8px; --r-card: 2px; --r-btn: 999px; --r-bubble: 14px; --r-sheet: 10px;
   --font-head: 'Hahmlet Variable', 'Pretendard Variable', Pretendard, serif;
   --map-bg: #0a1028; --map-dot: #283260; --map-halo: #050814; --map-route: #ffc94a; --map-pin: #ffc94a; --map-pin-text: #2a1600; --map-label: #c9cfe6;
   --mark-class: #f2c46b; --mark-task: #ffc94a; --ev-mine-line: #7fb0ff;
@@ -89,7 +89,7 @@ html[data-theme='오선지'], [data-theme='오선지'] {
   color-scheme: light;
 }
 
-/* 뉴모피즘: 따뜻한 점토 판 하나, 선 대신 빛과 그림자(볼록 = 칸 · 단추, 오목 = 입력 칸 · 고른 것). 테라코타 하나(11-19 새로) */
+/* 뉴모피즘: 따뜻한 점토 판 하나, 선 대신 빛과 그림자(볼록 = 칸 · 단추, 오목 = 입력 칸 · 고른 것). 테라코타 하나(11-19 새로). 제목 · 날짜 · 숫자도 프리텐다드(11-13 사람 정함, 없으면 바우하우스 Jost) */
 html[data-theme='뉴모피즘'], [data-theme='뉴모피즘'] {
   --bg: #ebe4da; --card: #ebe4da; --inset: #e4dcd1; --raised: #f1ebe3;
   --heading: #3a322a; --text: #3a322a; --text2: #574d42; --text3: #5c5247;
@@ -103,6 +103,7 @@ html[data-theme='뉴모피즘'], [data-theme='뉴모피즘'] {
   --snack-bg: #3a322a; --snack-text: #ffffff; --snack-action: #ffc2a8;
   --scrim: #3a322a66; --shadow: 10px 10px 24px #cdc1b1, -10px -10px 24px #fffaf2;
   --r-chip: 12px; --r-postit: 20px; --r-card: 30px; --r-btn: 999px; --r-bubble: 20px; --r-sheet: 32px;
+  --font-head: 'Pretendard Variable', Pretendard, sans-serif;
   --map-bg: #e4dcd1; --map-dot: #cdc1b1; --map-halo: #ebe4da; --map-route: #a8452a; --map-pin: #a8452a; --map-pin-text: #ffffff; --map-label: #574d42;
   --mark-class: #a8452a; --mark-task: #9a6a0c; --ev-mine-line: transparent;
   --together: #2f6b45; --together-bg: #d9eadc;

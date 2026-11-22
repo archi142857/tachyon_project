@@ -19,13 +19,13 @@
 .act-list { display: grid; gap: 10px; }
 @media (min-width: 900px) { .act-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .act-card { padding: 12px 14px 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.act-card.act-off { opacity: 0.72; }
+.act-card.act-off .act-title { color: var(--text2); } /* 조건이 안 맞는 카드: 통째로 흐리면 작은 글 대비가 모자라 제목만 옅게(까닭은 .act-why 글) */
 .act-top { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .act-top .grow, .act-actions .grow { flex: 1; }
 .act-due { font-size: 13px; font-weight: 600; color: var(--text2); white-space: nowrap; }
-.act-due.soon { color: light-dark(#c0392b, #ff6b5a); }
+.act-due.soon { color: var(--danger); }
 .act-star { width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--text2); font-size: 18px; line-height: 1; cursor: pointer; }
-.act-star[aria-pressed='true'] { color: light-dark(#d4a017, #ffd166); }
+.act-star[aria-pressed='true'] { color: color-mix(in srgb, var(--mark-task) 55%, var(--text)); } /* 노랑을 글 쪽으로 당겨 밝은 테마에서도 3:1 */
 .act-title { margin: 0; font-size: 16px; line-height: 22px; font-weight: 700; color: var(--heading, var(--text)); word-break: keep-all; overflow-wrap: anywhere; }
 .act-title a { color: inherit; text-decoration: none; }
 .act-title a:hover { text-decoration: underline; }
@@ -33,8 +33,8 @@
 .act-rows { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 10px; row-gap: 2px; font-size: 13px; line-height: 19px; }
 .act-rows dt { color: var(--text3, var(--text2)); }
 .act-rows dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
-.act-free { color: light-dark(#1e8e5a, #5fd39a); }
-.act-clash, .act-why { color: light-dark(#c0392b, #ff6b5a); }
+.act-free { color: var(--together); }
+.act-clash, .act-why { color: var(--danger); }
 .act-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 0 -8px; }
 .act-actions .btn-text { height: 36px; padding: 0 8px; font-size: 14px; }
 .act-actions .btn-text:disabled { color: var(--text3, var(--text2)); }
@@ -54,5 +54,5 @@
 .act-hidden li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-foot { margin: 4px 2px 0; font-size: 12px; line-height: 17px; color: var(--text3, var(--text2)); }
 
-/* 테두리 단추 모양의 바깥 링크(TtwSheet 'TT Wizard 졸업 요건 열기', 11-19) */
-a.btn-line { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; text-decoration: none; }
+/* 단추 모양의 바깥 링크(TtwSheet 'TT Wizard 졸업 요건 열기' 11-19, 연결 · AI · 로그인 단추) */
+a.btn, a.btn-text, a.btn-line { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; text-decoration: none; }

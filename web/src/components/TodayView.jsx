@@ -1,17 +1,16 @@
 // 오늘 화면: 오늘 타임라인 · 하루 고리 · 할 일을 한 번에 본다(넓은 화면은 타임라인 왼쪽, 고리 오른쪽 위, 할 일 오른쪽 아래. 폰은 고리 → 타임라인 → 할 일).
 // 고리의 색 구간이나 할 일 줄을 누르면 고리 · 타임라인 · 할 일이 같이 골라진다(sel = 'e일정 id' | 't할 일 id').
-// 타임라인은 굴리지 않고 하루가 한눈에 보이며, 누르면 주간 달력으로 간다(onWeek).
+// 타임라인은 하루가 한눈에 보이게 그리고(낮은 칸이면 카드 안에서 굴며 처음엔 지금 시각을 보인다), 누르면 주간 달력으로 간다(onWeek).
 // 옅은 점선 칸은 빈 시간에 할 일을 넣어 본 '추천 시간'이다(slots.js). 저장하지 않는다.
 import { useLayoutEffect, useRef, useState } from 'react';
-import { layoutDay } from '../layout.js';
+import { isAllDay, kindOf, layoutDay } from '../layout.js';
 import { dayEvents, daySlots, freeMinutes, hm } from '../slots.js';
 import { planLabel } from '../tasks.js';
-import { deadlineLabel, deadlineShort, minuteOfDay } from '../time.js';
-import { tint, useParticles } from '../themeName.js';
+import { daysUntil, deadlineShort, dueAt, minuteOfDay } from '../time.js';
+import { PARTICLE_THEMES, tint, useThemeName } from '../themeName.js';
 import DayRing from './DayRing.jsx';
 import { TaskRow } from './TasksCard.jsx';
 
-const kindOf = (ev) => (ev.source === 'timetable' || ev.source === 'memo' ? ev.source : 'ics');
 const parts = (min) => [[Math.floor(min / 60), '시간'], [min % 60, '분']].filter(([n]) => n);
 // 큰 숫자: 숫자는 크게, 단위는 작게('14시간 45분') — 모든 테마(단위 크기는 테마 몫)
 const bigSpan = (min) => (parts(min).length ? parts(min).map(([n, u]) => (
@@ -21,21 +20,23 @@ const bigSpan = (min) => (parts(min).length ? parts(min).map(([n, u]) => (
   </span>
 )) : '0분');
 
-// 할 일을 오늘 못 넣은 까닭
-function noSlot(task) {
-  if (!task.minutes) return '걸리는 시간을 넣으면 시간을 추천해요';
+// 할 일을 오늘 못 넣은 까닭(수업·자료 뒤면 시간을 넣어도 추천이 없으니 그것부터). dueToday = 오늘 마감이라 마감 전 자리만 찾았다
+function noSlot(task, dueToday) {
   if (task.ready === 0) return '수업·자료 뒤에 할 수 있어요';
+  if (!task.minutes) return '걸리는 시간을 넣으면 시간을 추천해요';
+  if (dueToday) return '마감 전에 넣을 빈 시간이 없어요';
   return '오늘은 넣을 빈 시간이 없어요';
 }
 
 // today = 오늘 0시(ISO), tasks = 화면에 보일 할 일(순서대로), total = 안 끝낸 할 일 수
 // widget(id) = 넓은 화면 위젯 칸(WidgetGrid): { slot, lifted, grip } — 없으면 지금 그대로. editing이면 타임라인 카드를 눌러도 달력으로 가지 않는다
 const card = (base, w) => `card ${base}${w.lifted ? ' lifted' : ''}`;
-// fixed = { 할 일 id: { from, to } } 오늘 '이 시간에 넣기'로 정한 것(taskLocal.js) — 자리를 다시 잡지 않고 '정함'으로 보인다
+// fixed = { 할 일 id: { from, to } } 오늘 '이 시간에 넣기'로 정한 것(taskLocal.js) — 자리를 다시 잡지 않고 '예정'으로 보인다
 // plans = { 할 일 id: { date, from?, to?, said? } } 하기로 한 날·때(taskLocal plan, 메모 '월요일 오전에 …', 11-15): 그날 전이면 오늘 자리를 안 잡고
 //   '내일 오전에 하기로 했어요', 그날이면 그때(from~to)에서 먼저 자리를 찾는다. todayKey = 'YYYY-MM-DD'
 // onTask(task, slot) = 할 일 바로 다루기 창(slot = 추천 자리, 없으면 null)
-export default function TodayView({ today, events, tasks, total, now, fixed = {}, plans = {}, todayKey = '', onDone, onEvent, onTask, onAll, onWeek, loose = [], onTidy, loading = false, widget = () => ({}), editing = false, layoutKey = '' }) {
+// failed = 일정 · 할 일 처음 받기를 못 함 → 할 일 칸에 한 줄 + [다시 시도](onRetry, 메모 칸과 같게)
+export default function TodayView({ today, events, tasks, total, now, fixed = {}, plans = {}, todayKey = '', onDone, onEvent, onTask, onAll, onWeek, loose = [], onTidy, loading = false, failed = false, onRetry, widget = () => ({}), editing = false, layoutKey = '' }) {
   const [sel, setSel] = useState(null);
   const w = { day: widget('day'), ring: widget('ring'), tasks: widget('tasks') };
   // 낮은 칸에서 타임라인이 카드 안에서 굴면(디자인 ②) 처음엔 지금 시각이 보이게 굴려 둔다
@@ -46,17 +47,21 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
     if (!box || !line || box.scrollHeight <= box.clientHeight + 1) return;
     box.scrollTop = Math.max(0, line.offsetTop - box.clientHeight / 3);
   }, [layoutKey, w.day.slot]);
-  const particles = useParticles(); // 입자 테마는 고리 그림과 그 설명 한 줄만 다르다(자리·기능은 모든 테마가 같다, 사람 11-15 16:52)
+  const theme = useThemeName();
+  const particles = PARTICLE_THEMES.has(theme); // 입자 테마는 고리 그림과 그 설명 한 줄만 다르다(자리·기능은 모든 테마가 같다, 사람 11-15 16:52)
   const nowMin = minuteOfDay(now);
   const busy = dayEvents(events, today);
-  // 종일 일정은 시간 칸이 없어 타임라인 위에 칩으로(11-21 — 오늘 화면에서 빠져 있었다)
+  // 종일 일정은 시간 칸이 없어 타임라인 위에 칩으로(11-21 — 오늘 화면에서 빠져 있었다). 0시~다음 날 0시 시각 일정도(dayEvents가 빼는 것과 같게)
   const t0 = new Date(today).getTime();
-  const allDay = events.filter((e) => e.all_day && Date.parse(e.start) <= t0 && Date.parse(e.end) > t0);
-  // 고리 가운데 셋째 줄: 지금 하는 일정 · 남은 시간, 없으면 다음 일정 · 몇 분 뒤(11-21 '지금 무엇을 · 다음은 무엇')
-  const span = (m) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`);
+  const allDay = events.filter((e) => (e.all_day || isAllDay(e)) && Date.parse(e.start) <= t0 && Date.parse(e.end) > t0);
+  // 처음 불러오는 동안 일정이 아직 없으면 하루가 다 빈 것처럼 보이지 않게(못 받았으면 지금처럼)
+  const waiting = loading && !failed && busy.length + allDay.length === 0;
+  // 고리 가운데 셋째 줄: 지금 하는 일정 · 남은 시간, 없으면 다음 일정 · 몇 분 뒤(11-21 '지금 무엇을 · 다음은 무엇').
+  // 길면 끝이 잘리니 때를 먼저: 지금 줄은 남은 시간을 이름 앞에, 다음 줄은 시작 시각이 이미 앞
+  const span = (m) => parts(m).map(([n, u]) => `${n}${u}`).join(' ') || '0분';
   const going = busy.find((b) => b.from <= nowMin && b.to > nowMin);
   const coming = busy.find((b) => b.from > nowMin);
-  const nextLine = going ? `지금 · ${going.ev.title} · ${span(going.to - nowMin)} 남음` : coming ? `다음 · ${hm(coming.from)} ${coming.ev.title} · ${span(coming.from - nowMin)} 뒤` : '';
+  const nextLine = going ? `지금 · ${span(going.to - nowMin)} 남음 · ${going.ev.title}` : coming ? `다음 · ${hm(coming.from)} ${coming.ev.title} · ${span(coming.from - nowMin)} 뒤` : '';
   // 타임라인의 일정 · 추천 칸을 누르면 그것이 바로 열린다(카드 빈 곳은 지금처럼 달력으로). 배치를 바꾸는 중에는 안 열린다
   const open = (fn) =>
     editing
@@ -65,38 +70,44 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
           role: 'button',
           tabIndex: 0,
           onClick: (e) => (e.stopPropagation(), fn()),
-          onKeyDown: (e) => e.key === 'Enter' && (e.stopPropagation(), fn()),
+          onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), e.stopPropagation(), fn()), // Space는 화면을 굴리지 않게
         };
   const later = (t) => plans[t.id] && plans[t.id].date > todayKey; // 다른 날 하기로 한 것
   const windowOf = (t) => (plans[t.id]?.date === todayKey && plans[t.id].from != null ? [plans[t.id].from, plans[t.id].to] : undefined);
-  // 정한 것·다른 날 하기로 한 것은 자리를 잡지 않고(정한 시간은 다른 할 일이 피한다), 오늘 하기로 한 때가 있으면 그때에서 먼저
-  const slots = daySlots(tasks.map((t) => (fixed[t.id] || later(t) ? { ...t, minutes: 0 } : { ...t, window: windowOf(t) })), [...busy, ...Object.values(fixed)], nowMin);
+  // 오늘 마감(아직 안 지남)이면 그 분까지만 넣을 수 있다, 아니면 1440
+  const dueBy = (t) => {
+    const due = t.due && dueAt(t.due);
+    return due && due > now && daysUntil(due, now) === 0 ? minuteOfDay(due) : 1440;
+  };
+  // 정한 것·다른 날 하기로 한 것은 자리를 잡지 않고(정한 시간은 다른 할 일이 피한다), 오늘 하기로 한 때가 있으면 그때에서 먼저.
+  // 마감 뒤에 끝나는 자리는 잡지 않는다(dueMin — 버린 자리를 다음 할 일이 쓸 수 있게 daySlots가 거른다)
+  const slots = daySlots(tasks.map((t) => (fixed[t.id] || later(t) ? { ...t, minutes: 0 } : { ...t, window: windowOf(t), dueMin: dueBy(t) })), [...busy, ...Object.values(fixed)], nowMin);
   const placed = tasks.map((task, i) => ({ task, slot: slots[i], key: `t${task.id}` })).filter((p) => p.slot);
 
   // 고를 수 있는 것 모두: 일정 + 넣어 본 자리
   const items = [
     ...busy.map(({ ev, from, to }) => ({ key: `e${ev.id}`, from, to, kind: kindOf(ev), title: ev.title, sub: ev.place, edit: () => onEvent(ev) })),
-    ...placed.map(({ task, slot, key }) => ({ key, from: slot[0], to: slot[1], kind: 'slot', title: task.title, sub: `추천 시간 · ${deadlineLabel(task.due, now)}`, edit: () => onTask(task, slot) })),
+    ...placed.map(({ task, slot, key }) => ({ key, from: slot[0], to: slot[1], kind: 'slot', title: task.title, sub: `추천 시간 · 마감 ${deadlineShort(task.due, now)}`, edit: () => onTask(task, slot) })),
   ];
   const picked = items.find((x) => x.key === sel);
   const pick = (key) => setSel((s) => (s === key ? null : key));
 
   // 타임라인 눈금: 모든 테마가 1시간마다, 9시(또는 더 이른 일정 · 지금)부터 20시(또는 더 늦은 일정 · 지금)까지
+  const SHORT = 30; // 가장 낮은 칸(분): 짧은 일정도 이 높이로 그리고, 칸 나누기 · 끝 눈금도 이 길이로 센다(주간 달력처럼, 11-20)
   const first = Math.min(9, ...items.map((x) => Math.floor(x.from / 60)), Math.floor(nowMin / 60));
-  const last = Math.max(20, ...items.map((x) => Math.ceil(x.to / 60)), Math.ceil((nowMin + 1) / 60));
-  const step = 1;
+  const last = Math.max(20, ...items.map((x) => Math.ceil(Math.min(1440, Math.max(x.to, x.from + SHORT)) / 60)), Math.ceil((nowMin + 1) / 60));
   const top = (min) => `calc(var(--hour) * ${(min - first * 60) / 60})`;
-  const box = (from, to) => ({ top: `calc(${top(from)} + 1px)`, height: `calc(var(--hour) * ${Math.max(to - from, 30) / 60} - 2px)` });
+  const box = (from, to) => ({ top: `calc(${top(from)} + 1px)`, height: `calc(var(--hour) * ${Math.max(to - from, SHORT) / 60} - 2px)` });
 
   return (
     <>
-      {/* 카드 빈 곳을 누르면 달력으로 간다. 키보드로는 머리의 '달력' 단추(누름이 카드로 올라온다) */}
-      <section ref={dayRef} className={card('day', w.day)} data-slot={w.day.slot} data-widget={w.day.slot && 'day'} aria-label="오늘 타임라인" onClick={editing ? undefined : onWeek}>
+      {/* 카드 빈 곳을 누르면 달력으로 간다. 키보드로는 머리의 '달력' 단추(누름이 카드로 올라온다, 배치를 바꾸는 중엔 꺼 둔다) */}
+      <section ref={dayRef} className={card('day', w.day)} data-slot={w.day.slot} data-widget={w.day.slot && 'day'} aria-label="오늘 일정" onClick={editing ? undefined : onWeek}>
         {w.day.grip}
         <div className="tasks-head">
           <h2 className="card-title">오늘 일정</h2>
-          <span className="tag num">{busy.length + allDay.length}</span>
-          <button type="button" className="btn-text">
+          {!waiting && <span className="tag num">{busy.length + allDay.length}</span>}
+          <button type="button" className="btn-text" disabled={editing}>
             달력
           </button>
         </div>
@@ -112,18 +123,18 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
         )}
         {/* 하루 전체가 --day-h 높이에 들어가게 한 시간 높이를 나눈다 */}
         <div className="cal-grid one" style={{ '--hour': `calc(var(--day-h) / ${last - first})`, height: 'var(--day-h)' }}>
-          {Array.from({ length: (last - first) / step - 1 }, (_, i) => (
-            <div key={i} className="hline" style={{ top: `calc(var(--hour) * ${(i + 1) * step})` }} aria-hidden="true" />
+          {Array.from({ length: last - first - 1 }, (_, i) => (
+            <div key={i} className="hline" style={{ top: `calc(var(--hour) * ${i + 1})` }} aria-hidden="true" />
           ))}
           <div className="hours" aria-hidden="true">
-            {Array.from({ length: (last - first) / step }, (_, i) => (
-              <span key={i} className="num" style={{ top: i === 0 ? '2px' : `calc(var(--hour) * ${i * step} - 8px)` }}>
-                {first + i * step}
+            {Array.from({ length: last - first }, (_, i) => (
+              <span key={i} className="num" style={{ top: i === 0 ? '2px' : `calc(var(--hour) * ${i} - 8px)` }}>
+                {first + i}
               </span>
             ))}
           </div>
           <div className="col">
-            {layoutDay(busy.map((b) => b.ev)).map(({ ev, col, cols }) => {
+            {layoutDay(busy.map((b) => b.ev), SHORT * 60000).map(({ ev, col, cols }) => {
               const { from, to } = busy.find((b) => b.ev === ev);
               const key = `e${ev.id}`;
               return (
@@ -133,9 +144,6 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
                   style={{ ...box(from, to), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, '--c': tint(ev.title) }}
                   {...open(() => onEvent(ev))}
                 >
-                  <span className="sr-only">
-                    {hm(from)}–{hm(to)},{' '}
-                  </span>
                   {ev.title}
                   <span className="place">{[ev.place, `${hm(from)} – ${hm(to)}`].filter(Boolean).join(' · ')}</span>
                   {ev.important ? <span className="sr-only">, 중요</span> : null}
@@ -177,8 +185,8 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
             </>
           ) : (
             <>
-              <span className="mid-sub">오늘 남은 빈 시간</span>
-              <strong className="mid-big num">{bigSpan(freeMinutes(busy, nowMin))}</strong>
+              <span className="mid-sub">{waiting ? '불러오는 중…' : '오늘 남은 빈 시간'}</span>
+              {!waiting && <strong className="mid-big num">{bigSpan(freeMinutes(busy, nowMin))}</strong>}
               {nextLine && <span className="mid-sub mid-next">{nextLine}</span>}
             </>
           )}
@@ -186,14 +194,14 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
         {picked ? (
           <div className="ring-key">
             <button type="button" className="btn-text" onClick={picked.edit}>
-              고치기
+              자세히
             </button>
             <button type="button" className="btn-text quiet" onClick={() => setSel(null)}>
               고르기 풀기
             </button>
           </div>
         ) : particles ? (
-          <p className="ring-cap">한 바퀴 = 오늘 0–24시 · 색 = 수업과 일정 · 옅은 구간 = 할 일 추천 시간 · 흰 입자 = 지금 · 바깥 점 = 아직 정리 안 된 메모</p>
+          <p className="ring-cap">한 바퀴 = 오늘 0–24시 · 색 = 수업과 일정 · 옅은 구간 = 할 일 추천 시간 · {theme === '입자 낮' ? '검은' : '흰'} 입자 = 지금 · 바깥 점 = 아직 정리 안 된 메모</p>
         ) : (
           <p className="ring-key">
             <span>
@@ -226,11 +234,21 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
             </button>
           )}
         </div>
-        {tasks.length === 0 && <p className="empty">{loading ? '불러오는 중…' : '남은 할 일이 없어요. 아래 메모 칸에 ‘금요일까지 과제’처럼 적어 보세요.'}</p>}
+        {tasks.length === 0 && (
+          <p className="empty">
+            {failed ? '일정 · 할 일을 불러오지 못했어요. 잠시 후 다시 시도해 주세요' : loading ? '불러오는 중…' : total > 0 ? '오늘 할 일은 모두 미뤘어요. 전체 목록에서 볼 수 있어요.' : '남은 할 일이 없어요. 아래 메모 칸에 ‘금요일까지 과제’처럼 적어 보세요.'}
+            {failed && onRetry && (
+              <button type="button" className="btn-text" onClick={onRetry}>
+                다시 시도
+              </button>
+            )}
+          </p>
+        )}
         {tasks.map((task, i) => {
           const key = `t${task.id}`;
+          // 끝내기 체크는 고르기가 아니다(끝낸 할 일이 골라진 채 남지 않게). 추천 칸이 없어진 할 일은 골라진 것으로 안 보인다
           return (
-            <div key={key} className={sel === key ? 'pick on' : 'pick'} onClick={slots[i] ? () => setSel(key) : undefined}>
+            <div key={key} className={picked?.key === key ? 'pick on' : 'pick'} onClick={slots[i] ? (e) => e.target.type !== 'checkbox' && setSel(key) : undefined}>
               <TaskRow task={task} now={now} onDone={onDone} onEdit={(t) => onTask(t, slots[i])} />
               {fixed[task.id] ? (
                 <p className="slot-note fixed num">예정 {hm(fixed[task.id].from)}–{hm(fixed[task.id].to)}</p>
@@ -242,7 +260,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
                   <span className="tag suggest">추천</span> {hm(slots[i][0])}–{hm(slots[i][1])} 어때요?
                 </button>
               ) : (
-                <p className="slot-note num">{noSlot(task)}</p>
+                <p className="slot-note num">{noSlot(task, dueBy(task) < 1440)}</p>
               )}
             </div>
           );

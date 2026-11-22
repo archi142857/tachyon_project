@@ -1,8 +1,11 @@
 // 월 달력(11-11 사람 "달력이 왜 3주만 보이는지.. 전체 다 보여야지"): 그 달 1일이 든 주 월요일부터 6주.
 // 칸마다 날짜 · 밀도 고리 · 마감(시각 먼저) · 일정 몇 개, 넘치면 '+N'. 칸을 누르면 그날부터 주간 달력으로.
+// 앞날부터 이어지는 일정은 시작 대신 '~끝 시각'(그날 끝나면), 더 이어지면 시각 없이.
 // 모든 테마가 같은 칸(사람 11-15 16:52, 기본 테마 기준): 날짜 · 밀도 고리 · 시각 붙은 줄, 오늘 칸 밑에 하루가 얼마나 지났는지 한 줄(예전 입자 9판 .dp).
-import { endOf, isAllDay } from '../layout.js';
-import { WEEKDAYS, addDays, dayStart, dayStartKst, hhmm, kst, minuteOfDay, monthGrid, sameDay } from '../time.js';
+import { useMemo } from 'react';
+import { hoursText } from '../density.js';
+import { endOf, isAllDay, kindOf } from '../layout.js';
+import { WEEKDAYS, addDays, dayStart, dayStartKst, dueAt, hhmm, kst, minuteOfDay, monthGrid, sameDay } from '../time.js';
 import DensityRing from './DensityRing.jsx';
 import Icon from './Icon.jsx';
 import { tint } from '../themeName.js';
@@ -14,16 +17,19 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
   const t = kst(now);
   const isCurrent = anchor.y === t.y && anchor.m === t.m;
 
+  // 일정 · 할 일은 바뀔 때만 한 번 읽어 시작순으로 둔다(42칸마다 다시 읽고 정렬하지 않게)
+  const evs = useMemo(() => events.map((e) => ({ e, s: Date.parse(e.start), end: endOf(e) })).sort((a, b) => a.s - b.s), [events]);
+  const dues = useMemo(() => tasks.filter((x) => x.due).map((x) => ({ x, at: dueAt(x.due).getTime() })), [tasks]); // 날짜만 마감은 그날 23:59(바로 읽으면 9:00)
+
   const linesOf = (day) => {
     const d0 = dayStart(day).getTime();
     const d1 = addDays(day, 1).getTime();
-    const deadlines = tasks
-      .filter((x) => x.due && Date.parse(x.due) >= d0 && Date.parse(x.due) < d1)
-      .map((x) => ({ key: `t${x.id}`, kind: 'deadline', text: x.title, time: hhmm(x.due) }));
-    const dayEvents = events
-      .filter((e) => Date.parse(e.start) < d1 && endOf(e) > d0)
-      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
-      .map((e) => ({ key: `e${e.id}`, kind: isAllDay(e) ? 'allday' : e.source === 'timetable' || e.source === 'memo' ? e.source : 'ics', text: e.title, time: isAllDay(e) ? null : hhmm(e.start) }));
+    const deadlines = dues
+      .filter(({ at }) => at >= d0 && at < d1)
+      .map(({ x, at }) => ({ key: `t${x.id}`, kind: 'deadline', text: x.title, time: hhmm(at) }));
+    const dayEvents = evs
+      .filter(({ s, end }) => s < d1 && end > d0)
+      .map(({ e, s, end }) => ({ key: `e${e.id}`, kind: isAllDay(e) ? 'allday' : kindOf(e), text: e.title, time: isAllDay(e) ? null : s >= d0 ? hhmm(s) : end < d1 ? `~${hhmm(end)}` : null }));
     return [...deadlines, ...dayEvents];
   };
 
@@ -33,10 +39,24 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
         <h2 className="card-title num">
           {onJump ? (
             <>
-              <button type="button" className="cal-jump" title="날짜로 가기" onClick={(e) => e.currentTarget.nextSibling.showPicker?.()}>
+              {/* 고르기 창은 보는 달 1일에서 열고(value), 고른 뒤엔 다시 1일로 돌아가 같은 날도 또 고를 수 있다. showPicker가 없는 브라우저는 focus · click */}
+              <button
+                type="button"
+                className="cal-jump"
+                title="날짜로 가기"
+                onClick={(e) => {
+                  const el = e.currentTarget.nextSibling;
+                  try {
+                    el.showPicker();
+                  } catch {
+                    el.focus();
+                    el.click();
+                  }
+                }}
+              >
                 {anchor.y}년 {anchor.m}월
               </button>
-              <input type="date" className="sr-only" tabIndex={-1} aria-label="날짜로 가기" onChange={(e) => e.target.value && onJump(dayStartKst(e.target.value))} />
+              <input type="date" className="sr-only" tabIndex={-1} aria-label="날짜로 가기" value={`${anchor.y}-${String(anchor.m).padStart(2, '0')}-01`} onChange={(e) => e.target.value && onJump(dayStartKst(e.target.value))} />
             </>
           ) : (
             `${anchor.y}년 ${anchor.m}월`
@@ -67,6 +87,8 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
           const shown = lines.slice(0, MAX_LINES);
           const out = p.m !== anchor.m;
           const today = sameDay(day, now);
+          const d = density(day);
+          const busy = d ? d.eventMin + d.taskMin + d.over : 0;
           return (
             <button
               key={day.toISOString()}
@@ -74,16 +96,17 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
               className={`mcell${out ? ' out' : ''}${today ? ' today' : ''}${!today && day < new Date(now) ? ' past' : ''}`}
               onClick={() => onDay(day)}
             >
-              {/* 이름 = 화면 읽기용 날짜 한 줄 + 보이는 글자(보이는 글자가 이름 안에 있어야 한다) */}
-              <span className="sr-only">{`${p.m}월 ${p.d}일 ${WEEKDAYS[p.wd]}요일, ${lines.length ? `${lines.length}개` : '비어 있음'}, 그 주 보기. `}</span>
+              {/* 이름 = 화면 읽기용 날짜 한 줄(오늘 · 밀도 고리 몫 포함) + 보이는 글자(보이는 글자가 이름 안에 있어야 한다). 누르면 그날부터 주간 달력 */}
+              <span className="sr-only">{`${today ? '오늘, ' : ''}${p.m}월 ${p.d}일 ${WEEKDAYS[p.wd]}요일, ${lines.length ? `일정 · 마감 ${lines.length}개` : '일정 · 마감 없음'}${busy ? `, ${hoursText(busy)}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}, 이 날부터 보기. `}</span>
               <span className="mtop">
                 <span className="mdn num" aria-hidden="true">
                   {p.d}
                 </span>
-                <DensityRing day={density(day)} size={18} />
+                <DensityRing day={d} size={18} />
               </span>
               {shown.map((l) => (
                 <span key={l.key} className={`mline ${l.kind}`} style={{ '--c': tint(l.text) }}>
+                  {l.kind === 'deadline' && <span className="sr-only">마감 </span>}
                   {l.time && <b className="num">{l.time}</b>} {l.text}
                 </span>
               ))}

@@ -3,7 +3,7 @@ import { normalizeEvent, popupToEvent } from './api.js';
 import { eventToForm, formToEvent, formToPopup, popupToForm } from './components/EventForm.jsx';
 import { subjectOf } from './components/TaskList.jsx';
 import { cleanPrefs } from './prefs.js';
-import { examplePopup, makeExample } from './example.js';
+import { applyExampleTidy, examplePopup, makeExample } from './example.js';
 import { endOf, hourRange, isAllDay, layoutDay } from './layout.js';
 import { FEEDS, detectFeed, feedResult, normalizeIcs, resultLine, unsavedErrors } from './setup.js';
 import { CROWDED, dueThisWeek, minutesLabel, readyLabel, slackLabel, topThree } from './tasks.js';
@@ -59,6 +59,7 @@ describe('캘린더 주소', () => {
     expect(normalizeIcs('etl', 'https://calendar.google.com/calendar/ical/x/private-y/basic.ics').error).toMatch('eTL');
     expect(normalizeIcs('google', 'https://calendar.google.com/calendar/ical/example%40gmail.com/private-EXAMPLE/basic.ics').url).toBeTruthy();
     expect(normalizeIcs('google', 'https://calendar.google.com/calendar/ical/example%40gmail.com/public/basic.ics').error).toMatch('비공개');
+    expect(normalizeIcs('google', 'https://calendar.google.com/calendar/ical/example%40gmail.com/basic.ics').error).toMatch('비공개 주소가 아니에요');
     expect(normalizeIcs('apple', 'https://example.com/published/2/EXAMPLE').error).toMatch('애플');
     expect(FEEDS.map((f) => f.key)).toEqual(['etl', 'google', 'apple']);
   });
@@ -77,6 +78,7 @@ describe('캘린더 주소', () => {
     expect(feedResult({ kind: 'google', set: true, count: 12, error: null }).text).toBe('일정 12개를 받았어요');
     expect(feedResult({ kind: 'apple', set: true, count: null, error: null }).text).toBe('받는 중이에요');
     expect(feedResult({ kind: 'etl', set: false })).toBeNull();
+    expect(feedResult({ kind: 'google', set: true, count: null, error: null, linked: true }).text).toBe('구글 캘린더 연결로 받고 있어요(이 주소로는 받지 않아요)');
     // 서버 문장은 그대로(멈춘 주소의 '다시 붙여 주세요'도 error에 들어 있다)
     const dead = '이 캘린더 주소가 더 이상 열리지 않아요. 캘린더에서 주소를 다시 복사해 붙여 주세요';
     expect(feedResult({ kind: 'apple', set: true, count: 5, error: dead, stopped: true })).toEqual({ ok: false, text: dead });
@@ -87,6 +89,11 @@ describe('캘린더 주소', () => {
     expect(resultLine({ kind: 'etl', ok: true, saved: true, tasks: 2, events: 3 }).text).toBe('과제 2개, 일정 3개를 찾았어요');
     expect(resultLine({ kind: 'google', ok: true, saved: true, tasks: 0, events: 12 }).text).toBe('일정 12개를 찾았어요');
     expect(resultLine({ kind: 'apple', ok: true, same: true, count: 7 }).text).toBe('일정 7개, 바뀐 것 없어요');
+    // 1분 안에 또 누름(recent): 받지 않았으니 '바뀐 것 없어요'가 아니다. 지난번이 실패였으면 그 서버 문장 그대로
+    expect(resultLine({ kind: 'apple', ok: true, same: true, recent: true, count: 7 }).text).toBe('방금 받아 봤어요. 1분 뒤에 다시 눌러 주세요');
+    expect(resultLine({ kind: 'apple', ok: false, same: true, recent: true, error: '주소가 열리지 않아요(404)' })).toEqual({ ok: false, text: '주소가 열리지 않아요(404)' });
+    expect(resultLine({ kind: 'google', ok: true, saved: true, linked: true }).text).toBe('구글 캘린더 연결로 받고 있어서 주소는 저장만 했어요');
+    expect(resultLine({ kind: 'naver', ok: true, saved: true, example: true }).text).toBe('예시라 네이버 계정을 저장하거나 받아 보지 않았어요');
     // 잠깐의 오류: 저장은 됐고 서버 문장 그대로
     const later = '응답이 늦어요 — 저장해 두고 15분 뒤에 다시 받아요';
     expect(resultLine({ kind: 'google', ok: false, saved: true, error: later })).toEqual({ ok: false, text: later });
@@ -109,12 +116,23 @@ describe('캘린더 주소', () => {
 describe('예시 팝업 흉내(서버 없을 때만, 서버와 같은 모양)', () => {
   it('내일 3시 301동 스터디 → 쓴 말 그대로 제목, 끝은 1시간(11-13 서버 · AI와 같게, 채운 칸은 guessed)', () => {
     expect(examplePopup('내일 3시 301동 스터디', now)).toEqual({ title: '스터디', date: '2026-11-10', time: '15:00', end_time: '16:00', place: '301동', by: 'rule', guessed: ['end_time'] });
-    expect(examplePopup('3시 스터디', now)).toMatchObject({ time: '15:00', end_time: '16:00', guessed: ['date', 'end_time'] });
+    expect(examplePopup('3시 스터디', now)).toMatchObject({ date: '2026-11-10', time: '15:00', end_time: '16:00', guessed: ['date', 'end_time'] }); // 날짜 없이 쓴 시각이 지났으면(16:55) 내일
+    expect(examplePopup('8시 스터디', now)).toMatchObject({ date: '2026-11-09', time: '20:00' }); // 때 말이 없으면 1~8시는 오후(서버 to24와 같게)
   });
 
   it('요일·반·오전, 시각을 모르면 ?', () => {
     expect(examplePopup('금요일 오전 10시 반 면담', now)).toMatchObject({ date: '2026-11-13', time: '10:30', title: '면담', place: '?' });
     expect(examplePopup('다음 주 월요일 회의', now)).toMatchObject({ date: '2026-11-16', time: '?', title: '회의' });
+    expect(examplePopup('내일 2시간 공부하기', now)).toMatchObject({ date: '2026-11-10', time: '?' }); // '2시간'은 시각이 아니다(서버와 같게)
+  });
+
+  it('시각 뒤 조사 · 시간 범위 · 저녁/밤(서버 3_memo_popup.js와 같게)', () => {
+    expect(examplePopup('내일 3시에 스터디', now)).toMatchObject({ title: '스터디', time: '15:00' });
+    expect(examplePopup('6시에 과제 제출', now)).toMatchObject({ kind: 'task', title: '과제 제출', time: '18:00' });
+    expect(examplePopup('토요일 알바 11시–3시', now)).toEqual({ title: '알바', date: '2026-11-14', time: '11:00', end_time: '15:00', place: '?', by: 'rule' }); // 끝을 썼으니 guessed 아님
+    expect(examplePopup('14:00~16:00 회의', now)).toMatchObject({ title: '회의', time: '14:00', end_time: '16:00' });
+    expect(examplePopup('밤 11시 통화', now)).toMatchObject({ title: '통화', time: '23:00' });
+    expect(examplePopup('저녁 8시 동아리', now)).toMatchObject({ title: '동아리', time: '20:00' });
   });
 
   it('할 일 메모는 할 일 팝업(마감은 날짜 말), 일정도 할 일도 아니면 팝업 없음', () => {
@@ -131,6 +149,20 @@ describe('예시 팝업 흉내(서버 없을 때만, 서버와 같은 모양)', 
     expect(ex.events.length).toBeGreaterThan(5);
     expect(ex.events[0].start).toBe('2026-11-09T10:00:00+09:00');
     expect(ex.user.setup_done).toBe(false);
+  });
+
+  it('토요일에 열어도 할 일 마감은 모두 앞으로, 다음 주 수업도 있다', () => {
+    const sat = fromKst(2026, 11, 14, 10, 0);
+    const ex = makeExample(sat);
+    expect(ex.tasks.filter((t) => Date.parse(t.due) <= sat.getTime())).toEqual([]);
+    expect(ex.events.some((e) => e.source === 'timetable' && e.start.startsWith('2026-11-17'))).toBe(true); // 다음 주 화요일
+  });
+
+  it('예시 이대로 정리하기 결과 글은 서버(4_night.js doneSummaryOf)와 같게', () => {
+    const ex = makeExample(now);
+    const note = ex.memos.find((m) => !m.handled);
+    expect(applyExampleTidy(ex, { memos: [{ id: note.id, task: false }] }).summary).toBe('메모 1개는 메모로 뒀어요');
+    expect(applyExampleTidy(ex, { memos: [{ id: note.id, task: false }] }).summary).toBe('새로 넣은 것은 없어요'); // 이미 다룬 메모
   });
 });
 
@@ -209,10 +241,11 @@ describe('달력 칸 배치', () => {
     expect(endOf(ev('a', 15, null)) - Date.parse(iso(2026, 11, 10, 15))).toBe(3600000);
   });
 
-  it('시간 축은 기본 9~20시, 일정 따라 늘어난다', () => {
+  it('처음 스크롤할 자리(hourRange)는 기본 9~20시, 일정 따라 늘어난다', () => {
     const start = weekStart(now);
     expect(hourRange(start, [ev('a', 10, 11)])).toEqual({ first: 9, last: 20 });
     expect(hourRange(start, [ev('a', 7, 8), ev('b', 21, 23)])).toEqual({ first: 7, last: 23 });
+    expect(hourRange(start, [{ id: 'n', title: 'n', start: iso(2026, 11, 10, 22), end: iso(2026, 11, 11, 1) }])).toEqual({ first: 9, last: 24 }); // 자정을 넘는 22~01시
   });
 });
 
@@ -228,6 +261,7 @@ describe('모임 시간표 후보(meet.js bestTimes)', () => {
       ['11:00', 2],
       ['12:00', 1],
     ]);
+    expect(best[0].end).toBe(at(11)); // 끝도 서버처럼 '…+09:00' 글자
   });
 });
 

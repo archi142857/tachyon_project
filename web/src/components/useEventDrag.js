@@ -2,10 +2,10 @@
 // 몸통을 끌면 옮기기(길이 그대로, 다른 날 칸으로도), 아래 끝 손잡이를 끌면 길이 바꾸기. 15분 눈금.
 // 마우스는 그냥 끌면 되고(4px 넘게 움직이면 끌기, 덜 움직이면 누름 = 열기), 손가락은 꾹 눌러(0.35초) 잡는다(11-21 원터치 — WeekCalendar).
 // now = true면 잡자마자 끄는 중(꾹 누른 뒤).
-// 놓으면 onDrop(ev, { day, from, to }) — day = 보이는 날 칸 번호, from·to = 그날 0시부터 분.
+// 놓으면 onDrop(ev, { day, from, to }) — day = 보이는 날 칸 번호, from·to = 그날 0시부터 분(자정을 넘는 일정의 to는 1440 넘게).
 import { useEffect, useRef, useState } from 'react';
 
-export const SNAP = 15;
+const SNAP = 15; // 15분 눈금
 
 // 손 위치 → 칸 번호와 분(눈금 맞추기 전). box = 날 칸들 전체의 화면 자리, first·last = 맨 위·맨 아래 시각(시)
 export function pointAt(x, y, box, n, first, last) {
@@ -14,15 +14,26 @@ export function pointAt(x, y, box, n, first, last) {
   return { day, min };
 }
 
-// 끄는 중 놓일 자리. grab = 처음 잡은 곳이 일정 시작에서 몇 분 아래였나
+// 날 칸들(왼쪽부터) 전체의 지금 화면 자리
+function boxOf(list) {
+  const a = list[0].getBoundingClientRect();
+  const b = list[list.length - 1].getBoundingClientRect();
+  return { left: a.left, top: a.top, width: b.right - a.left, height: a.height };
+}
+
+// 끄는 중 놓일 자리. grab = 처음 잡은 곳이 일정 시작에서 몇 분 아래였나.
+// 이미 자정을 넘는 일정(to > last시)은 끝이 다음 날로 넘어가도 된다 — 조금 끌었다고 그날 안으로 줄여 저장하지 않게.
+// 그 일정의 길이 손잡이는 그날 맨 아래에 있으니, 맨 아래에 그대로 두면 원래 끝 그대로.
 export function dropTarget(mode, at, item, first, last) {
   const snap = (m) => Math.round(m / SNAP) * SNAP;
+  const over = item.to > last * 60;
   if (mode === 'resize') {
-    const to = Math.min(last * 60, Math.max(item.from + SNAP, snap(at.min)));
+    const end = snap(at.min);
+    const to = over && end >= last * 60 ? item.to : Math.min(last * 60, Math.max(item.from + SNAP, end));
     return { day: item.day, from: item.from, to };
   }
   const len = item.to - item.from;
-  const from = Math.min(last * 60 - Math.min(len, (last - first) * 60), Math.max(first * 60, snap(at.min - item.grab)));
+  const from = Math.min(over ? last * 60 - SNAP : last * 60 - Math.min(len, (last - first) * 60), Math.max(first * 60, snap(at.min - item.grab)));
   return { day: at.day, from, to: from + len };
 }
 
@@ -32,6 +43,9 @@ export default function useEventDrag({ cols, n, first, last, onDrop }) {
   const [ghost, setGhost] = useState(null);
   const st = useRef(null);
   const ate = useRef(false); // 끌고 난 뒤 따라오는 click 하나는 먹는다(고치기 창이 뜨지 않게)
+  // 놓을 때는 지금 그림의 onDrop으로 — 끄는 중에 굴려 칸을 다시 그려도(WeekCalendar anchor) 칸 번호가 놓은 날을 가리키게
+  const dropRef = useRef(onDrop);
+  dropRef.current = onDrop;
 
   const stop = () => {
     const s = st.current;
@@ -40,6 +54,7 @@ export default function useEventDrag({ cols, n, first, last, onDrop }) {
     window.removeEventListener('pointerup', s.up);
     window.removeEventListener('pointercancel', s.cancel);
     window.removeEventListener('touchmove', s.block);
+    window.removeEventListener('scroll', s.scroll, true);
     st.current = null;
     setGhost(null);
   };
@@ -49,41 +64,49 @@ export default function useEventDrag({ cols, n, first, last, onDrop }) {
     if (e.button > 0 || !onDrop) return;
     const list = cols();
     if (!list.length) return;
-    const a = list[0].getBoundingClientRect();
-    const b = list[list.length - 1].getBoundingClientRect();
-    const box = { left: a.left, top: a.top, width: b.right - a.left, height: a.height };
-    const at0 = pointAt(e.clientX, e.clientY, box, n, first, last);
-    const s = { item: { ...item, grab: at0.min - item.from }, mode, box, x0: e.clientX, y0: e.clientY, on: false, last: null };
+    stop(); // 끝나지 않은 앞 끌기(놓기를 못 받았거나 다른 손가락)는 먼저 치운다 — 남은 리스너가 옛 일정을 다시 놓지 않게
+    const at0 = pointAt(e.clientX, e.clientY, boxOf(list), n, first, last);
+    const s = { id: e.pointerId, item: { ...item, grab: at0.min - item.from }, mode, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false, last: null };
     const activate = () => {
       s.on = true;
       navigator.vibrate?.(8);
       setGhost({ id: item.ev.id, day: item.day, from: item.from, to: item.to });
     };
-    s.move = (m) => {
-      const far = Math.hypot(m.clientX - s.x0, m.clientY - s.y0);
-      if (!s.on) {
-        if (far < 4) return;
-        activate();
-      }
-      const to = dropTarget(mode, pointAt(m.clientX, m.clientY, s.box, n, first, last), s.item, first, last);
+    // 놓일 자리 다시 그리기. 칸 자리는 그때마다 잰다(끄는 중에 달력을 굴려도 손 밑 시각 · 날로)
+    const place = () => {
+      const cur = cols();
+      if (!cur.length) return;
+      const to = dropTarget(mode, pointAt(s.x, s.y, boxOf(cur), n, first, last), s.item, first, last);
       if (s.last && to.day === s.last.day && to.from === s.last.from && to.to === s.last.to) return; // 같은 눈금이면 다시 그리지 않는다
       s.last = to;
       setGhost({ id: item.ev.id, ...to });
     };
-    s.up = () => {
+    s.move = (m) => {
+      if (m.pointerId !== s.id) return; // 끄는 손가락만(두 번째 손가락 · 확대 · 축소는 보지 않는다)
+      s.x = m.clientX;
+      s.y = m.clientY;
+      // 처음 4px은 자리를 세지 않는다 — 꾹 눌러 잡은 뒤 손가락이 떨리기만 해도 15분 눈금으로 옮겨 저장하지 않게
+      if (!s.last && Math.hypot(s.x - s.x0, s.y - s.y0) < 4) return;
+      if (!s.on) activate();
+      place();
+    };
+    s.scroll = () => s.on && place(); // 손은 멈추고 휠로만 굴려도 따라간다
+    s.up = (m) => {
+      if (m.pointerId !== s.id) return;
       const { on, last: to } = s;
       stop();
       if (!on) return;
       ate.current = true;
       setTimeout(() => (ate.current = false), 50);
-      if (to && (to.day !== item.day || to.from !== item.from || to.to !== item.to)) onDrop(item.ev, to);
+      if (to && (to.day !== item.day || to.from !== item.from || to.to !== item.to)) dropRef.current?.(item.ev, to);
     };
-    s.cancel = () => stop();
+    s.cancel = (m) => m.pointerId === s.id && stop();
     s.block = (t) => s.on && t.cancelable && t.preventDefault(); // 끄는 동안 칸이 같이 굴지 않게
     window.addEventListener('pointermove', s.move);
     window.addEventListener('pointerup', s.up);
     window.addEventListener('pointercancel', s.cancel);
     window.addEventListener('touchmove', s.block, { passive: false });
+    window.addEventListener('scroll', s.scroll, true); // 굴리는 칸의 scroll은 거품이 없어 잡기(capture)로
     st.current = s;
     if (now) activate();
   }

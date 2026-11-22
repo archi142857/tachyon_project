@@ -1,13 +1,17 @@
 // 아래에서 올라오는 창(넓은 화면은 가운데). front = 폰에서도 정면 가운데 + 뒤 흐림(사람 피드백 3 '정면에 뙇', 디자인 ⑤). 브라우저의 <dialog>를 써서 Esc·포커스 가두기를 그대로 받는다.
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useLift } from '../lift.js';
 
 // onEnter = 글 칸에서 Enter를 누르면 할 일(저장). 한글을 조합하는 중의 Enter는 뺀다(11-21)
 export default function Sheet({ title, onClose, onEnter, front = false, className = '', children }) {
   const ref = useRef(null);
+  // 바깥(바탕) 누르기로 닫기는 누름이 바깥에서 시작했을 때만(칸 안에서 끌어 고르다 바깥에서 뗀 것은 빼고),
+  // 두 번 누름의 둘째(detail 2: 일정을 두 번 눌러 창이 막 열림)도 빼고
+  const downOut = useRef(false);
   const [lifted, onFocus] = useLift(); // 폰: 글자판 뜨는 칸에 초점이 가면 위로(날짜 · 시각 칸은 그대로, lift.js)
 
-  useEffect(() => {
+  // layout effect: 닫을 때 close()가 dialog를 문서에서 떼기 전에 돈다 — 그래야 브라우저가 초점을 연 단추로 돌려준다
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog.open) dialog.showModal();
     dialog.querySelector('[data-autofocus]')?.focus(); // showModal은 첫 단추(닫기)에 초점을 준다 — 바로 쓸 칸이 있으면 그리로(달력 빈 칸 → 일정 넣기 제목)
@@ -24,7 +28,8 @@ export default function Sheet({ title, onClose, onEnter, front = false, classNam
         e.preventDefault();
         onClose();
       }}
-      onClick={(e) => e.target === ref.current && onClose()}
+      onPointerDown={(e) => (downOut.current = e.target === ref.current)}
+      onClick={(e) => downOut.current && e.target === ref.current && e.detail < 2 && onClose()}
       onKeyDown={(e) => onEnter && e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !e.nativeEvent.isComposing && (e.preventDefault(), onEnter())}
     >
       <div className="sheet-inner">

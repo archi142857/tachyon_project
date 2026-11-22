@@ -1,14 +1,63 @@
 // 로그인: 구글 로그인(이름·이메일만). 서버 없이 보려면 '예시로 둘러보기'.
 // 서울대 구글 계정(@snu.ac.kr)으로 하라고 안내만 한다(11-11 사람 요청). 막지는 않는다: 팀원 개인 계정과 구글 시험 사용자 목록이 걸려서.
-import { LOGIN_URL } from '../api.js';
+import { useEffect, useState } from 'react';
+import { LOGIN_URL, OFFLINE_TEXT } from '../api.js';
 import pic1 from '../assets/guide/guide1.svg';
 import Logo from '../components/Logo.jsx';
 import { appLogin, inApp } from '../native.js';
 
-// 아이폰 홈 화면 앱(사파리와 쿠키가 따로)인지
-const iosHomeApp = () => window.navigator.standalone === true && /iPhone|iPad/.test(navigator.userAgent);
+// 아이폰 · 아이패드 홈 화면 앱(사파리와 쿠키가 따로)인지. 아이패드(iPadOS 13~)는 맥처럼 'Macintosh'로 알려 와서 터치 수로 가른다
+const iosHomeApp = () => window.navigator.standalone === true && (/iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+// 카카오톡 · 네이버 · 인스타그램 · 페이스북 · 라인 앱 안의 브라우저: 구글이 그 안의 로그인을 막는다(403 disallowed_useragent)
+const shutBrowser = () => /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|\bLine\//.test(navigator.userAgent);
+const kakao = () => /KAKAOTALK/.test(navigator.userAgent);
 
 export default function Login({ error, notice, onExample }) {
+  const [opening, setOpening] = useState(false); // 앱: 로그인 창을 여는 중. 거듭 누르면 확인 값(PKCE)이 바뀌어 먼저 연 창의 로그인이 실패해서 막는다
+  const [openError, setOpenError] = useState(null);
+  const shut = shutBrowser();
+
+  // 앱 안 브라우저: 다른 브라우저로 옮길 때 초대 코드가 따라가게 주소에 다시 붙인다
+  // (App이 api.js catchJoinLink로 주소의 ?join=을 빼서 이 창의 sessionStorage 'tachyon.join'에만 둔다)
+  useEffect(() => {
+    if (!shut) return;
+    let code = null;
+    try {
+      code = sessionStorage.getItem('tachyon.join');
+    } catch {
+      /* 저장이 막힌 브라우저 */
+    }
+    if (!code) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('join', code);
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }, [shut]);
+
+  // 끊겼으면 브라우저 오류 쪽으로 보내지 않는다(아이폰 홈 화면 앱에는 돌아올 단추가 없다)
+  function onLogin(e) {
+    if (navigator.onLine === false) {
+      e.preventDefault();
+      setOpenError(OFFLINE_TEXT);
+      return;
+    }
+    if (inApp()) openAppLogin(e);
+  }
+
+  async function openAppLogin(e) {
+    e.preventDefault();
+    if (opening) return;
+    setOpening(true);
+    setOpenError(null);
+    try {
+      await appLogin();
+    } catch {
+      setOpenError('로그인 창을 열지 못했어요. 잠시 후 다시 눌러 주세요');
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  const shownError = openError || error;
   return (
     <main className="center-page">
       <div className="card login">
@@ -23,19 +72,39 @@ export default function Login({ error, notice, onExample }) {
             {notice}
           </p>
         )}
-        {error && <p className="error">{error}</p>}
+        {shownError && (
+          <p className="error" role="alert">
+            {shownError}
+          </p>
+        )}
         <p className="school">
           서울대 구글 계정(<b>@snu.ac.kr</b>)으로 로그인해 주세요.
         </p>
+        {shut && (
+          <p className="error" role="alert">
+            {kakao() ? '카카오톡 안에서는 구글 로그인이 안 돼요. 아래 ‘다른 브라우저로 열기’를 눌러 주세요' : '이 앱 안에서는 구글 로그인이 안 돼요. 메뉴(⋮ · ⋯)에서 다른 브라우저로 열어 주세요'}
+          </p>
+        )}
+        {shut && kakao() && (
+          <button
+            type="button"
+            className="btn-line"
+            onClick={() => {
+              window.location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(window.location.href)}`;
+            }}
+          >
+            다른 브라우저로 열기
+          </button>
+        )}
         {/* 앱 안에서는 폰 브라우저로 나가 로그인하고 돌아온다(native.js) */}
-        <a className="btn" href={LOGIN_URL} onClick={inApp() ? (e) => (e.preventDefault(), appLogin()) : undefined} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
+        <a className="btn" href={LOGIN_URL} onClick={onLogin}>
           학교 구글 계정으로 로그인
         </a>
         <button type="button" className="btn-text" onClick={onExample}>
           예시로 둘러보기
         </button>
         <p className="hint">계정 고르는 화면에 학교 계정이 없으면 ‘다른 계정 사용’을 눌러 주세요. 구글에서는 이름과 이메일만 받아요.</p>
-        {iosHomeApp() && <p className="hint">아이폰 홈 화면 앱에서 로그인이 안 되면, 사파리에서 로그인한 뒤 홈 화면에 다시 추가해 주세요.</p>}
+        {iosHomeApp() && <p className="hint">아이폰 · 아이패드 홈 화면 앱에서 로그인이 안 되면, 사파리에서 로그인한 뒤 홈 화면에 다시 추가해 주세요.</p>}
       </div>
     </main>
   );

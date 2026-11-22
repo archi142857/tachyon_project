@@ -1,7 +1,7 @@
 // 대시보드 틀(11-11 사람 피드백 → 컨셉): 모든 기기에서 화면을 꽉 채우고, 전체 화면은 스크롤하지 않고 칸 안에서만 스크롤한다.
-// 넓은 화면(900px부터) = 왼쪽 메뉴(오늘 · 달력 · 할 일 · 메모) + 오른쪽 내용, 폰 = 위 막대 + 작은 탭 + 한 번에 한 칸(덜 복잡하게).
-// 모양은 dhsrua555 시연 9판(100dvh 앱 틀). 색은 테마(바우하우스 · 입자 밤 · 입자 낮). 메모 칸은 늘 맨 아래.
-// 일정처럼 보이는 메모를 보내면 메모 칸 바로 위에 '이대로 저장할까요?' 팝업이 뜬다. 설정은 햄버거 메뉴.
+// 넓은 화면(900px부터) = 왼쪽 메뉴(오늘 · 달력 · 할 일 · 메모 · 같이 · 활동) + 오른쪽 내용, 폰 = 위 막대 + 작은 탭 + 한 번에 한 칸(덜 복잡하게).
+// 모양은 dhsrua555 시연 9판(100dvh 앱 틀). 색은 테마 여섯(바우하우스 · 입자 밤 · 입자 낮 · 태양계 · 오선지 · 뉴모피즘, themes.js). 메모 칸은 늘 맨 아래.
+// 일정처럼 보이는 메모를 보내면 메모 칸 바로 위에 '이대로 저장할까요?' 팝업이 뜬다. 내 설정은 머리의 '나', 연결 · 테마 · 사용법은 햄버거 메뉴.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as api from '../api.js';
@@ -19,9 +19,9 @@ import MemoCard from '../components/MemoCard.jsx';
 import MeSheet from '../components/MeSheet.jsx';
 import MemoPopup from '../components/MemoPopup.jsx';
 import TaskActSheet from '../components/TaskActSheet.jsx';
-import { BACK, GCAL_BACK, NOTIFY_TAP, inApp, notifyState, planReminders, snoozeNotify, syncDevice, takeNotify, tick, turnDueSoon } from '../native.js';
+import { BACK, GCAL_BACK, NOTIFY_ASKED_KEY, NOTIFY_TAP, cancelSnooze, dueSoonOn, gcalInApp, inApp, notifyState, planReminders, snoozeNotify, syncDevice, takeNotify, tick, turnDueSoon } from '../native.js';
 import { askedPrefs, readPrefs } from '../prefs.js';
-import { addFocus, arrange, fixTask, fixedOn, pinTask, planTask, plansFrom, snoozeTask } from '../taskLocal.js';
+import { addFocus, arrange, fixTask, fixedOn, pinTask, planTask, plansFrom, snoozeTask, unpinTask, unsnoozeTask } from '../taskLocal.js';
 import { planLabel } from '../tasks.js';
 import MonthCalendar from '../components/MonthCalendar.jsx';
 import { ThemeBackdrop } from '../components/art/Backdrop.jsx'; // 그림 테마의 화면 뒤 그림(11-13 02:47)
@@ -35,14 +35,42 @@ import WeekCalendar, { calPad } from '../components/WeekCalendar.jsx';
 import { useThemeName } from '../themeName.js';
 import { PARTICLE, applyTheme } from '../themes.js';
 import { PLAN_DAYS, dateKey, eventOnlyDay, fromServerPlan, planDensity } from '../density.js';
-import { WEEKDAYS, addDays, dateInput, dayStart, hhmm, isoFromInputs, kst, monthGrid, sameDay, shiftMonth, shortDate, timeInput, toKstIso } from '../time.js';
+import { WEEKDAYS, addDays, dateInput, dayStart, fromKst, hhmm, isDateOnly, isoFromInputs, kst, minuteOfDay, monthGrid, sameDay, shiftMonth, shortDate, timeInput, toKstIso } from '../time.js';
 
-// 가끔 여는 창 · 쪽은 열 때 받는다(11-21 — 첫 화면에 실리는 코드를 줄인다). 받는 동안은 아무것도 안 그린다(보통 한 장면 안)
+// 가끔 여는 창 · 쪽은 열 때 받는다(11-21 — 첫 화면에 실리는 코드를 줄인다). 받는 동안은 처음엔 아무것도 안 그린다(보통 한 장면 안).
+// 0.4초를 넘기면(느린 망 · 새 판을 처음 받음) 그 자리에 '불러오는 중…'(창이면 창으로) — 누른 것이 무시된 것처럼 보이지 않게(11-22)
+function Loading({ onClose }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 400);
+    return () => clearTimeout(t);
+  }, []);
+  if (!slow) return null;
+  return onClose ? <Sheet title="불러오는 중…" onClose={onClose} /> : <p className="hint">불러오는 중…</p>;
+}
+// 못 받으면(끊김 · 새 판이 올라가 옛 조각이 없어짐) 앱 전체가 내려가지 않게 그 자리에 한 줄 + [다시 불러오기](창이면 창 안에)
+function LoadFailed({ onClose }) {
+  const line = (
+    <p className="empty" role="alert">
+      화면을 불러오지 못했어요. {navigator.onLine ? '' : '인터넷을 확인한 뒤 '}다시 불러와 주세요{' '}
+      <button type="button" className="btn-text" onClick={() => window.location.reload()}>
+        다시 불러오기
+      </button>
+    </p>
+  );
+  return onClose ? (
+    <Sheet title="불러오지 못했어요" onClose={onClose}>
+      {line}
+    </Sheet>
+  ) : (
+    line
+  );
+}
 function later(load) {
-  const C = lazy(load);
+  const C = lazy(() => load().catch(() => ({ default: LoadFailed })));
   return function Later(props) {
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<Loading onClose={props.onClose} />}>
         <C {...props} />
       </Suspense>
     );
@@ -75,26 +103,40 @@ function useWide() {
   return wide;
 }
 
+// 1분마다 지금 시각. 창이 안 보이면 다시 그리지 않고(작은 메모 창이 떠 있으면 그대로) 다시 보일 때 바로 맞춘다
 function useNow() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60 * 1000);
-    return () => clearInterval(timer);
+    const update = () => (!document.hidden || window.documentPictureInPicture?.window) && setNow(new Date());
+    const timer = setInterval(update, 60 * 1000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
   }, []);
   return now;
 }
 
-// 열린 창을 가리키는 짧은 이름(알림 막대가 그 창 안으로 옮겨 갈 때 쓴다)
-const sheetKey = (sheet) => (!sheet ? '' : typeof sheet === 'string' ? sheet : sheet.event ? `event-${sheet.event.id}` : sheet.act ? `act-${sheet.act.id}` : `task-${sheet.task?.id}`);
+// 실패 글(11-21 문구 규칙): 끊김 · 서버 안내(한도 · 붐빔, 503)는 api.js가 만든 어디서나 같은 글 그대로, 나머지는 무엇이 안 됐는지 + 다음 할 일
+const why = (err, text) => (err?.offline || err?.status === 503 ? err.message : text);
+
+// '이 시간에 넣기'로 정한 자리(taskLocal.js fixed) = 그 일정이 오늘 몇 분째부터 몇 분째까지인가. 자정을 넘으면 그날 끝까지
+const spanOf = (ev) => {
+  const from = minuteOfDay(ev.start);
+  return { from, to: Math.min(1440, from + Math.round((Date.parse(ev.end) - Date.parse(ev.start)) / 60000)) };
+};
 
 // 이미 홈 화면 앱이거나 Capacitor 앱이면 '홈 화면에 추가'를 숨긴다
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || !!window.Capacitor?.isNativePlatform?.();
 
-// 겹쳐 보기 고른 그룹 · 켜짐(이 기기, 11-13). 계정에 두려면 표를 바꿔야 해서 나중에
+// 겹쳐 보기 고른 그룹 · 켜짐(이 기기, 11-13). 계정에 두려면 표를 바꿔야 해서 나중에.
+// 예시(?example)는 따로 적는다 — 예시 그룹을 골라도 이 기기에서 진짜로 골라 둔 것을 덮지 않게
 const OVERLAY_KEY = 'tachyon_together_overlay';
+const overlayKey = () => (api.isExample() ? `${OVERLAY_KEY}_example` : OVERLAY_KEY);
 function readOverlay() {
   try {
-    const v = JSON.parse(localStorage.getItem(OVERLAY_KEY) || 'null');
+    const v = JSON.parse(localStorage.getItem(overlayKey()) || 'null');
     if (v && typeof v === 'object') return { groupId: Number.isInteger(v.groupId) ? v.groupId : null, on: v.on === true };
   } catch {
     /* 저장이 막혔거나 깨진 값 */
@@ -150,7 +192,6 @@ function startPage() {
 // 연결 상태 한 줄(11-21): 끊긴 연결을 메뉴 안까지 들어가지 않아도 알게
 const FEED_LABEL = { etl: 'eTL', google: '구글', apple: '애플', naver: '네이버' };
 const HINT_KEY = 'tachyon_conn_hint'; // '0' = '연결한 캘린더가 없어요' 안내를 닫음
-const ASKED_NOTIFY_KEY = 'tachyon_notify_asked'; // 마감 알림을 켤지 한 번 물어봄
 const flag = (key, value) => {
   try {
     if (value === undefined) return localStorage.getItem(key);
@@ -168,8 +209,8 @@ function mergeEvents(a, b) {
   return [...seen.values()];
 }
 
-// 집중 타이머 막대(9판 '집중 N분'): 머리 밑 한 줄. 1초마다 남은 시간, 끝나면 onEnd, '그만'은 지난 분만 적는다
-function FocusBar({ focus, onStop, onEnd }) {
+// 집중 타이머 막대(9판 '집중 N분'): 머리 밑 한 줄. 1초마다 남은 시간, 끝나면 onEnd, '집중 끝내기'는 지난 분만 적는다
+function FocusBar({ focus, onStop, onEnd, inert }) {
   const [left, setLeft] = useState(() => focus.end - Date.now());
   useEffect(() => {
     const id = setInterval(() => {
@@ -183,7 +224,7 @@ function FocusBar({ focus, onStop, onEnd }) {
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = Math.max(0, Math.ceil(left / 1000));
   return (
-    <div className="focus-bar" role="timer" aria-live="off">
+    <div className="focus-bar" role="timer" aria-live="off" inert={inert}>
       <span className="focus-dot" aria-hidden="true" />
       <span className="focus-title">집중 · {focus.task.title}</span>
       <strong className="num">
@@ -208,7 +249,7 @@ function Segmented({ label, items, value, onChange }) {
   );
 }
 
-export default function Dashboard({ example, installPrompt, ttwLink, joinCode, onOpenSetup, onLogout, onDeleted }) {
+export default function Dashboard({ user, example, installPrompt, installed, ttwLink, joinCode, onOpenSetup, onLogout, onDeleted }) {
   const now = useNow();
   const today = dayStart(now).toISOString(); // 자정이 지나면 저절로 하루 밀린다
   const [page, setPageState] = useState(startPage); // 보던 쪽(이 탭) → 없으면 '첫 화면'으로 고른 쪽
@@ -226,12 +267,14 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
   const [togetherKey, setTogetherKey] = useState(0); // 받은 뒤 '같이' 쪽을 새로 불러오게
   const [togetherStart, setTogetherStart] = useState(false); // 달력 '같이 보기'로 들어옴 → 그룹이 없으면 만들기 칸을 연다
   const doneTogetherStart = useCallback(() => setTogetherStart(false), []);
+  const [joinedGroup, setJoinedGroup] = useState(null); // 초대로 막 든 그룹 id → '같이' 쪽이 그 그룹을 바로 연다(한 번 쓰면 onOpenUsed로 비움)
+  const doneJoinedGroup = useCallback(() => setJoinedGroup(null), []);
   // 다 같이 빈 시간 겹쳐 보기(11-13 사람 "다 같이 되는 시간은 내 시간표에 오버레이해서 다른 색으로"): 고른 그룹 · 켜짐은 이 기기에
   const [overlay, setOverlayState] = useState(readOverlay); // { groupId, on }
   const setOverlay = useCallback((next) => {
     setOverlayState(next);
     try {
-      localStorage.setItem(OVERLAY_KEY, JSON.stringify(next));
+      localStorage.setItem(overlayKey(), JSON.stringify(next));
     } catch {
       /* 저장이 막힌 브라우저면 이번에만 */
     }
@@ -275,26 +318,31 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
   // 폰 달력 쪽의 보기 고르기 줄(날 수 · 같이 · + 일정)은 접어 두고 달력 머리의 단추로 연다(11-19 사람 "옵션들을 토글로 만들어 숨기고, 최대한 달력이 크게")
   const [calTools, setCalTools] = useState(false);
   const [typingDays, setTypingDays] = useState(false); // 'N일'을 눌러 날 수를 직접 적는 중(11-21)
+  const daysBtn = useRef(null); // 다 적으면(Enter · Esc) 초점을 'N일' 단추로 돌려준다
   const [weekFrom, setWeekFrom] = useState(today); // 주간 달력 첫 칸(처음엔 오늘)
   const [month, setMonth] = useState(() => ({ y: kst(now).y, m: kst(now).m }));
 
   const [planEvents, setPlanEvents] = useState([]); // 오늘부터 6주: 오늘 화면 · 밀도
   const [calEvents, setCalEvents] = useState([]); // 달력에 보이는 기간
+  const [calFailed, setCalFailed] = useState(false); // 그 기간을 못 받음 → 달력 머리에 [다시 시도]
   const [rank, setRank] = useState({ tasks: [], warning: null });
   const [memos, setMemos] = useState([]);
   const [popup, setPopup] = useState(null); // { memoId, popup }
+  const popupNow = useRef(null); // 지금 떠 있는 팝업 — 메모 답이 늦게 오면 그 사이 앞 팝업을 닫았는지 본다(sendMemo)
+  popupNow.current = popup;
   const [waiting, setWaiting] = useState(false);
   const [floatWin, openFloat, closeFloat] = useFloatWindow(); // 데스크탑 작은 메모 창(11-17, MemoFloat.jsx)
   const [popupWhere, setPopupWhere] = useState('main'); // 'float' = 팝업을 작은 창 안에(11-19 사람 "다른 창을 보고 있을 때도 위로 팝업으로"), 'center' = 가운데 새 창(11-20)
   const [popWin, setPopWin] = useState(null); // 가운데 새 창(11-20 사람 "새로운 창으로 가운데에 띄워줘")
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState(null); // 'menu' | 'done' | 'feedback' | 'install' | 'calendar' | 'etl' | 'theme' | 'delete' | { event } | { task }
+  const [popupError, setPopupError] = useState(null); // 팝업 저장 실패 { memoId, text } — 팝업 안에 보인다(작은 창 · 가운데 창엔 스낵바가 없다)
+  const [sheet, setSheet] = useState(null); // 'menu' | 'inbox' | 'me' | 'start' | 'done' | 'feedback' | 'install' | 'calendar' | 'etl' | 'ttw' | 'ai' | 'theme' | 'tidy' | 'delete' | { event, edit? } | { newEvent } | { task } | { act, slot? }
   const [snack, setSnack] = useState(null);
   const [focus, setFocus] = useState(null); // 집중 타이머 { task, min, end }
   const [seed, setSeed] = useState(null); // 달력 '+ 일정' · '+ 할 일' · 날짜 누르기 → 메모 칸에 날짜를 미리 적는다
   const [localTick, setLocalTick] = useState(0); // 이 기기에 적은 할 일 차례(taskLocal.js)가 바뀌면 다시 셈
   // TT Wizard의 'Tachyon으로 보내기'로 들어왔으면(App.jsx가 받아 둔 #ttw=…) 그 시간표 창을 바로 연다(11-11 컨셉)
-  const [ttwFrom] = useState(ttwLink || null);
+  const [ttwFrom, setTtwFrom] = useState(ttwLink || null); // 한 번만: 창을 닫거나 넣으면 비운다(메뉴로 다시 열 때 옛 링크를 또 살펴보지 않게)
   useEffect(() => {
     if (ttwLink) setSheet('ttw');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -306,62 +354,83 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
     return () => document.documentElement.classList.remove('locked');
   }, []);
 
-  // 자정이 지나 오늘이 바뀌면 주간 달력이 오늘에 있던 경우 함께 민다
+  // 자정이 지나 오늘이 바뀌면 주간 달력이 오늘에 있던 경우 함께 민다. 월 달력도 오늘이 있던 달을 보고 있었으면 새 달로(11-30 → 12-01)
   const [lastToday, setLastToday] = useState(today);
   if (lastToday !== today) {
     setLastToday(today);
     if (weekFrom === lastToday) setWeekFrom(today);
+    const was = kst(new Date(lastToday));
+    const is = kst(new Date(today));
+    if (is.m !== was.m && month.y === was.y && month.m === was.m) setMonth({ y: is.y, m: is.m });
   }
 
   // 주간 달력은 보이는 날 앞뒤로 2·calPad일씩 더 불러 둔다(좌우로 굴려 볼 몫, 11-15). 달력은 멈출 때마다 다시 그리지 않고
-  // start에서 calPad일까지 떨어진 자리를 가운데로 그려 둔 채 굴리니(11-16) 두 배를 불러야 그려 둔 칸이 다 찬다
-  const calRange = useMemo(
-    () => (calDays ? [addDays(weekFrom, -2 * calPad(calDays)).toISOString(), calDays + 4 * calPad(calDays)] : [monthGrid(month.y, month.m)[0].toISOString(), 42]),
-    [calDays, weekFrom, month], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  // start에서 calPad일까지 떨어진 자리를 가운데로 그려 둔 채 굴리니(11-16) 두 배를 불러야 그려 둔 칸이 다 찬다.
+  // 하루씩 넘길 때마다 다시 받지 않게 첫날을 오늘부터 calPad일씩 나눈 칸에 맞춘다(같은 칸 안에서 넘기면 받아 둔 기간 그대로, 그만큼 calPad일 더 받는다)
+  const pad = calPad(calDays);
+  const block = Math.floor(Math.round((Date.parse(weekFrom) - Date.parse(today)) / 864e5) / pad) * pad; // weekFrom이 든 칸의 첫날(오늘부터 며칠째)
+  const calFrom = calDays ? addDays(today, block - 2 * pad).toISOString() : monthGrid(month.y, month.m)[0].toISOString();
+  const calLen = calDays ? calDays + 5 * pad : 42;
+  const calRange = useMemo(() => [calFrom, calLen], [calFrom, calLen]);
 
-  // 처음 받기 전에는 '할 일이 없어요' 대신 '불러오는 중…'(11-21). 못 받으면 한 줄 + [다시 시도] — 누르면 전부 다시 받는다
-  const [got, setGot] = useState({ plan: false, rank: false });
-  const mark = (k) => setGot((g) => (g[k] ? g : { ...g, [k]: true }));
+  // 처음 받기 전에는 '할 일이 없어요' 대신 '불러오는 중…'(11-21). 못 받으면 그 칸에 한 줄 + [다시 시도] — 누르면 전부 다시 받는다
+  const [got, setGot] = useState({ plan: false, rank: false, memo: false }); // true = 받음 · false = 받는 중 · null = 처음 받기를 못 함
+  const mark = (k, v = true) => setGot((g) => (g[k] ? g : { ...g, [k]: v }));
   const reloadRef = useRef(null);
-  const failed = useCallback((what) => setSnack({ text: `${what} 불러오지 못했어요. 인터넷을 확인해 주세요`, actionLabel: '다시 시도', onAction: () => reloadRef.current() }), []);
-  const loadPlan = useCallback(
-    () =>
-      api
-        .getEvents(today, PLAN_DAYS)
-        .then((r) => (setPlanEvents(r.events), mark('plan')))
-        .catch(() => failed('일정을')),
-    [today, failed],
+  // 받기 실패 한 줄. 방금 한 일의 [되돌리기]는 덮지 않는다(다음 다시 받기에서 다시 알린다). 한도(오전 9시까지)는 다시 시도해도 안 되니 단추 없이
+  const failed = useCallback(
+    (what, err) =>
+      setSnack((s) =>
+        s?.actionLabel === '되돌리기'
+          ? s
+          : {
+              text: why(err, `${what} 불러오지 못했어요. 잠시 후 다시 시도해 주세요`),
+              ...(err?.code !== 'db_limit' && { actionLabel: '다시 시도', onAction: () => reloadRef.current() }),
+            },
+      ),
+    [],
   );
+  // 늦게 온 앞 답은 버린다(달력의 calSeq와 같은 셈). 끝냈다고 저장하는 중인 할 일은 그 사이 온 목록에서 뺀다(잇달아 체크할 때 되살아나지 않게)
+  const seqs = useRef({ plan: 0, rank: 0, memo: 0 });
+  const doing = useRef(new Set());
+  const loadPlan = useCallback(() => {
+    const seq = (seqs.current.plan += 1);
+    return api
+      .getEvents(today, PLAN_DAYS)
+      .then((r) => seq === seqs.current.plan && (setPlanEvents(r.events), mark('plan')))
+      .catch((err) => seq === seqs.current.plan && (mark('plan', null), failed('일정을', err)));
+  }, [today, failed]);
   const calSeq = useRef(0); // 달력을 빨리 넘기면 늦게 온 앞 기간의 답은 버린다
+  const calRangeRef = useRef(calRange); // 늦게 누른 '되돌리기'(옛 closure)가 불러도 지금 보는 기간을 받는다
+  calRangeRef.current = calRange;
   const loadCal = useCallback(() => {
     const seq = (calSeq.current += 1);
+    const [from, days] = calRangeRef.current;
     return api
-      .getEvents(calRange[0], calRange[1])
-      .then((r) => seq === calSeq.current && setCalEvents(r.events))
-      .catch(() => seq === calSeq.current && failed('달력을'));
-  }, [calRange, failed]);
+      .getEvents(from, days)
+      .then((r) => seq === calSeq.current && (setCalEvents(r.events), setCalFailed(false)))
+      .catch((err) => seq === calSeq.current && (setCalFailed(err?.code !== 'db_limit'), failed('달력을', err)));
+  }, [failed]);
   const loadEvents = useCallback(() => {
     loadPlan();
     loadCal();
   }, [loadPlan, loadCal]);
-  const loadRank = useCallback(
-    () =>
-      api
-        .getTasks()
-        .then((r) => (setRank(r), mark('rank')))
-        .catch(() => failed('할 일을')),
-    [failed],
-  );
-  const loadMemos = useCallback(
-    () =>
-      api
-        .listMemos()
-        .then((r) => setMemos(r.memos))
-        .catch(() => failed('메모를')),
-    [failed],
-  );
+  const loadRank = useCallback(() => {
+    const seq = (seqs.current.rank += 1);
+    return api
+      .getTasks()
+      .then((r) => seq === seqs.current.rank && (setRank({ ...r, tasks: r.tasks.filter((t) => !doing.current.has(t.id)) }), mark('rank')))
+      .catch((err) => seq === seqs.current.rank && (mark('rank', null), failed('할 일을', err)));
+  }, [failed]);
+  const loadMemos = useCallback(() => {
+    const seq = (seqs.current.memo += 1);
+    return api
+      .listMemos()
+      .then((r) => seq === seqs.current.memo && (setMemos(r.memos), mark('memo')))
+      .catch((err) => seq === seqs.current.memo && (mark('memo', null), failed('메모를', err)));
+  }, [failed]);
   reloadRef.current = () => {
+    setGot((g) => (Object.values(g).includes(null) ? { plan: !!g.plan, rank: !!g.rank, memo: !!g.memo } : g)); // 못 받은 칸은 다시 '불러오는 중…'
     loadEvents();
     loadRank();
     loadMemos();
@@ -385,35 +454,58 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
     lastSheet.current = sheet;
   }, [sheet, loadConn]);
 
-  // 화면에 돌아올 때(30초에 한 번까지): 구글 캘린더(12_gcal.js, 11-18)와 맞추고, 앱이면 폰 캘린더도 다시 읽어 바뀐 것만 올린다(11-21).
-  // 그 뒤 일정 · 할 일 · 메모를 다시 받는다 — 다른 기기에서 넣은 것이 보이게(2분에 한 번까지, 맞춘 것이 있으면 바로. 11-21).
+  // 화면에 돌아올 때: 앱이면 폰 캘린더를 다시 읽어 바뀐 것만 올리고(돌아올 때마다 — 폰 캘린더에 넣고 곧 돌아와도 보이게, 11-21),
+  // 구글 캘린더(12_gcal.js, 11-18)와 맞춘다(30초에 한 번까지). 그 뒤 일정 · 할 일 · 메모를 다시 받는다 — 다른 기기에서 넣은 것이 보이게
+  // (맞춘 것이 있으면 바로, 아니면 2분에 한 번까지. 앱은 30초 — 홈 화면 위젯에서 끝낸 할 일은 앱에 알려 주지 않는다). 연결이 돌아오면 막음 없이 바로.
   // ponytail: 화면을 보는 동안 계속 바뀌게 하려면 주기 받기
   useEffect(() => {
     let last = 0;
+    let lastPhone = 0;
     let loaded = Date.now(); // 처음 받기는 위 effect들이 한다
     let first = true;
     const back = () => {
-      if (document.hidden || Date.now() - last < 30000) return;
-      last = Date.now();
+      if (document.hidden) return;
+      const t = Date.now();
+      const readPhone = inApp() && !api.isExample() && t - lastPhone >= 5000; // focus · visibilitychange가 같이 와도 한 번
+      const syncG = t - last >= 30000;
+      if (!readPhone && !syncG) return;
+      if (readPhone) lastPhone = t;
+      if (syncG) last = t;
       // 앱을 연 첫 번째에는 폰 캘린더 권한을 한 번 묻는다('once') — 화면이 뜬 뒤에(빈 화면에서 묻지 않게)
-      const phone = inApp() && !api.isExample() ? syncDevice(first ? 'once' : false, !first).catch(() => null) : null;
+      // 바뀐 것이 있을 때만 바로 다시 받는다: 폰은 서버가 같다고 하면(unchanged) 빼고, 구글은 받아 바뀐 줄 수(changed, 없는 옛 서버면 늘 다시)
+      // 너무 많아 거절되면(413) 서버 안내(쓰지 않는 캘린더 끄기)를 한 번 보인다 — native.js가 그 목록은 바뀔 때까지 다시 안 보낸다
+      const phone = readPhone
+        ? syncDevice(first ? 'once' : false, !first).then(
+            (r) => Boolean(r && !r.unchanged),
+            (err) => (err?.status === 413 && setSnack((s) => (s?.actionLabel === '되돌리기' ? s : { text: err.message })), false),
+          )
+        : null;
       first = false;
-      const gcal = api.syncGcal().then(
-        (r) => (setConn((c) => (c ? { ...c, gcal: r } : c)), r.linked && !r.error),
-        () => false,
-      );
+      const gcal = syncG
+        ? api.syncGcal().then(
+            (r) => (setConn((c) => (c ? { ...c, gcal: r } : c)), r.linked && !r.error && r.changed !== 0),
+            () => false,
+          )
+        : null;
       Promise.all([gcal, phone]).then(([linked, sentPhone]) => {
-        if (!linked && !sentPhone && Date.now() - loaded < 120000) return;
+        if (!linked && !sentPhone && Date.now() - loaded < (inApp() ? 30000 : 120000)) return;
         loaded = Date.now();
         reloadRef.current();
       });
     };
+    const onOnline = () => {
+      last = 0;
+      loaded = 0;
+      back();
+    };
     back();
     window.addEventListener('focus', back);
     document.addEventListener('visibilitychange', back);
+    window.addEventListener('online', onOnline);
     return () => {
       window.removeEventListener('focus', back);
       document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('online', onOnline);
     };
   }, []);
   // PC eTL 북마크가 이 탭을 연 경우(/#etl=…, 11-20 원터치) → 주소에서 바로 지우고 eTL 창에서 연결
@@ -421,22 +513,34 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
   useEffect(() => {
     if (etlGift) setSheet('etl');
   }, [etlGift]);
-  // 구글 동의 화면에서 돌아옴(/?gcal=ok|…) → 한 줄 알리고 주소에서 뺀다
+  // 구글 동의 화면에서 돌아옴(/?gcal=ok|…) → 한 줄 알리고 주소에서 뺀다. 안 됐으면(취소 · 권한 빠짐) [다시 연결] — 한도는 오전 9시까지 안 되니 단추 없이
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const text = api.gcalBackText(params.get('gcal'));
+    const code = params.get('gcal');
+    const text = api.gcalBackText(code);
     if (!text) return;
-    setSnack({ text });
+    setSnack(code === 'ok' || code === 'db_limit' ? { text } : { text, actionLabel: '다시 연결', onAction: () => setSheet('calendar') });
     params.delete('gcal');
     window.history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
+  }, []);
+  // 홈 화면 바로가기(/?page=…)로 왔으면 그 쪽을 이 탭에 적고 주소에서 뺀다 — 다른 쪽으로 옮긴 뒤 새로 고쳐도 보던 쪽 그대로
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('page')) return;
+    setPage(page);
+    params.delete('page');
+    window.history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // 앱: 폰 브라우저에서 구글 캘린더를 연결하고 돌아옴(native.js) → 화면을 새로 열지 않고 그 자리에서 알리고 다시 받는다(11-21)
   useEffect(() => {
     const onGcal = (e) => {
       e.preventDefault();
-      setSheet(null);
-      setSnack({ text: api.gcalBackText(e.detail) });
-      loadConn();
+      const ok = e.detail === 'ok';
+      const text = api.gcalBackText(e.detail);
+      if (ok) setSheet(null); // 안 됐으면 보던 창을 그대로 둬 그 창의 연결 단추로 다시 하게
+      if (!ok || !['calendar', 'etl', 'ttw'].includes(lastSheet.current)) loadConn(); // 그 창들이 닫히면 위 effect가 다시 받는다(두 번 받지 않게)
+      setSnack(ok || e.detail === 'db_limit' || lastSheet.current === 'calendar' ? { text } : { text, actionLabel: '다시 연결', onAction: () => setSheet('calendar') });
       api.syncGcal().then(() => reloadRef.current(), () => {});
     };
     window.addEventListener(GCAL_BACK, onGcal);
@@ -444,7 +548,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
   }, [loadConn]);
   useEffect(() => {
     loadCal();
-  }, [loadCal]);
+  }, [loadCal, calRange]);
   useEffect(() => {
     loadRank();
   }, [loadRank]);
@@ -473,42 +577,51 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
   useEffect(() => {
     if (!showOverlay) return undefined;
     const from = toKstIso(weekFrom).slice(0, 10);
-    const key = `${overlayGroup.id}|${from}`;
+    const days = Math.max(7, calDays); // 보이는 날 수만큼(8~14일 보기도 끝 날까지. 서버는 14일 = CAL_MAX까지)
+    const key = `${overlayGroup.id}|${from}|${days}`;
     let live = true;
-    api.getGroupFree(overlayGroup.id, from, 7).then(
-      (data) => live && setFree({ key, data }),
-      (err) => {
-        if (!live) return;
-        setFree(null);
-        if (err.status === 404) {
-          setOverlay({ groupId: null, on: false }); // 나간 그룹
-          setGroups((list) => list?.filter((g) => g.id !== overlayGroup.id) ?? null);
-        }
-        setSnack({ text: err.message || '다 같이 빈 시간을 불러오지 못했어요' });
-      },
+    // 잇달아 오면(끌어 옮김 → 다시 받기) 마지막 한 번만 받는다
+    const timer = setTimeout(
+      () =>
+        api.getGroupFree(overlayGroup.id, from, days).then(
+          (data) => live && setFree({ key, data }),
+          (err) => {
+            if (!live) return;
+            setFree(null);
+            if (err.status === 404) {
+              setOverlay({ groupId: null, on: false }); // 나간 그룹
+              setGroups((list) => list?.filter((g) => g.id !== overlayGroup.id) ?? null);
+            }
+            setSnack({ text: err.status === 404 ? '그룹을 찾지 못해 다 같이 빈 시간 보기를 껐어요. ‘같이’에서 그룹을 다시 골라 주세요' : why(err, '다 같이 빈 시간을 불러오지 못했어요. 잠시 후 다시 시도해 주세요') });
+          },
+        ),
+      300,
     );
     return () => {
       live = false;
+      clearTimeout(timer);
     };
-    // weekFrom이 바뀌면 calEvents도 다시 오니 calEvents 하나로 센다(두 번 받지 않게)
+    // 하루씩 넘기면 받아 둔 기간 안이라 calEvents가 다시 오지 않을 수 있어 weekFrom · 날 수도 센다(잇달아 바뀌면 위 300ms로 한 번)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showOverlay, overlayGroup?.id, calEvents]);
-  const freeNow = showOverlay && free && free.key === `${overlayGroup.id}|${toKstIso(weekFrom).slice(0, 10)}` ? free.data : null;
+  }, [showOverlay, overlayGroup?.id, calEvents, weekFrom, calDays]);
+  // 넘기는 동안은 받아 둔 띠를 그대로 둔다(띠는 제 날짜 칸에만 그려지니 겹치는 날은 맞다) — 새 기간 것이 오면 바뀜
+  const freeNow = showOverlay && free?.key.startsWith(`${overlayGroup.id}|`) ? free.data : null;
 
   // 켜고 끄기(달력 머리 칩 · '같이' 쪽 그룹 줄 칩). 다른 그룹을 켜면 그 그룹으로 바뀐다. → 켰으면 true
+  // (내 그룹 목록은 달력 쪽에서만 받으니 여기서는 보지 않는다 — 없어진 그룹은 위 overlayOn이 꺼진 채로 다룬다)
   function toggleOverlay(groupId) {
-    const on = !(overlay.on && overlay.groupId === groupId && groups?.some((g) => g.id === groupId));
+    const on = !(overlay.on && overlay.groupId === groupId);
     setOverlay({ groupId, on });
     if (on && !calDays) setCal({ month: false });
     return on;
   }
 
-  // 수업 사이 동선(TT Wizard 걷는 시간): 장소가 있는 일정이 보이면 캠퍼스 표를 한 번 받아 둔다
+  // 수업 사이 동선(TT Wizard 걷는 시간): 장소가 있는 일정이 보이면 캠퍼스 표를 한 번 받아 둔다. 못 받았으면 일정을 다시 받을 때 다시
   const [campus, setCampus] = useState(null);
   const hasPlace = allEvents.some((e) => e.place);
   useEffect(() => {
     if (!campus && hasPlace) loadCampus().then(setCampus, () => {});
-  }, [campus, hasPlace]);
+  }, [campus, hasPlace, planEvents]);
   const legs = useMemo(() => dayLegs(allEvents, campus), [allEvents, campus]);
 
   const openTasks = useMemo(() => rank.tasks.filter((t) => !t.done), [rank.tasks]);
@@ -518,23 +631,42 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
   useEffect(() => {
     planReminders().catch(() => null); // 폰 알림(앱만): 아침 브리핑 · 리마인드 · 마감 임박을 다시 잡는다. 다시 볼 때·바꾼 뒤는 native.js·api.js가
   }, []);
-  const fixedToday = useMemo(() => fixedOn(todayKey), [todayKey, localTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 정함은 넣은 일정을 따라간다(일정 id를 적어 둔 것만, 일정을 받은 뒤): 되돌리거나 지우면 풀리고, 옮기면 그 시각으로
+  const fixedToday = useMemo(() => {
+    const fixed = fixedOn(todayKey);
+    if (!got.plan) return fixed;
+    return Object.fromEntries(
+      Object.entries(fixed).flatMap(([id, f]) => {
+        if (f.eventId == null) return [[id, f]];
+        const ev = planEvents.find((e) => e.id === f.eventId && !e.all_day && dateKey(e.start) === todayKey);
+        return ev ? [[id, { ...f, ...spanOf(ev) }]] : [];
+      }),
+    );
+  }, [todayKey, localTick, got.plan, planEvents]); // eslint-disable-line react-hooks/exhaustive-deps
   const plansAhead = useMemo(() => plansFrom(todayKey), [todayKey, localTick]); // eslint-disable-line react-hooks/exhaustive-deps -- 하기로 한 날·때(11-15)
-  const subjects = useMemo(() => [...new Set(allEvents.filter((e) => e.source === 'timetable').map((e) => e.title))], [allEvents]);
+  // 과목 이름 후보: 시간표 수업 + eTL에서 받은 수업(서버 lecture 칸 — 시간표 사진 없이 eTL만 이은 사람)
+  const subjects = useMemo(() => [...new Set(allEvents.filter((e) => e.source === 'timetable' || e.lecture).map((e) => e.title))], [allEvents]);
 
   // 날마다 밀도(오늘부터 6주). 서버 셈(AI 4_night planDays — 할 일 순서·경고와 같은 셈)을 그리고, 예시 모드나 못 받았을 때만 화면 셈.
   // 할 일·일정이 바뀌면 다시 받는다. 지난날·6주 밖은 일정만
   const [daily, setDaily] = useState(null);
+  // 처음 받기(일정 · 할 일) 전엔 부르지 않고, 잇달아 바뀌면(체크 → 다시 받기) 마지막 한 번만 받는다(42일 셈이라 가볍지 않다)
   useEffect(() => {
+    if (!got.plan || !got.rank) return undefined;
     let live = true;
-    api
-      .getDailyPlan(PLAN_DAYS)
-      .then((res) => live && setDaily(res))
-      .catch(() => live && setDaily(null));
+    const timer = setTimeout(
+      () =>
+        api
+          .getDailyPlan(PLAN_DAYS)
+          .then((res) => live && setDaily(res))
+          .catch(() => live && setDaily(null)),
+      300,
+    );
     return () => {
       live = false;
+      clearTimeout(timer);
     };
-  }, [rank.tasks, planEvents]);
+  }, [rank.tasks, planEvents, got.plan, got.rank]);
   const plan = useMemo(
     () => (daily?.days?.length ? fromServerPlan(daily, openTasks) : planDensity({ events: planEvents, tasks: openTasks, now })),
     [daily, planEvents, openTasks, now],
@@ -546,39 +678,69 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
   }, [plan, allEvents, now]);
 
   const closeSnack = useCallback(() => setSnack(null), []);
+  // 되돌리기가 안 되면 다시 받고 말한다(조용히 넘어가거나 오류 자동 보고로 새지 않게). 4xx는 서버가 까닭을 말한다(다른 기기에서 지움 등 — 다시 해도 안 됨)
+  const undoFailed = (reload) => (err) => {
+    reload();
+    setSnack({ text: err?.status < 500 ? err.message : why(err, '되돌리지 못했어요. 잠시 후 다시 시도해 주세요') });
+  };
+  // 방금 넣은 할 일을 한 번에 되돌린다(팝업 저장 · '할 일로 넣기', Ctrl+Z). 메모의 '할 일에 넣었어요'도 함께 뗀다
+  const undoTasks = (tasks, memoId) => () =>
+    Promise.all(tasks.map((t) => api.deleteTask(t.id))).then(
+      () => (setMemos((m) => m.map((x) => (x.id === memoId ? { ...x, task_id: null } : x))), loadRank()),
+      undoFailed(loadRank),
+    );
 
-  /* 메모 → 즉시 팝업 */
-  async function sendMemo(text) {
+  /* 메모 → 즉시 팝업. float = 작은 창에서 보냄(못 보내면 작은 창이 제 칸에 글을 되돌리니 본 창 메모 칸에는 넣지 않는다) */
+  async function sendMemo(text, { float } = {}) {
+    if (got.memo) seqs.current.memo += 1; // 그 전에 나간 메모 목록 답은 버린다(늦게 와 방금 보낸 메모를 지우지 않게). 첫 목록은 기다린다
     const temp = { id: `tmp-${Date.now()}`, text, created_at: new Date().toISOString(), handled: 0, event_id: null };
     setMemos((m) => [...m, temp]);
     setWaiting(true);
     try {
       const { memo, popup: found } = await api.sendMemo(text);
       setMemos((m) => m.map((x) => (x.id === temp.id ? memo : x)));
+      // 앞 팝업이 아직 떠 있으면(작은 창 · 가운데 창에 둔 채 또 보냄) 덮거나 닫지 않는다 — 뒤 메모는 메모로 남는다.
+      // 답이 온 지금 떠 있는지를 본다(기다리는 사이 앞 팝업을 저장하거나 닫았으면 뒤 팝업을 띄운다)
+      const show = found && !popupNow.current;
       // Tachyon 창이 안 보이면(다른 탭 · 최소화 · 다른 앱에 가림) 화면 가운데 새 창에(11-20), 그게 막히면 작은 창을 키워 그 안에(11-19).
       // 보이면 지금처럼 이 창에. 둘 다 못 하면(AI 답이 늦어 손 누름 허락이 지남) 이 창에 두고 작은 창에 '창 띄우기'
-      if (found) {
+      if (show) {
         const away = document.visibilityState === 'hidden';
         const center = away ? openCenterWindow(activeWindow(floatWin, window)) : null;
         if (center) setPopWin(center);
         setPopupWhere(center ? 'center' : floatWin && away && growFloat(floatWin) ? 'float' : 'main');
+        setPopup((cur) => cur ?? { memoId: memo.id, popup: found });
       }
-      setPopup(found ? { memoId: memo.id, popup: found } : null);
-      // 일정 · 할 일로 안 읽힌 메모: 어디로 갔는지 한 줄 + 한 번에 할 일로(11-21). 메모 쪽에서는 목록에 바로 보이니 조용히
-      if (!found && page !== 'memo')
-        setSnack({
-          text: '메모로 남겼어요',
-          actionLabel: '할 일로 넣기',
-          onAction: () =>
-            api.createTask({ title: text }).then(
-              () => (loadRank(), setSnack({ text: `‘${text}’ 할 일에 넣었어요` })),
-              () => setSnack({ text: '할 일에 넣지 못했어요. 잠시 후 다시 시도해 주세요' }),
-            ),
-        });
+      // 팝업 없이 메모로 남은 것: 어디로 갔는지 한 줄 + 한 번에 할 일로(11-21). 메모 쪽에서는 목록에 바로 보이니 조용히.
+      // 할 일로 넣기는 팝업 저장과 같은 길(ext_id 'memo:<id>' + 메모 handled = 1)이라 밤 정리가 같은 할 일을 또 만들지 않는다.
+      // AI가 못 읽은 것을 사람이 할 일로 정했으니 edited, 이름은 직접 넣기(POST /api/tasks)처럼 200자까지.
+      // 떠 있는 창 때문에 못 띄운 것(found): 할 일이면 AI가 읽은 이름 · 마감 그대로(suggested = 읽은 것), 일정이면 할 일로 바꾸지 않고 까닭만
+      if (!show && page !== 'memo') {
+        const read = found?.kind === 'task' && found.title !== '?';
+        setSnack(
+          found && found.kind !== 'task'
+            ? { text: '떠 있는 창이 있어 메모로 남겼어요. 그 창을 닫고 다시 보내 주세요' }
+            : {
+                text: found ? '떠 있는 창이 있어 메모로 남겼어요' : '메모로 남겼어요',
+                actionLabel: '할 일로 넣기',
+                onAction: () =>
+                  api.savePopup(memo.id, read ? { ...found, kind: 'task' } : { kind: 'task', title: text.slice(0, 200), edited: true }, read ? found : null).then(
+                    ({ task, tasks = [task] }) => (
+                      setMemos((m) => m.map((x) => (x.id === memo.id ? { ...x, handled: 1, task_id: task.id } : x))),
+                      loadRank(),
+                      tick(),
+                      setSnack({ text: tasks.length > 1 ? `할 일 ${tasks.length}개를 넣었어요` : `‘${task.title}’ 할 일에 넣었어요`, actionLabel: '되돌리기', onAction: undoTasks(tasks, memo.id) })
+                    ),
+                    (err) => setSnack({ text: why(err, '할 일에 넣지 못했어요. 잠시 후 다시 시도해 주세요') }),
+                  ),
+              },
+        );
+      }
     } catch (err) {
       setMemos((m) => m.filter((x) => x.id !== temp.id));
-      setSeed({ text }); // 쓴 글은 메모 칸에 그대로 돌려놓는다(11-21)
-      setSnack({ text: err.offline ? err.message : '메모를 보내지 못했어요. 잠시 후 다시 시도해 주세요' });
+      if (!float) setSeed({ text }); // 쓴 글은 메모 칸에 그대로 돌려놓는다(11-21)
+      setSnack({ text: why(err, '메모를 보내지 못했어요. 잠시 후 다시 시도해 주세요') });
+      return false; // 못 보냄 — 작은 창이 제 칸에 글을 되돌릴 수 있게
     } finally {
       setWaiting(false);
     }
@@ -595,6 +757,10 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
   }
 
   async function planAt(title, span, extra = {}, fix = null) {
+    // 앞 메모를 받는 중이거나 팝업이 떠 있으면 말만 한다(빨리 두 번 눌러 메모가 둘 생기거나 떠 있는 팝업을 덮지 않게)
+    if (waiting) return void setSnack({ text: '앞 메모를 살펴보는 중이에요. 잠시 후 다시 눌러 주세요' });
+    if (popup) return void setSnack({ text: '아직 떠 있는 창이 있어요. 먼저 저장하거나 닫아 주세요' });
+    if (got.memo) seqs.current.memo += 1; // sendMemo와 같이: 앞서 나간 메모 목록 답은 버린다
     const text = `${shortDate(span.start)} ${hhmm(span.start)}–${hhmm(span.end)} ${title}`;
     const temp = { id: `tmp-${Date.now()}`, text, created_at: new Date().toISOString(), handled: 0, event_id: null };
     setMemos((m) => [...m, temp]);
@@ -603,10 +769,11 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
       const { memo, popup: found } = await api.sendMemo(text);
       setMemos((m) => m.map((x) => (x.id === temp.id ? memo : x)));
       const date = toKstIso(span.start).slice(0, 10);
-      setPopup({ memoId: memo.id, suggested: found ?? null, fix, popup: { title, date, time: hhmm(span.start), end_time: hhmm(span.end), place: '?', ...extra } });
-    } catch {
+      // 시각은 'HH:MM'(timeInput) — hhmm('9:00')은 서버가 시각으로 받지 않아 종일 일정이 된다. 위 메모 글은 사람이 읽으니 hhmm
+      setPopup({ memoId: memo.id, suggested: found ?? null, fix, popup: { title, date, time: timeInput(span.start), end_time: timeInput(span.end), place: '?', ...extra } });
+    } catch (err) {
       setMemos((m) => m.filter((x) => x.id !== temp.id));
-      setSnack({ text: '일정 창을 열지 못했어요. 잠시 후 다시 시도해 주세요' });
+      setSnack({ text: why(err, '일정 창을 열지 못했어요. 잠시 후 다시 시도해 주세요') });
     } finally {
       setWaiting(false);
     }
@@ -620,6 +787,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
 
   async function savePopup(fields, changeId, weekly) {
     setBusy(true);
+    setPopupError(null);
     try {
       if (fields.kind === 'task') {
         // 할 일 팝업 → 할 일 목록에 바로(걸리는 시간은 팝업의 어림, 없으면 밤 정리가 채운다). 한 메모에 여럿이면 tasks
@@ -638,30 +806,38 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
         const whenText = when && when.date !== todayKey ? ` · ${planLabel(when, now)}에` : '';
         const added = tasks.length > 1 ? `할 일 ${tasks.length}개를 넣었어요${whenText}` : `‘${task.title}’ 할 일에 넣었어요${whenText}`;
         tick();
-        // 앱에서 마감 있는 할 일을 처음 넣었을 때 한 번만: 마감 알림을 켤지 묻는다(권한은 쓸모를 본 뒤에, 11-21)
-        const perm = task.due && !flag(ASKED_NOTIFY_KEY) ? await notifyState().catch(() => null) : null;
+        // 앱에서 마감 있는 할 일을 처음 넣었을 때 한 번만: 마감 알림을 켤지 묻는다(권한은 쓸모를 본 뒤에, 11-21). 내 설정에서 끈 사람에게는 묻지 않는다
+        const perm = task.due && dueSoonOn() && !flag(NOTIFY_ASKED_KEY) ? await notifyState().catch(() => null) : null;
         if (perm && perm !== 'granted' && perm !== 'denied') {
-          flag(ASKED_NOTIFY_KEY, '1');
+          flag(NOTIFY_ASKED_KEY, '1');
           setSnack({
             text: `${added}. 마감 전에 알려 드릴까요?`,
             actionLabel: '알림 켜기',
-            onAction: () => turnDueSoon(true).then((ok) => setSnack({ text: ok ? '마감 3시간 전에 한 번 알려 드릴게요' : '알림 권한이 꺼져 있어요. 폰 설정에서 켤 수 있어요' })),
+            // 알리는 때는 걸리는 시간 · 조용한 시간에 따라 달라진다(worker/7_items.js dueSoonOf) — 몇 시간 전이라고 못 박지 않는다
+            onAction: () =>
+              turnDueSoon(true).then(
+                (ok) => setSnack({ text: ok ? '마감이 가까워지면 한 번 알려 드릴게요' : '알림 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 알림에서 켜 주세요' }), // 내 설정 · 리마인드와 같은 말
+                () => setSnack({ text: '알림을 켜지 못했어요. 내 설정에서 다시 켤 수 있어요' }),
+              ),
           });
           return;
         }
-        // 방금 넣은 것은 한 번에 되돌린다(Ctrl+Z)
-        setSnack({ text: added, actionLabel: '되돌리기', onAction: () => Promise.all(tasks.map((t) => api.deleteTask(t.id))).then(loadRank, loadRank) });
+        // 방금 넣은 것은 한 번에 되돌린다(Ctrl+Z). 메모의 '할 일에 넣었어요'도 함께 뗀다
+        setSnack({ text: added, actionLabel: '되돌리기', onAction: undoTasks(tasks, popup.memoId) });
         return;
       }
       const { event, repeat, tasks: prepTasks = [] } = await api.savePopup(popup.memoId, fields, 'suggested' in popup ? popup.suggested : popup.popup, changeId, weekly);
       if (prepTasks.length) loadRank(); // 일정 전에 할 일(prep)도 넣었으면 할 일 목록을 다시
       setMemos((m) => m.map((x) => (x.id === popup.memoId ? { ...x, handled: 1, event_id: event.id } : x)));
-      if (popup.fix) {
-        fixTask(popup.fix.id, todayKey, popup.fix.from, popup.fix.to);
-        setLocalTick((n) => n + 1);
-      }
       setPopup(null);
       const shown = api.normalizeEvent(event);
+      // '이 시간에 넣기': 저장된 시각으로 그 할 일을 오늘 '정함'에(고치기에서 바꿨으면 바꾼 대로, 다른 날 · 종일로 저장했으면 정하지 않는다).
+      // 일정 id도 넘긴다 — 위 fixedToday가 그 일정을 따라간다
+      if (popup.fix && !shown.all_day && sameDay(shown.start, now)) {
+        const { from, to } = spanOf(shown);
+        fixTask(popup.fix.id, todayKey, from, to, event.id);
+        setLocalTick((n) => n + 1);
+      }
       if (changeId) {
         setPlanEvents((list) => list.filter((e) => e.id !== changeId)); // 옮긴 옛 일정은 바로 빠진다
         setCalEvents((list) => list.filter((e) => e.id !== changeId));
@@ -672,29 +848,59 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
       tick();
       if (repeat) setSnack({ text: `매주 같은 요일로 ${repeat}번 넣었어요${prepText}` });
       else if (!sameDay(shown.start, now)) setSnack({ text: `‘${shown.title}’ ${shortDate(shown.start)}에 넣었어요${prepText}`, actionLabel: '달력에서 보기', onAction: () => showWeekOf(shown.start) });
-      // 오늘 일정: 넣은 시각을 말해 주고 한 번에 되돌린다(11-21). 옮긴 일정(changeId)은 되돌릴 옛 일정이 가려져 있어 뺀다
-      else setSnack({ text: `‘${shown.title}’ ${shown.all_day ? '오늘 종일로' : `${hhmm(shown.start)}에`} 넣었어요${prepText}`, ...(changeId ? {} : { actionLabel: '되돌리기', onAction: () => api.deleteEvent(event.id).then(() => forgetEvent(event.id)) }) });
+      // 오늘 일정: 넣은 시각을 말해 주고 한 번에 되돌린다(11-21, 함께 넣은 '그 전에 할 일'도). 옮긴 일정(changeId)은 되돌릴 옛 일정이 가려져 있어 뺀다
+      else
+        setSnack({
+          text: `‘${shown.title}’ ${shown.all_day ? '오늘 종일로' : `${hhmm(shown.start)}에`} 넣었어요${prepText}`,
+          ...(changeId
+            ? {}
+            : {
+                actionLabel: '되돌리기',
+                onAction: () =>
+                  Promise.all([api.deleteEvent(event.id), ...prepTasks.map((t) => api.deleteTask(t.id))]).then(
+                    () => (forgetEvent(event.id), prepTasks.length && loadRank()),
+                    undoFailed(() => (loadEvents(), loadRank())),
+                  ),
+              }),
+        });
     } catch (err) {
-      setSnack({ text: err.offline ? err.message : '저장하지 못했어요. 잠시 후 다시 시도해 주세요' });
+      // 다른 기기에서 지운 메모(404)는 다시 눌러도 안 된다 — 팝업을 닫고 서버 글 그대로, 메모 목록은 다시. 다른 4xx도 서버가 까닭을 말한다
+      if (err?.status === 404) {
+        setPopup(null);
+        setSnack({ text: err.message });
+        loadMemos();
+        return;
+      }
+      const text = err?.status < 500 ? err.message : why(err, '저장하지 못했어요. 잠시 후 다시 시도해 주세요');
+      setSnack({ text });
+      setPopupError({ memoId: popup.memoId, text });
     } finally {
       setBusy(false);
     }
   }
 
+  // 할 일 팝업 · 앱이 쓴 메모('이 시간에 넣기' · 모임 잡기 — suggested가 있음)는 메모로만 둔다(handled = 1): 밤 정리가 같은 할 일을 또 만들지 않게
   function cancelPopup() {
-    api.cancelPopup(popup.memoId, popup.popup.kind).catch(() => {});
-    if (popup.popup.kind === 'task') setMemos((m) => m.map((x) => (x.id === popup.memoId ? { ...x, handled: 1 } : x)));
+    if (busy) return; // 저장하는 중엔 닫지 않는다(막 · Esc · 뒤로 · 창 닫기 모두 여기를 지난다 — 저장과 취소가 같이 나가지 않게)
+    const app = 'suggested' in popup; // 앱이 쓴 메모의 팝업 — AI가 고른 게 아니라 팝업 정확도(취소 기록)에 넣지 않는다
+    const kind = popup.popup.kind === 'task' || app ? 'task' : undefined;
+    api.cancelPopup(popup.memoId, kind, app).catch((err) => kind && setSnack({ text: why(err, '메모로만 두지 못했어요. 밤 정리 뒤 할 일에 생기면 지워 주세요') }));
+    if (kind) setMemos((m) => m.map((x) => (x.id === popup.memoId ? { ...x, handled: 1 } : x)));
     setPopup(null);
   }
 
   // 글자판 · 뒤로 단추(11-21 "거의 모든게 원터치"):
   //   Esc = 팝업 닫기 · Ctrl/⌘+Z = 방금 한 일 되돌리기 · 달력에서 ← → = 앞뒤 기간 · 아무 글자나 치면 메모 칸으로(창이 없을 때)
   //   안드로이드 뒤로 단추(native.js listenBack) = 팝업 닫기 → 첫 쪽으로 → (더 없으면 앱이 내려감)
-  useEffect(() => {
-    const onKey = (e) => {
+  // 듣기는 한 번만 붙이고, 부를 때마다 이번 렌더의 함수를 쓴다(렌더마다 떼었다 붙이지 않게)
+  const keys = useRef(null);
+  keys.current = {
+    onKey: (e) => {
       if (e.defaultPrevented) return;
-      if (e.key === 'Escape') return void (popup && !sheet && cancelPopup());
-      const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
+      if (e.key === 'Escape') return void (popupHere && !sheet && cancelPopup()); // 이 창에 뜬 팝업만(작은 창 · 가운데 창 팝업은 그 창의 Esc가 닫는다)
+      // 빈 메모 칸은 쓰는 중으로 보지 않는다(팝업이 닫히면 초점이 거기로 간다 — Ctrl+Z · ← →가 그대로 되게)
+      const field = e.target.closest?.('input, textarea, select, [contenteditable]');
+      const typing = field && !(field.id === 'memo-input' && !field.value);
       const mod = e.ctrlKey || e.metaKey;
       if (mod && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing && snack?.actionLabel === '되돌리기') {
         e.preventDefault();
@@ -710,21 +916,32 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
       }
       // 글자를 치기 시작하면 메모 칸으로 — 그 글자부터 그대로 적힌다(한글은 조합 시작 'Process')
       if ((e.key.length === 1 && e.key !== ' ') || e.key === 'Process') document.getElementById('memo-input')?.focus();
-    };
-    const first = readPrefs().first;
-    const onBack = (e) => {
+    },
+    onBack: (e) => {
+      const first = readPrefs().first;
       if (popup) cancelPopup();
       else if (page !== first) setPage(first);
       else return;
       e.preventDefault();
-    };
+    },
+  };
+  useEffect(() => {
+    const onKey = (e) => keys.current.onKey(e);
+    const onBack = (e) => keys.current.onBack(e);
     window.addEventListener('keydown', onKey);
     window.addEventListener(BACK, onBack);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener(BACK, onBack);
     };
-  });
+  }, []);
+
+  // 이 창의 팝업이 닫히면 초점을 메모 칸으로(body로 떨어지지 않게). 글자판이 뜨는 폰 · 작은 창 · 가운데 창 팝업은 빼고
+  const hadPopup = useRef(false);
+  useEffect(() => {
+    if (hadPopup.current && !popup && popupWhere === 'main' && window.matchMedia?.('(pointer: fine)').matches) document.getElementById('memo-input')?.focus();
+    hadPopup.current = Boolean(popup);
+  }, [popup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 작은 창 팝업(11-19): 팝업이 닫히거나 이 창으로 오면 작은 창을 키우기 전 크기로, 작은 창이 닫히면 팝업은 이 창으로
   const popupInFloat = Boolean(popup && floatWin && popupWhere === 'float');
@@ -752,6 +969,20 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
     popWin.addEventListener('pagehide', onHide);
     return () => popWin.removeEventListener('pagehide', onHide);
   }, [popWin]);
+  // 대시보드가 내려가면(로그아웃 · 예시 끝내기 · 첫 설정으로) 작은 창 · 가운데 창도 닫는다 — 안의 내용만 사라져 빈 창이 위에 남지 않게
+  const wins = useRef({});
+  wins.current = { floatWin, popWin };
+  useEffect(
+    () => () => {
+      try {
+        wins.current.floatWin?.close();
+        wins.current.popWin?.close();
+      } catch {
+        /* 이미 닫힘 */
+      }
+    },
+    [],
+  );
   // 작은 창 '창 띄우기' — 누른 손으로 가운데 새 창을 연다(막히면 작은 창을 키워 그 안에)
   const showPopupHere = () => {
     const center = openCenterWindow(activeWindow(floatWin, window) || floatWin);
@@ -766,25 +997,41 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
 
   /* 할 일 체크 → 되돌리기 */
   async function doneTask(task) {
+    doing.current.add(task.id); // 저장되는 사이 온 목록(앞서 한 체크의 loadRank)에 되살아나지 않게
+    const at = rank.tasks.findIndex((t) => t.id === task.id); // 못 끝내면 이 자리에 되살린다(맨 뒤로 가 오늘 카드에서 빠지지 않게)
     setRank((r) => ({ ...r, tasks: r.tasks.filter((t) => t.id !== task.id) }));
     try {
       await api.setTaskDone(task.id, true);
+      cancelSnooze(task.id).catch(() => null); // 미뤄 둔 그 할 일 알림(1시간 뒤 · 내일 아침)도 지운다
       loadRank(); // 체크하면 여유 순서가 바뀐다
       tick();
       setSnack({
         text: `‘${task.title}’ 끝냈어요`,
         actionLabel: '되돌리기',
-        onAction: () => api.setTaskDone(task.id, false).then(loadRank),
+        onAction: () => api.setTaskDone(task.id, false).then(loadRank, undoFailed(loadRank)),
       });
     } catch (err) {
-      loadRank();
-      setSnack({ text: err.offline ? err.message : '끝냈다고 표시하지 못했어요. 잠시 후 다시 시도해 주세요' });
+      // 그 자리에서 되살린다(끊겼으면 다시 받기도 못 하고, 그 실패 글이 이 글을 덮는다). 서버 탓이면 다시 받아 맞춘다
+      setRank((r) => (r.tasks.some((t) => t.id === task.id) ? r : { ...r, tasks: at < 0 ? [...r.tasks, task] : [...r.tasks.slice(0, at), task, ...r.tasks.slice(at)] }));
+      if (!err?.offline) loadRank();
+      setSnack({ text: err?.status < 500 ? err.message : why(err, '끝냈다고 표시하지 못했어요. 잠시 후 다시 시도해 주세요') }); // 4xx = 서버 까닭(다른 기기에서 지움 등)
+    } finally {
+      doing.current.delete(task.id);
     }
+  }
+
+  // 고친 줄로 목록을 바로 바꾼다: 캘린더에서 온 일정은 서버가 고친 사본(새 id)을 넣고 원본을 가려서, 다시 받기 전에 또 끌거나 고치면 가린 원본으로 가 409가 난다
+  function swapEvent(id, row) {
+    if (!row) return;
+    const swap = (list) => list.map((e) => (e.id === id ? { ...e, ...api.normalizeEvent(row) } : e));
+    setCalEvents(swap);
+    setPlanEvents(swap);
   }
 
   // 고치기·지우기: 실패하면 오류를 던져서 고치는 창 안에 보이게 한다(창이 맨 위라 스낵바는 가려진다)
   async function saveEvent(id, fields) {
-    await api.updateEvent(id, fields);
+    const { event } = await api.updateEvent(id, fields);
+    swapEvent(id, event);
     setSheet(null);
     loadEvents();
   }
@@ -795,7 +1042,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
     setSheet(null);
     loadEvents();
     tick();
-    setSnack({ text: `‘${event.title}’ 넣었어요`, actionLabel: '되돌리기', onAction: () => api.deleteEvent(event.id).then(() => forgetEvent(event.id)) });
+    setSnack({ text: `‘${event.title}’ 넣었어요`, actionLabel: '되돌리기', onAction: () => api.deleteEvent(event.id).then(() => forgetEvent(event.id), undoFailed(loadEvents)) });
   }
 
   // 일정 끌어 옮기기 · 길이 바꾸기(11-14): 바로 옮겨 보이고, 실패하면 되돌린다. '되돌리기'는 옛 시각으로 다시 보낸다
@@ -806,26 +1053,53 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
     setPlanEvents(put);
     try {
       const { event } = await api.updateEvent(ev.id, to);
+      swapEvent(ev.id, event);
       loadEvents();
       tick();
-      setSnack({ text: `‘${ev.title}’ ${hhmm(to.start)}–${hhmm(to.end)}에 놓았어요`, actionLabel: '되돌리기', onAction: () => api.updateEvent(event.id, back).then(loadEvents) });
+      const day = sameDay(to.start, ev.start) ? '' : `${shortDate(to.start)} `; // 다른 날로 옮겼으면 날짜도
+      const end = !sameDay(to.start, to.end) && hhmm(to.end) === '0:00' ? '24:00' : hhmm(to.end); // 자정까지 끌어 놓으면 끄는 중 표시처럼 24:00
+      // 되돌리기: 캘린더 일정이라 사본(새 id)이 생겼으면 사본을 지워 원본을 되살린다(서버가 가림을 푼다). 아니면 옛 시각으로
+      setSnack({
+        text: `‘${ev.title}’ ${day}${hhmm(to.start)}–${end}에 놓았어요`,
+        actionLabel: '되돌리기',
+        onAction: () => (event.id !== ev.id ? api.deleteEvent(event.id) : api.updateEvent(event.id, back)).then(loadEvents, undoFailed(loadEvents)),
+      });
     } catch (err) {
-      loadEvents();
-      setSnack({ text: err.message || '옮기지 못했어요. 잠시 후 다시 시도해 주세요' });
+      // 그 자리에서 옛 시각으로 되돌린다(끊겼으면 다시 받기도 못 하고, 그 실패 글이 이 글을 덮는다)
+      const undo = (list) => list.map((e) => (e.id === ev.id ? { ...e, ...back } : e));
+      setCalEvents(undo);
+      setPlanEvents(undo);
+      if (!err?.offline) loadEvents();
+      // 4xx는 서버가 까닭을 말한다(eTL에서 온 것 등). 5xx는 '잠깐 문제가 생겼어요'뿐이라 무엇이 안 됐는지를 붙인다
+      setSnack({ text: err.status < 500 ? err.message : why(err, '옮기지 못했어요. 잠시 후 다시 시도해 주세요') });
     }
   }
 
   /* 마감 지난 일을 한 번에 '내일 같은 시각'으로(11-21). 되돌리기 = 옛 마감 */
   async function laterTask(task) {
-    const due = isoFromInputs(dateInput(addDays(new Date(now), 1)), timeInput(task.due));
+    const day = dateInput(addDays(new Date(now), 1));
+    const due = isDateOnly(task.due) ? day : isoFromInputs(day, timeInput(task.due)); // 날짜만 있는 마감은 날짜만(9시 시각 마감이 되지 않게)
     try {
       await api.updateTask(task.id, { due });
       loadRank();
       tick();
-      setSnack({ text: `‘${task.title}’ 마감을 내일로 옮겼어요`, actionLabel: '되돌리기', onAction: () => api.updateTask(task.id, { due: task.due }).then(loadRank) });
+      setSnack({ text: `‘${task.title}’ 마감을 내일로 옮겼어요`, actionLabel: '되돌리기', onAction: () => api.updateTask(task.id, { due: task.due }).then(loadRank, undoFailed(loadRank)) });
     } catch (err) {
-      setSnack({ text: err.message || '옮기지 못했어요. 잠시 후 다시 시도해 주세요' });
+      setSnack({ text: err.status < 500 ? err.message : why(err, '옮기지 못했어요. 잠시 후 다시 시도해 주세요') });
     }
+  }
+
+  // 오늘 목록에서 내일로 미루기(할 일 창 · 오늘 브리핑이 같이 쓴다). 세 번째부터는 지워도 된다고 한 줄 더(eTL · 캘린더 할 일은 지우기가 없어 '끝내기'로).
+  // [되돌리기] = 미룸 풀기(오늘 목록에 다시, 미룬 횟수도 하나 덜)
+  function snooze(task) {
+    const n = snoozeTask(task.id, dateKey(addDays(today, 1)));
+    setLocalTick((k) => k + 1);
+    setSnack({
+      text: n >= 3 ? `‘${task.title}’ ${n}번 미뤘어요. ${api.fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요' : '안 해도 되는 일이면 ‘고치기’에서 지워도 돼요'}` : `‘${task.title}’ 내일로 미뤘어요`,
+      actionLabel: '되돌리기',
+      onAction: () => (unsnoozeTask(task.id), setLocalTick((k) => k + 1)),
+    });
+    tick();
   }
 
   async function saveTask(id, fields) {
@@ -842,11 +1116,12 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
     loadEvents();
   }
   async function deleteEvent(event) {
-    await api.deleteEvent(event.id);
+    const r = await api.deleteEvent(event.id);
     setSheet(null);
     forgetEvent(event.id);
     const again = { title: event.title, place: event.place || null, ...(event.all_day ? { start: event.start.slice(0, 10), end: event.end.slice(0, 10) } : { start: event.start, end: event.end }) };
-    const undo = event.source === 'memo' && !event.edited;
+    // 메모 '일정 변경'으로 넣은 일정이면 지우면서 가려 둔 옛 일정이 다시 보인다(서버 restored) — 새로 넣는 되돌리기는 둘 다 보이게 해서 뺀다
+    const undo = event.source === 'memo' && !event.edited && !r?.restored;
     setSnack({
       text: `‘${event.title}’ 지웠어요`,
       ...(undo && {
@@ -855,24 +1130,33 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
           api
             .createEvent(again)
             .then(({ event: made }) => (event.important || event.remind != null ? api.updateEvent(made.id, { important: event.important ? 1 : 0, remind: event.remind ?? null }) : null))
-            .then(loadEvents, loadEvents),
+            .then(loadEvents, undoFailed(loadEvents)),
       }),
     });
   }
 
   async function deleteTask(task) {
     await api.deleteTask(task.id);
+    cancelSnooze(task.id).catch(() => null); // 미뤄 둔 그 할 일 알림(1시간 뒤 · 내일 아침)도 지운다
     setSheet(null);
     setRank((r) => ({ ...r, tasks: r.tasks.filter((t) => t.id !== task.id) }));
     setMemos((m) => m.map((x) => (x.task_id === task.id ? { ...x, task_id: null } : x)));
     loadRank();
     setSnack({
       text: `‘${task.title}’ 지웠어요`,
-      ...(task.source === 'memo' && { actionLabel: '되돌리기', onAction: () => api.createTask({ title: task.title, due: task.due ?? null, minutes: task.minutes ?? null, remind: task.remind ?? null }).then(loadRank, loadRank) }),
+      // 되돌리기 = 같은 내용을 다시 넣기. '수업·자료 뒤'(ready 0)는 넣기가 받지 않아 뒤따라 고친다(일정 되돌리기의 중요 · 알림처럼)
+      ...(task.source === 'memo' && {
+        actionLabel: '되돌리기',
+        onAction: () =>
+          api
+            .createTask({ title: task.title, due: task.due ?? null, minutes: task.minutes ?? null, remind: task.remind ?? null })
+            .then(({ task: made }) => (task.ready === 0 ? api.updateTask(made.id, { ready: 0 }) : null))
+            .then(loadRank, undoFailed(loadRank)),
+      }),
     });
   }
 
-  // 폰 알림을 눌러 들어옴(native.js listenNotify, 11-21): 그 일정 · 할 일을 바로 연다. 할 일 알림의 단추(완료 · 1시간 뒤 · 내일 아침)는 여기서 바로 한다.
+  // 폰 알림을 눌러 들어옴(native.js listenNotify, 11-21): 그 일정 · 할 일을 바로 연다. 할 일 알림의 단추(끝내기 · 1시간 뒤 · 내일 아침)는 여기서 바로 한다.
   // 앱이 꺼져 있다가 알림으로 켜지면 목록보다 먼저 오니, 목록을 받은 뒤에 처리한다
   const [tap, setTap] = useState(takeNotify);
   useEffect(() => {
@@ -881,24 +1165,31 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
     return () => window.removeEventListener(NOTIFY_TAP, onTap);
   }, []);
   useEffect(() => {
-    if (!tap || !got.rank || !got.plan) return;
+    // 일정 알림은 일정 목록만, 나머지(할 일 · 묶음 · 아침 브리핑)는 할 일 목록만 기다린다 — 다른 목록을 못 받아도 붙잡히지 않게(못 받았으면 [다시 시도] 뒤에)
+    if (!tap || !(tap.kind === 'event' ? got.plan : got.rank)) return;
     setTap(null);
     if (tap.kind === 'morning') return void setSheet('inbox');
     if (tap.kind === 'event') {
       const ev = allEvents.find((e) => e.id === tap.ref);
+      if (!ev) setSnack({ text: '이 알림의 일정을 찾지 못했어요. 달력에서 확인해 주세요' });
       return void (ev ? setSheet({ event: ev }) : setPage('cal'));
     }
     const task = tap.kind === 'task' && rank.tasks.find((t) => t.id === tap.ref && !t.done);
-    if (!task) return void setPage('tasks'); // 묶음 알림 · 이미 끝낸 것
+    if (!task) {
+      if (tap.kind === 'task') setSnack({ text: '이 알림의 할 일은 이미 끝냈거나 지웠어요' }); // 묶음 알림은 말없이 할 일 쪽으로
+      return void setPage('tasks');
+    }
     if (tap.action === 'done') return void doneTask(task);
     if (tap.action === 'later' || tap.action === 'tomorrow') {
-      const at = new Date();
-      if (tap.action === 'tomorrow') at.setHours(24 + readPrefs().wake, 0, 0, 0);
-      else at.setTime(at.getTime() + 60 * 60 * 1000);
+      // '내일 아침' = 다음에 일어나는 시각(한국 시간) — 자정이 지나 아직 일어날 시각 전이면 그날 아침
+      const wake = readPrefs().wake;
+      const k = kst(new Date());
+      const soon = k.h < wake;
+      const at = tap.action === 'later' ? new Date(Date.now() + 60 * 60 * 1000) : addDays(fromKst(k.y, k.m, k.d, wake), soon ? 0 : 1);
       const body = task.due ? (task.due.length > 10 ? `마감 ${shortDate(task.due)} ${hhmm(task.due)}` : `${shortDate(task.due)}까지`) : '';
       snoozeNotify({ id: tap.id, kind: 'task', ref: task.id, title: task.title, body }, at).then(
-        () => setSnack({ text: `‘${task.title}’ ${tap.action === 'later' ? '1시간 뒤에' : `내일 ${readPrefs().wake}시에`} 다시 알려 드릴게요` }),
-        () => setSnack({ text: '알림을 다시 잡지 못했어요' }),
+        () => setSnack({ text: `‘${task.title}’ ${tap.action === 'later' ? '1시간 뒤에' : `${soon ? '아침' : '내일'} ${wake}시에`} 다시 알려 드릴게요` }),
+        () => setSnack({ text: '알림을 다시 잡지 못했어요. 폰 설정 → 앱 → Tachyon → 알림이 켜져 있는지 확인해 주세요' }),
       );
       return;
     }
@@ -908,14 +1199,19 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
   // 머리 아래 연결 한 줄: 끊긴 연결(다시 연결 한 번에) · 아직 아무 캘린더도 안 이은 사람에게 한 번(닫을 수 있음)
   const [hintOff, setHintOff] = useState(() => flag(HINT_KEY) === '0');
   const deadFeed = conn?.feeds?.find((f) => f.stopped);
+  // 구글은 토큰이 죽은 것('reconnect')만 끊김 — 'failed'(잠깐 안 됨)는 Cron이 다시 맞춘다(구글 캘린더 창은 '마지막 동기화가 안 됐어요'). 다시 연결은 창을 거치지 않고 바로 구글로
+  const gcalDead = conn?.gcal?.linked && conn.gcal.error === 'reconnect';
+  const reconnectGcal = () => (inApp() ? gcalInApp().catch((err) => setSnack({ text: why(err, '구글 캘린더에 연결하지 못했어요. 잠시 후 다시 시도해 주세요') })) : (window.location.href = api.gcalConnectUrl()));
   const connLine = !conn || example
     ? null
-    : conn.gcal?.linked && conn.gcal.error
-      ? { bad: true, text: '구글 캘린더 연결이 끊겼어요', actions: [['다시 연결', () => setSheet('calendar')]] }
+    : gcalDead
+      ? { bad: true, text: '구글 캘린더 연결이 끊겼어요', actions: [['다시 연결', reconnectGcal]] }
       : conn.etl?.dead
         ? { bad: true, text: 'eTL 연결이 끊겼어요', actions: [['다시 연결', () => setSheet('etl')]] }
         : deadFeed
-          ? { bad: true, text: `${FEED_LABEL[deadFeed.kind] || ''} 캘린더 주소가 더 이상 열리지 않아요`, actions: [['다시 붙이기', onOpenSetup]] }
+          ? deadFeed.kind === 'naver' // 네이버는 주소가 아니라 아이디 · 애플리케이션 비밀번호로 잇는다
+            ? { bad: true, text: '네이버 캘린더 연결이 끊겼어요', actions: [['다시 연결', onOpenSetup]] }
+            : { bad: true, text: `${FEED_LABEL[deadFeed.kind] || ''} 캘린더 주소가 더 이상 열리지 않아요`, actions: [['다시 붙이기', onOpenSetup]] }
           : !hintOff && got.plan && conn.gcal && conn.feeds && conn.etl && !conn.gcal.linked && !conn.etl.connected && !conn.feeds.some((f) => f.set) && !planEvents.some((e) => e.source !== 'memo')
             ? { text: '아직 연결한 캘린더가 없어요', actions: [['eTL 연결', () => setSheet('etl')], ['구글 캘린더 연결', () => setSheet('calendar')]] }
             : null;
@@ -923,15 +1219,21 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
   const menuState = {
     feeds: deadFeed ? '끊김' : feedsOn ? `${feedsOn}개 연결됨` : '',
     etl: conn?.etl?.dead ? '끊김' : conn?.etl?.connected ? '연결됨' : '',
-    gcal: conn?.gcal?.linked ? (conn.gcal.error ? '끊김' : '켜짐') : '',
+    gcal: conn?.gcal?.linked ? (gcalDead ? '끊김' : '연결됨') : '',
   };
   const stateTag = (text) => text && <span className={text === '끊김' ? 'menu-state bad' : 'menu-state'}>{text}</span>;
 
   const themeName = useThemeName();
   const date = kst(now);
   const dateText = `${date.m}월 ${date.d}일 ${WEEKDAYS[date.wd]}요일`;
-  // 아직 정리 안 된 메모(밤 정리 후보와 같은 기준, example.js) → 하루 고리 바깥 점(적은 시각)
-  const looseMin = memos.filter((m) => !m.handled && !m.event_id && !m.task_id).map((m) => {
+  // 날 수 보기로(달력 머리 '−' · 'N일' · '+'). 월 보기에서 나갈 때 첫 칸이 보던 달에 없으면 그 달로(이번 달이면 오늘, 아니면 1일) — 보던 날짜를 잃지 않게
+  const toDays = (days) => {
+    const w = kst(weekFrom);
+    if (cal.month && (w.y !== month.y || w.m !== month.m)) setWeekFrom(month.y === date.y && month.m === date.m ? today : fromKst(month.y, month.m, 1).toISOString());
+    setCal({ month: false, days });
+  };
+  // 아직 정리 안 된 메모(밤 정리 후보와 같은 기준, example.js) → 하루 고리 바깥 점(적은 시각). 오늘 고리라 오늘 적은 것만(지난 것은 메모 칸에)
+  const looseMin = memos.filter((m) => !m.handled && !m.event_id && !m.task_id && sameDay(m.created_at, now)).map((m) => {
     const p = kst(new Date(m.created_at));
     return p.h * 60 + p.min;
   });
@@ -939,18 +1241,34 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
     api
       .clearMemos()
       .then(({ deleted }) => {
+        seqs.current.memo += 1; // 지우기 전에 나간 메모 목록 답이 늦게 와 지운 메모를 되살리지 않게
         setMemos([]);
         setSnack({ text: `메모 ${deleted}개를 지웠어요` });
       })
-      .catch(() => setSnack({ text: '메모를 지우지 못했어요. 잠시 후 다시 시도해 주세요' }));
-  const memoCard = <MemoCard memos={memos} now={now} activeId={popup?.memoId} waiting={waiting} onTidy={() => setSheet('tidy')} onClear={clearMemos} />;
+      .catch((err) => setSnack({ text: why(err, '메모를 지우지 못했어요. 잠시 후 다시 시도해 주세요') }));
+  const memoCardOf = (widget) => <MemoCard memos={memos} now={now} activeId={popup?.memoId} waiting={waiting} loading={!got.memo} failed={got.memo === null} onRetry={() => reloadRef.current()} widget={widget} onTidy={() => setSheet('tidy')} onClear={clearMemos} />;
+  // 메모 팝업은 이 창 · 작은 창 · 가운데 창 가운데 한 곳에만 뜬다. 이 창이면 뒤(옆 메뉴 · 머리 · 쪽 · 메모 칸)는 inert — Tab이 막 뒤로 나가지 않게
+  const popupHere = Boolean(popup && !popupInFloat && !popupInCenter);
+  // 고치기 칸이 열린 팝업의 memoId(MemoPopup onEditing) — 그동안은 막을 눌러도 닫지 않는다(폰에서 글자판을 내리려다 고친 값을 잃지 않게)
+  const editingPopup = useRef(null);
+  // 추천 시간은 오늘 화면(TodayView)과 같은 목록 · 정한 자리 · 하기로 한 날로 센다 — 넣은 뒤 오늘 화면에서도 같은 자리에 오게
+  const popupView = popup && <MemoPopup key={popup.memoId} popup={popup.popup} plan={{ events: planEvents, tasks: todayTasks.slice(0, wide ? 6 : 3), fixed: fixedToday, plans: plansAhead, today, now }} busy={busy} error={popupError?.memoId === popup.memoId ? popupError.text : null} onSave={savePopup} onCancel={cancelPopup} onEditing={(on) => (editingPopup.current = on ? popup.memoId : null)} />;
 
-  // 메모 칸에 'M/D '(일정) 또는 'M/D까지 '(할 일)를 적어 두고 초점 — 나머지는 사람이 적고 보내면 메모 → 팝업 → 저장
-  const calDay = calDays && weekFrom !== today ? weekFrom : today;
+  // 메모 칸에 'M/D '(일정) 또는 'M/D까지 '(할 일)를 적어 두고 초점 — 나머지는 사람이 적고 보내면 메모 → 팝업 → 저장.
+  // 날 = 보이는 기간에 오늘이 있으면 오늘, 아니면 그 기간 첫날(월 보기는 그 달 1일). 지난 날을 적은 메모는 서버가 팝업 없이 메모로만 두니
+  // 지난 기간에서는 '+ 일정'이 빈 칸 누르기처럼 일정 넣기 창을, '+ 할 일'은 오늘 날짜를 쓴다
+  const t0 = Date.parse(today);
+  const calDay = calDays
+    ? (Date.parse(weekFrom) <= t0 && t0 < addDays(weekFrom, calDays).getTime() ? today : weekFrom)
+    : (month.y === date.y && month.m === date.m ? today : fromKst(month.y, month.m, 1).toISOString());
+  const pastCal = Date.parse(calDay) < t0;
   const seedDay = (day, tail) => {
     const p = kst(new Date(day));
     setSeed({ text: `${p.m}/${p.d}${tail || ' '}` });
   };
+  // 일정 넣기 창(메모를 거치지 않는다): 그날 min분째부터 한 시간
+  const newEventAt = (day, min) => setSheet({ newEvent: { title: '', start: toKstIso(new Date(day.getTime() + min * 60000)), end: toKstIso(new Date(day.getTime() + (min + 60) * 60000)) } });
+  const monthOut = cal.month && `${cal.days}일 보기로`; // 월 보기의 − · +는 날 수를 바꾸지 않고 그 날 수 보기로 간다
 
   // 쪽마다 머리 줄에 붙는 고르기
   const controls =
@@ -966,7 +1284,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
             type="button"
             className="together-key"
             aria-pressed={overlayOn}
-            title={freeNow && freeNow.known < freeNow.members ? `달력을 연결한 ${freeNow.known}명 기준(${freeNow.members}명 중)` : undefined}
+            title={freeNow && freeNow.known < freeNow.members ? `일정이 있는 ${freeNow.known}명 기준(${freeNow.members}명 중)` : undefined}
             onClick={() => toggleOverlay(overlayGroup.id)}
           >
             <span className="only-wide">다 같이 빈 시간 ·</span>
@@ -974,8 +1292,9 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
             <span className="tk-name">{overlayGroup.name}</span>
             {freeNow && freeNow.known < freeNow.members && <span className="num">{`${freeNow.known}/${freeNow.members}명`}</span>}
           </button>
-        ) : (
-          // 그룹이 없으면 '같이'로 들어가는 길(11-13 컨셉 쪽지: 그룹 만들기를 눈에 띄게) — 만들기 칸이 열린 채로 간다
+        ) : groups?.length === 0 ? (
+          // 그룹이 없으면 '같이'로 들어가는 길(11-13 컨셉 쪽지: 그룹 만들기를 눈에 띄게) — 만들기 칸이 열린 채로 간다.
+          // 그룹을 받는 중 · 못 받았을 때(groups null)는 숨긴다(있는 그룹을 또 만들지 않게)
           <button
             type="button"
             className="chip-btn"
@@ -986,15 +1305,15 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
           >
             + 그룹 만들기
           </button>
-        )}
-        <button type="button" className="chip-btn cal-add" onClick={() => seedDay(calDay, '')}>
+        ) : null}
+        <button type="button" className="chip-btn cal-add" onClick={() => (pastCal ? newEventAt(new Date(calDay), 9 * 60) : seedDay(calDay, ''))}>
           + 일정
         </button>
-        <button type="button" className="chip-btn cal-add" onClick={() => seedDay(calDay, '까지 ')}>
+        <button type="button" className="chip-btn cal-add" onClick={() => seedDay(pastCal ? today : calDay, '까지 ')}>
           + 할 일
         </button>
         <span className="segmented cal-pick" role="group" aria-label="달력 보기">
-          <button type="button" aria-label="하루 줄이기" title="하루 줄이기" disabled={!cal.month && cal.days <= 1} onClick={() => setCal({ month: false, days: Math.max(1, cal.days - (cal.month ? 0 : 1)) })}>
+          <button type="button" aria-label={monthOut || '하루 줄이기'} title={monthOut || '하루 줄이기'} disabled={!cal.month && cal.days <= 1} onClick={() => toDays(Math.max(1, cal.days - (cal.month ? 0 : 1)))}>
             −
           </button>
           {typingDays && !cal.month ? (
@@ -1009,22 +1328,34 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
               autoFocus
               aria-label={`보여 줄 날 수(1~${CAL_MAX})`}
               onFocus={(e) => e.target.select()}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === 'Escape') && e.target.blur()}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== 'Escape') return;
+                if (e.key === 'Escape') e.target.value = cal.days; // Esc = 그만두기(적던 값은 버린다)
+                e.target.blur();
+                requestAnimationFrame(() => daysBtn.current?.focus());
+              }}
               onBlur={(e) => {
                 const n = Math.round(Number(e.target.value));
-                if (n >= 1 && n <= CAL_MAX) setCal({ month: false, days: n });
+                if (e.target.value !== '' && n) setCal({ month: false, days: Math.min(CAL_MAX, Math.max(1, n)) }); // 범위 밖이면 가까운 끝(1 · 14)으로
                 setTypingDays(false);
               }}
             />
           ) : (
-            <button type="button" className="num" aria-pressed={!cal.month} title={cal.month ? undefined : '눌러서 날 수를 직접 적기'} onClick={() => (cal.month ? setCal({ month: false }) : setTypingDays(true))}>
+            <button ref={daysBtn} type="button" className="num" aria-pressed={!cal.month} title={cal.month ? undefined : '눌러서 날 수를 직접 적기'} onClick={() => (cal.month ? toDays(cal.days) : setTypingDays(true))}>
               {cal.days}일
             </button>
           )}
-          <button type="button" aria-label="하루 늘리기" title="하루 늘리기" disabled={!cal.month && cal.days >= CAL_MAX} onClick={() => setCal({ month: false, days: Math.min(CAL_MAX, cal.days + (cal.month ? 0 : 1)) })}>
+          <button type="button" aria-label={monthOut || '하루 늘리기'} title={monthOut || '하루 늘리기'} disabled={!cal.month && cal.days >= CAL_MAX} onClick={() => toDays(Math.min(CAL_MAX, cal.days + (cal.month ? 0 : 1)))}>
             +
           </button>
-          <button type="button" aria-pressed={cal.month} onClick={() => setCal({ month: true })}>
+          <button
+            type="button"
+            aria-pressed={cal.month}
+            onClick={() => {
+              if (!cal.month) setMonth({ y: kst(weekFrom).y, m: kst(weekFrom).m }); // 주간에서 보던 달로
+              setCal({ month: true });
+            }}
+          >
             월
           </button>
         </span>
@@ -1042,11 +1373,22 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
       <Icon name="tune" />
     </button>
   );
+  // 그 기간 일정을 못 받았으면 달력 머리에 [다시 시도] — 알림 줄이 사라진 뒤에도 빈 달력이 왜 빈지 알게
+  const calHead = (
+    <>
+      {calFailed && (
+        <button type="button" className="btn-text" aria-label="다시 시도 · 달력을 불러오지 못했어요" title="달력을 불러오지 못했어요" onClick={() => loadCal()}>
+          다시 시도
+        </button>
+      )}
+      {calToggle}
+    </>
+  );
 
   return (
     <div className="shell">
       <ThemeBackdrop />
-      <aside className="side">
+      <aside className="side" inert={popupHere}>
         <div className="side-brand">
           <h1 className="wordmark">
             <Logo height={26} />
@@ -1064,7 +1406,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
       </aside>
 
       <div className="main">
-        <header className="topbar">
+        <header className="topbar" inert={popupHere}>
           <h1 className="wordmark only-narrow">
             <Logo height={24} />
           </h1>
@@ -1109,14 +1451,14 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
           <button type="button" className="btn-text only-wide" onClick={() => setSheet('feedback')}>
             의견
           </button>
-          <button type="button" className="btn-text" title="내 설정" onClick={() => setSheet('me')}>
+          <button type="button" className="btn-text" aria-label="나 · 내 설정" title="내 설정" onClick={() => setSheet('me')}>
             나
           </button>
           <button type="button" className={connLine?.bad ? 'icon-btn has-dot' : 'icon-btn'} aria-label={connLine?.bad ? '메뉴 · 끊긴 연결이 있어요' : '메뉴'} title="메뉴" onClick={() => setSheet('menu')}>
             <Icon name="menu" />
           </button>
         </header>
-        <nav className="tabs only-narrow" aria-label="쪽">
+        <nav className="tabs only-narrow" aria-label="쪽" inert={popupHere}>
           {PAGES.map(([key, label]) => (
             <button key={key} type="button" aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>
               {label}
@@ -1124,7 +1466,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
           ))}
         </nav>
         {(page === 'today' || page === 'tasks' || (page === 'cal' && calTools)) && (
-          <section className="subbar only-narrow" aria-label="보기 고르기">
+          <section className="subbar only-narrow" aria-label="보기 고르기" inert={popupHere}>
             <span className="date num">{page === 'today' ? dateText : ''}</span>
             <span className="grow" />
             {controls}
@@ -1134,6 +1476,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
         {focus && (
           <FocusBar
             focus={focus}
+            inert={popupHere}
             onStop={(spent) => {
               if (spent > 0) addFocus(spent, todayKey);
               setFocus(null);
@@ -1142,12 +1485,12 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
               addFocus(focus.min, todayKey);
               const task = focus.task;
               setFocus(null);
-              setSnack({ text: `집중 ${focus.min}분을 마쳤어요 · ‘${task.title}’`, actionLabel: '끝냈어요', onAction: () => doneTask(task) });
+              setSnack({ text: `집중 ${focus.min}분을 마쳤어요 · ‘${task.title}’`, actionLabel: '끝내기', onAction: () => doneTask(task) });
             }}
           />
         )}
         {connLine && (page === 'today' || page === 'cal') && (
-          <div className={connLine.bad ? 'conn-line bad' : 'conn-line'} role="status">
+          <div className={connLine.bad ? 'conn-line bad' : 'conn-line'} role="status" inert={popupHere}>
             <span>{connLine.text}</span>
             {connLine.actions.map(([label, go]) => (
               <button key={label} type="button" className="btn-text" onClick={go}>
@@ -1168,7 +1511,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
             )}
           </div>
         )}
-        <main key={page} className={`page page-${page}`} data-pane={pane}>
+        <main key={page} className={`page page-${page}`} data-pane={pane} inert={popupHere}>
           {page === 'today' && (
             <WidgetGrid wide={wide} layout={todayLayout.layout} order={todayLayout.order} editing={arranging} onSwap={swapWidgets}>
               {(widget) => (
@@ -1183,6 +1526,8 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
                 todayKey={todayKey}
                 now={now}
                 loading={!got.plan || !got.rank}
+                failed={got.plan === null || got.rank === null}
+                onRetry={() => reloadRef.current()}
                 onDone={doneTask}
                 onEvent={(event) => setSheet({ event })}
                 onTask={(task, slot) => setSheet({ act: task, slot })}
@@ -1194,7 +1539,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
                 editing={arranging}
                 layoutKey={todayLayout.layout}
               />
-              <MemoCard memos={memos} now={now} activeId={popup?.memoId} waiting={waiting} widget={widget('memo')} onTidy={() => setSheet('tidy')} onClear={clearMemos} />
+              {memoCardOf(widget('memo'))}
                 </>
               )}
             </WidgetGrid>
@@ -1215,12 +1560,12 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
                 onEvent={(event) => setSheet({ event })}
                 onTask={(task) => setSheet({ task })}
                 onDay={(day) => seedDay(day, '')}
-                onAdd={(day, min) => setSheet({ newEvent: { title: '', start: toKstIso(new Date(day.getTime() + min * 60000)), end: toKstIso(new Date(day.getTime() + (min + 60) * 60000)) } })}
+                onAdd={newEventAt}
                 onDrop={dropEvent}
                 legs={legs}
                 together={freeNow ? { name: overlayGroup.name, spans: freeNow.together } : null}
                 onTogether={planTogether}
-                tools={calToggle}
+                tools={calHead}
               />
             ) : (
               <MonthCalendar
@@ -1234,53 +1579,56 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
                 onToday={() => setMonth({ y: date.y, m: date.m })}
                 onJump={(d) => setMonth({ y: kst(d).y, m: kst(d).m })}
                 onDay={(day) => showWeekOf(day)}
-                tools={calToggle}
+                tools={calHead}
               />
             ))}
           {page === 'tasks' && (
             <div className="tasks-grid">
-              <TaskList tasks={openTasks} loading={!got.rank} now={now} plan={plan} subjects={subjects} onDone={doneTask} onEdit={(task) => setSheet({ task })} onLater={laterTask} onDoneList={() => setSheet('done')} />
+              <TaskList tasks={openTasks} loading={!got.rank} failed={got.rank === null} onRetry={() => reloadRef.current()} now={now} plan={plan} subjects={subjects} onDone={doneTask} onEdit={(task) => setSheet({ task })} onLater={laterTask} onDoneList={() => setSheet('done')} />
             </div>
           )}
-          {page === 'memo' && <div className="memo-page">{memoCard}</div>}
-          {page === 'together' && <TogetherPage key={togetherKey} example={example} now={now} onSnack={(text) => setSnack({ text })} startCreate={togetherStart} onStartUsed={doneTogetherStart} overlay={overlay.on ? overlay.groupId : null} onOverlay={(groupId) => {
+          {page === 'memo' && <div className="memo-page">{memoCardOf()}</div>}
+          {page === 'together' && <TogetherPage key={togetherKey} example={example} now={now} onSnack={(text) => setSnack({ text })} startCreate={togetherStart} onStartUsed={doneTogetherStart} openGroup={joinedGroup} onOpenUsed={doneJoinedGroup} overlay={overlay.on ? overlay.groupId : null} onOverlay={(groupId) => {
                 if (toggleOverlay(groupId)) setSnack({ text: '달력에 다 같이 빈 시간을 겹쳐 보여요', actionLabel: '달력 보기', onAction: () => setPage('cal') });
               }} />}
           {page === 'activities' && (
             <ActivitiesPage
               events={allEvents}
+              tasks={openTasks}
+              eventsReady={got.plan === true}
               now={now}
-              onSnack={(text) => setSnack({ text })}
+              onSnack={(text, undo) => setSnack(undo ? { text, actionLabel: '되돌리기', onAction: undo } : { text })}
               onChanged={(what) => (what === 'tasks' ? loadRank() : loadEvents())}
             />
           )}
         </main>
 
-        {/* 정면 창(디자인 ⑤): 뒤를 막고 흐린다. 막을 누르면 '취소'와 같음 */}
-        {popup && !popupInFloat && !popupInCenter && <div className="popup-scrim" aria-hidden="true" onClick={cancelPopup} />}
-        {popup && !popupInFloat && !popupInCenter && <MemoPopup key={popup.memoId} popup={popup.popup} plan={{ events: planEvents, tasks: openTasks, today, now }} busy={busy} onSave={savePopup} onCancel={cancelPopup} />}
-        <Composer onSend={sendMemo} seed={seed} onFloat={canFloat() ? (floatWin ? closeFloat : openFloat) : null} floating={!!floatWin} />
+        {/* 정면 창(디자인 ⑤): 뒤를 막고 흐린다. 막을 누르면 '취소'와 같음(고치는 중엔 빼고 — 그땐 단추 · Esc로만) */}
+        {popupHere && <div className="popup-scrim" aria-hidden="true" onClick={() => editingPopup.current !== popup.memoId && cancelPopup()} />}
+        {popupHere && popupView}
+        <Composer onSend={sendMemo} waiting={waiting} seed={seed} onFloat={canFloat() ? (floatWin ? closeFloat : openFloat) : null} floating={!!floatWin} inert={popupHere} />
         {floatWin &&
           createPortal(
             popupInFloat ? (
-              <FloatPopup win={floatWin} onCancel={cancelPopup}>
-                <MemoPopup key={popup.memoId} popup={popup.popup} plan={{ events: planEvents, tasks: openTasks, today, now }} busy={busy} onSave={savePopup} onCancel={cancelPopup} />
+              <FloatPopup win={floatWin} onCancel={cancelPopup} label={popup.popup?.kind === 'task' ? '메모로만' : '취소'}>
+                {popupView}
               </FloatPopup>
             ) : (
-              <FloatMemo onSend={sendMemo} waiting={waiting} pending={popup ? popup.popup?.title || '메모' : null} pendingAt={popupInCenter ? 'center' : 'main'} count={memos.length} note={snack?.text} onHere={popup ? showPopupHere : null} />
+              <FloatMemo onSend={(t) => sendMemo(t, { float: true })} waiting={waiting} pending={popup ? popup.popup?.title || '?' : null} pendingAt={popupInCenter ? 'center' : 'main'} note={snack?.text} onHere={popup ? showPopupHere : null} />
             ),
             floatWin.document.body,
           )}
         {popupInCenter &&
           createPortal(
-            <FloatPopup win={popWin} onCancel={cancelPopup} mode="center">
-              <MemoPopup key={popup.memoId} popup={popup.popup} plan={{ events: planEvents, tasks: openTasks, today, now }} busy={busy} onSave={savePopup} onCancel={cancelPopup} />
+            <FloatPopup win={popWin} onCancel={cancelPopup} mode="center" label={popup.popup?.kind === 'task' ? '메모로만' : '취소'}>
+              {popupView}
             </FloatPopup>,
             popWin.document.body,
           )}
       </div>
 
-      {guide && !join && (
+      {/* 다른 창(TT Wizard · eTL 등)이 먼저 떠 있으면 닫은 뒤에(두 창이 겹치지 않게) */}
+      {guide && !join && !sheet && (
         <GuideSheet
           onClose={() => {
             setGuide(false);
@@ -1290,15 +1638,11 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
       )}
       {sheet === 'inbox' && (
         <InboxSheet
-          tasks={openTasks}
+          tasks={todayTasks}
           warning={rank.warning}
           onClose={() => setSheet(null)}
           onTask={(task) => setSheet({ act: task })}
-          onSnooze={(task) => {
-            snoozeTask(task.id, dateKey(addDays(today, 1)));
-            setLocalTick((n) => n + 1);
-            setSnack({ text: `‘${task.title}’ 내일로 미뤘어요` });
-          }}
+          onSnooze={snooze}
           onChanged={loadRank}
         />
       )}
@@ -1313,23 +1657,23 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
           onClose={() => setSheet(null)}
           onPlace={(slot) => placeTask(sheet.act, slot)}
           onFocus={() => {
+            // 다른 집중이 돌던 중이면 지난 분을 먼저 적는다('집중 끝내기'와 같은 셈)
+            const spent = focus ? Math.floor(focus.min - Math.max(0, focus.end - Date.now()) / 60000) : 0;
+            if (spent > 0) addFocus(spent, todayKey);
             const min = readPrefs().focus;
             setFocus({ task: sheet.act, min, end: Date.now() + min * 60000 });
             setSheet(null);
           }}
           onPin={() => {
-            pinTask(sheet.act.id);
+            const { id, title } = sheet.act;
+            pinTask(id);
             setLocalTick((n) => n + 1);
             setSheet(null);
-            setSnack({ text: `‘${sheet.act.title}’ 맨 앞으로 당겼어요` });
+            setSnack({ text: `‘${title}’ 맨 앞으로 당겼어요`, actionLabel: '되돌리기', onAction: () => (unpinTask(id), setLocalTick((n) => n + 1)) });
           }}
           onSnooze={() => {
-            const task = sheet.act;
-            const n = snoozeTask(task.id, dateKey(addDays(today, 1)));
-            setLocalTick((k) => k + 1);
             setSheet(null);
-            setSnack({ text: n >= 3 ? `‘${task.title}’ 세 번째 미뤘어요. 안 해도 되면 지워도 돼요` : `‘${task.title}’ 내일로 미뤘어요` });
-            tick();
+            snooze(sheet.act);
           }}
           onEdit={() => setSheet({ task: sheet.act })}
           onDone={() => {
@@ -1343,8 +1687,9 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
         <JoinSheet
           code={join}
           onClose={() => setJoin(null)}
-          onJoined={(text) => {
+          onJoined={(text, groupId) => {
             setJoin(null);
+            setJoinedGroup(groupId ?? null);
             setTogetherKey((k) => k + 1);
             setPage('together');
             setSnack({ text });
@@ -1372,8 +1717,16 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
             <button type="button" onClick={() => setSheet('ai')}>
               AI 앱 연결 (Claude · ChatGPT · Gemini)
             </button>
-            {!standalone() && (
-              <button type="button" onClick={() => setSheet('install')}>
+            {!standalone() && !installed && (
+              // 받아 둔 설치 창이 있으면(안드로이드 · PC 크롬) 메뉴를 닫고 바로 띄운다. 없으면(아이폰 · 이미 씀) 하는 법 안내 창. 이 탭에서 방금 설치했으면 숨긴다
+              <button
+                type="button"
+                onClick={() => {
+                  if (!installPrompt) return void setSheet('install');
+                  setSheet(null);
+                  installPrompt.prompt();
+                }}
+              >
                 홈 화면에 추가
               </button>
             )}
@@ -1392,8 +1745,13 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
             <button type="button" onClick={() => setSheet('feedback')}>
               의견 보내기
             </button>
-            <button type="button" onClick={onLogout}>
-              {example ? '예시 끝내기' : '로그아웃'}
+            {/* 서버가 로그아웃을 못 받으면(끊김 · 서버 오류) App이 오류를 던져 여기 남는다 — 쿠키가 남은 채 로그인 화면으로 가지 않게 */}
+            <button type="button" onClick={() => onLogout().catch((err) => setSnack({ text: why(err, '로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요') }))}>
+              {/* 어느 구글 계정으로 들어왔는지(학교 계정인지) 여기서 보인다 */}
+              <span>
+                {example ? '예시 끝내기' : '로그아웃'}
+                {!example && user?.email && <span className="inbox-sub">{user.email} 계정으로 로그인했어요</span>}
+              </span>
             </button>
             <button type="button" className="danger" onClick={() => setSheet('delete')}>
               계정 지우기
@@ -1413,14 +1771,19 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
       )}
       {sheet === 'feedback' && <FeedbackSheet screen={`대시보드 · ${PAGES.find(([k]) => k === page)[1]}`} onClose={() => setSheet(null)} onSent={(text) => setSnack({ text })} />}
       {sheet === 'install' && <InstallSheet prompt={installPrompt} onClose={() => setSheet(null)} />}
-      {sheet === 'calendar' && <CalendarSheet onClose={() => setSheet(null)} />}
+      {/* 닫으면 일정도 다시 받는다 — '연결 끊기'는 구글에서 온 일정을 지우고 '지금 동기화'는 새 일정을 받는다(TT Wizard · eTL 창처럼) */}
+      {sheet === 'calendar' && <CalendarSheet onClose={() => (setSheet(null), loadEvents())} />}
       {sheet === 'ai' && <AiSheet onClose={() => setSheet(null)} />}
       {sheet === 'ttw' && (
         <TtwSheet
           initialLink={ttwFrom}
-          onClose={() => setSheet(null)}
+          onClose={() => {
+            setSheet(null);
+            setTtwFrom(null);
+          }}
           onSaved={(r) => {
             setSheet(null);
+            setTtwFrom(null);
             loadEvents();
             setSnack({ text: `TT Wizard 시간표에서 수업 ${r.classes}개를 넣었어요(일정 ${r.saved}개)` });
           }}
@@ -1433,7 +1796,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
           onDone={(text) => {
             setSheet(null);
             setSnack({ text });
-            api.listMemos().then((r) => setMemos(r.memos), () => {});
+            loadMemos(); // 늦게 온 앞 답은 버린다(seq)
             loadRank();
           }}
         />
@@ -1480,7 +1843,7 @@ export default function Dashboard({ example, installPrompt, ttwLink, joinCode, o
       )}
       {sheet?.newEvent && <EventEditSheet event={sheet.newEvent} events={allEvents} onClose={() => setSheet(null)} onSave={addEvent} />}
       {sheet?.task && <TaskEditSheet task={sheet.task} onClose={() => setSheet(null)} onSave={(fields) => saveTask(sheet.task.id, fields)} onDelete={() => deleteTask(sheet.task)} />}
-      {snack && <Snackbar {...snack} layer={sheetKey(sheet)} onDone={closeSnack} />}
+      {snack && <Snackbar {...snack} snack={snack} onDone={closeSnack} />}
     </div>
   );
 }

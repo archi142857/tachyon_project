@@ -63,11 +63,11 @@
   --r-postit: 0px;
   --r-card: 0px;
   --r-btn: 24px;
-  --r-bubble: 20px;
+  --r-bubble: 10px; /* 앱 말풍선 그대로(tokens.css는 20px) */
   --r-sheet: 0px;
   --hour: 30px; /* 달력 한 시간 높이(폰). 1024px 이상 40px */
   --tap: 48px; /* 누르는 영역의 가장 작은 크기 */
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; /* 간격 눈금 */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; /* 간격 눈금(tokens.css와 맞춤, 앱 CSS는 아직 안 씀) */
 
   /* 그림자 대신 먹 테두리: 떠 있는 것(시트·즉시 확인 창)에만 */
   --shadow: 0 0 0 1px #141414;
@@ -85,7 +85,7 @@
   --map-pin-text: #ffffff;
   --map-label: #45423d;
 
-  /* 움직임 */
+  /* 움직임: 앱 CSS가 읽는 것은 --dur-in · --ease-out뿐, 나머지는 tokens.css와 맞춤 */
   --dur-in: 200ms;
   --dur-out: 150ms;
   --dur-stamp: 250ms;
@@ -121,9 +121,10 @@ h1, h2, h3, p { margin: 0; }
 .btn-text { height: 48px; padding: 0 12px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--accent-text); font-size: 16px; font-weight: 500; }
 .btn-text.quiet { color: var(--text2); }
 .btn-text.danger { color: var(--danger); }
+a.btn, a.btn-text { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; } /* 링크로 쓰는 단추 */
 .sheet-actions { display: flex; gap: 8px; align-items: center; }
 .sheet-actions .btn { flex: 1; }
-.btn-text:hover, .icon-btn:hover { background: var(--grid); }
+@media (hover: hover) { .btn-text:hover, .icon-btn:hover { background: var(--grid); } } /* 폰은 누른 뒤 회색 면이 남지 않게 */
 .icon-btn { width: 48px; height: 48px; flex: none; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--heading); display: inline-flex; align-items: center; justify-content: center; }
 .icon-btn:disabled { color: var(--dot-off); cursor: default; background: transparent; }
 .field { display: grid; gap: 6px; }
@@ -147,18 +148,7 @@ h1, h2, h3, p { margin: 0; }
 .topbar .grow { flex: 1; }
 .topbar .btn-text { font-size: 14px; }
 
-/* ── 대시보드 A: 폰 = 위 할 일|메모, 아래 달력 / PC = 왼쪽 할 일·메모, 오른쪽 달력 ── */
-.dash { display: grid; gap: 12px; padding: 4px 16px calc(96px + env(safe-area-inset-bottom)); grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: 'tasks memo' 'cal cal'; max-width: 1440px; margin: 0 auto; }
-.dash > .tasks { grid-area: tasks; }
-.dash > .memo-wrap { grid-area: memo; position: relative; min-width: 0; }
-.dash > .cal { grid-area: cal; }
-@media (max-width: 359px) {
-  .dash { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'tasks' 'memo' 'cal'; }
-}
-@media (min-width: 1024px) {
-  :root { --hour: 40px; }
-  .dash { grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'tasks cal' 'memo cal'; gap: 24px; padding: 8px 24px 112px; }
-}
+@media (min-width: 1024px) { :root { --hour: 40px; } }
 
 /* 할 일 */
 .tasks { padding: 10px 12px 4px; display: flex; flex-direction: column; }
@@ -170,9 +160,6 @@ h1, h2, h3, p { margin: 0; }
 .task .meta { display: block; font-size: 12px; line-height: 16px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .task .min { display: none; }
 .task .short { color: var(--warn); }
-.task .tag { display: none; }
-/* '할 일 전체' 창은 폭이 넉넉해서 폰에서도 걸리는 시간·여유를 보인다 */
-.sheet .task .min { display: inline; }
 .sheet .task .meta { white-space: normal; }
 .tasks .empty { padding: 12px 2px; font-size: 14px; color: var(--text3); border-top: 1px solid var(--line); }
 @media (min-width: 1024px) {
@@ -182,18 +169,17 @@ h1, h2, h3, p { margin: 0; }
   .task .title { font-size: 16px; line-height: 24px; white-space: normal; }
   .task .meta { font-size: 13px; line-height: 18px; white-space: normal; }
   .task .min { display: inline; }
-  .task .tag { display: inline-block; margin-top: 2px; }
 }
 
 /* 메모(나와의 채팅) */
 /* 메모 카드. 이름을 .memo로 두면 일정 종류 class(ev memo, 하루 고리의 <rect class="ev memo">)에 height: 100%가 새어 들어가서 memo-card */
 .memo-card { height: 100%; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-.memo-log { flex: 1; min-height: 0; max-height: 156px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; scrollbar-width: none; }
+.memo-log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; scrollbar-width: none; }
 .memo-log::-webkit-scrollbar { display: none; }
 .memo-day { text-align: center; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text3); padding: 2px 0; }
 .bubble-row { align-self: flex-end; max-width: 100%; display: flex; align-items: flex-end; gap: 6px; }
 .bubble-row time { font-size: 12px; line-height: 16px; color: var(--text3); flex: none; display: none; }
-.bubble { background: var(--bubble); border: 2px solid transparent; border-radius: 10px 10px 2px 10px; padding: 4px 8px; font-size: 13px; line-height: 18px; color: var(--text); white-space: pre-wrap; }
+.bubble { background: var(--bubble); border: 2px solid transparent; border-radius: var(--r-bubble) var(--r-bubble) 2px var(--r-bubble); padding: 4px 8px; font-size: 13px; line-height: 18px; color: var(--text); white-space: pre-wrap; }
 .bubble.on { border-color: var(--accent-text); }
 .memo-saved { align-self: flex-end; font-size: 12px; line-height: 16px; color: var(--text3); }
 .memo-wait { align-self: flex-end; font-size: 12px; line-height: 16px; color: var(--text3); }
@@ -201,27 +187,24 @@ h1, h2, h3, p { margin: 0; }
 @media (min-width: 1024px) {
   .memo-card { padding: 16px; gap: 8px; }
   .memo-card .card-title { font-size: 20px; line-height: 28px; }
-  .memo-log { max-height: none; gap: 8px; }
+  .memo-log { gap: 8px; }
   .bubble-row { max-width: 88%; }
   .bubble-row time { display: inline; }
   .bubble { padding: 6px 10px; font-size: 14px; line-height: 20px; }
 }
 
 /* 아래 긴 메모 칸 */
-.composer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--bg); }
+.composer { z-index: 6; background: var(--bg); } /* 자리 · 여백은 shell.css .shell .composer */
 .composer form { display: flex; align-items: center; gap: 8px; max-width: 1392px; margin: 0 auto; background: var(--inset); border: 1px solid var(--line-strong); border-radius: var(--r-btn); padding: 0 0 0 16px; }
 .composer form:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; } /* 입력 칸의 outline: none을 칸 전체 초점으로 */
+html:is([data-theme='태양계'], [data-theme='오선지'], [data-theme='뉴모피즘']) .composer form:focus-within { outline: 0; } /* 이 셋은 테마 파일(looks · polish1121.css)의 그림자 테 하나만 */
 .composer input { flex: 1; min-width: 0; height: 48px; border: 0; outline: none; background: transparent; font-size: 16px; }
 .composer input::placeholder { color: var(--text3); }
-.composer .send { width: 48px; height: 48px; flex: none; border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; }
+.composer .send { width: 48px; height: 48px; flex: none; border: 0; background: var(--accent); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; }
 .composer .send:disabled { background: var(--fill); color: var(--text3); cursor: default; }
-@media (min-width: 1024px) { .composer { padding: 12px 24px 24px; } }
 
-/* 메모 즉시 팝업: 폰은 메모 칸 바로 위, PC는 메모 카드 옆 */
-.popup { position: fixed; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 7; background: var(--postit); color: var(--text); border: 0; outline: 1px solid transparent; border-radius: var(--r-postit); box-shadow: var(--shadow); padding: 16px 16px 8px; max-width: 480px; margin: 0 auto; }
-@media (min-width: 1024px) {
-  .popup { position: absolute; left: calc(100% - 24px); right: auto; bottom: 16px; width: 340px; margin: 0; }
-}
+/* 메모 즉시 팝업: 자리(화면 가운데 + 뒤 막)는 feedback1113.css .popup.front */
+.popup { background: var(--postit); color: var(--text); border: 0; outline: 1px solid transparent; border-radius: var(--r-postit); box-shadow: var(--shadow); padding: 16px 16px 8px; }
 .popup-title { font-family: var(--font-head); font-size: 17px; line-height: 24px; font-weight: 700; color: var(--heading); margin-bottom: 10px; }
 .popup-rows { display: grid; grid-template-columns: minmax(40px, max-content) minmax(0, 1fr); row-gap: 6px; column-gap: 12px; align-items: baseline; }
 .popup-rows dt { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--postit-text2); }
@@ -229,15 +212,15 @@ h1, h2, h3, p { margin: 0; }
 /* 할 일 팝업: 할 일마다 한 줄(11-12 여러 할 일), 이름 아래 예상 시간 · 추천 시간 */
 .popup-task { display: contents; }
 .popup-plan { display: block; font-size: 13px; line-height: 18px; color: var(--postit-text2); }
-.unknown { color: var(--text3); }
+.unknown { color: var(--postit-unknown); }
 .popup-move { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; min-height: 44px; }
-.popup-move input { margin-top: 2px; flex: none; }
+.popup-move input { margin-top: 2px; flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
 /* 리마인드 줄(11-16): 체크 + 언제(켜면) + 짧은 안내 */
 .remind-row { flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 4px; }
 .remind-row .remind-on { display: flex; gap: 8px; align-items: center; min-height: 44px; }
-.remind-row .remind-on input { margin-top: 0; width: 20px; height: 20px; accent-color: var(--accent); }
+.remind-row .remind-on input { margin-top: 0; }
 .remind-row .remind-when { height: 40px; width: auto; min-width: 0; font-size: 15px; }
-.remind-row small { flex-basis: 100%; }
+.remind-row small { flex-basis: 100%; font-size: 12px; line-height: 16px; }
 .popup-actions { display: flex; gap: 4px; margin-top: 14px; }
 .popup-actions .btn { flex: 1; }
 .form-grid { display: grid; gap: 10px; }
@@ -257,12 +240,11 @@ dialog.sheet .form-row > .field + .field, .popup .form-row > .field + .field { m
 .cal-days .today .wd { color: var(--accent-text); }
 .cal-days .today .dn { background: var(--accent); color: var(--on-accent); }
 .cal-top { border-top: 1px solid var(--line); padding: 4px 0; min-height: 26px; align-items: start; }
-.cal-top .label { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text3); padding-top: 3px; }
 .cal-top .day { display: grid; gap: 2px; padding: 0 2px; min-width: 0; }
 .chip { display: block; width: 100%; border: 0; text-align: left; border-radius: var(--r-chip); padding: 2px 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ev-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip.deadline { background: var(--ev-deadline); }
 .chip.allday { background: var(--ev-ics); }
-.cal-scroll { max-height: calc(var(--hour) * 12 + 2px); overflow-y: auto; scrollbar-width: none; }
+.cal-scroll { overflow-y: auto; scrollbar-width: none; }
 .cal-scroll::-webkit-scrollbar { display: none; }
 .cal-grid { position: relative; border-top: 1px solid var(--line); }
 .cal-grid .hline { position: absolute; left: 24px; right: 0; border-top: 1px solid var(--grid); }
@@ -274,7 +256,7 @@ dialog.sheet .form-row > .field + .field, .popup .form-row > .field + .field { m
 .ev.ics { background: var(--ev-ics); } /* 구글·애플·eTL·폰 캘린더·카톡 */
 .ev.memo { background: var(--ev-memo); }
 .ev.important { box-shadow: inset 0 0 0 2px var(--ev-important); font-weight: 700; }
-.ev .place, .ev .end-unknown { display: none; font-weight: 400; }
+.ev .place { display: none; font-weight: 400; }
 /* 수업 사이 동선(TT Wizard): 걸어오는 시간이 쉬는 시간보다 길면 칸 안에 빨간 'N분 지각' */
 .ev.late-ev { box-shadow: inset 0 3px 0 var(--danger); }
 .ev.important.late-ev { box-shadow: inset 0 0 0 2px var(--ev-important), inset 0 3px 0 var(--danger); }
@@ -296,8 +278,7 @@ dialog.sheet .form-row > .field + .field, .popup .form-row > .field + .field { m
 .etl-steps { margin: 0; padding-left: 20px; font-size: 14px; line-height: 22px; color: var(--text2); }
 .seg { display: flex; gap: 4px; }
 .seg button { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: none; font-size: 15px; color: var(--text2); }
-.seg button.on { border-color: var(--accent); color: var(--accent-text); font-weight: 700; }
-.seg button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent-text); font-weight: 700; }
+.seg button.on, .seg button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent-text); font-weight: 700; }
 .etl-list { margin: 0; padding: 0; list-style: none; max-height: 50vh; overflow: auto; }
 .etl-list li + li { border-top: 1px solid var(--line); }
 .etl-list a { display: grid; gap: 2px; min-height: 44px; padding: 8px 2px; color: var(--text); text-decoration: none; }
@@ -305,9 +286,6 @@ dialog.sheet .form-row > .field + .field, .popup .form-row > .field + .field { m
 .etl-tag { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; font-size: 12px; line-height: 18px; font-weight: 700; color: var(--card); background: var(--danger); }
 .etl-tag.cancel, .etl-tag.makeup { background: var(--text2); }
 .now-line { position: absolute; left: 0; right: 0; border-top: 2px solid var(--now); z-index: 2; pointer-events: none; }
-.cal-dots { display: flex; justify-content: center; gap: 6px; padding-top: 10px; }
-.cal-dots span { width: 8px; height: 8px; border-radius: 9999px; background: var(--dot-off); }
-.cal-dots span.on { background: var(--accent-text); }
 @media (min-width: 1024px) {
   .cal { padding: 8px 16px 16px; }
   .cal .card-title { font-size: 20px; line-height: 28px; }
@@ -318,13 +296,11 @@ dialog.sheet .form-row > .field + .field, .popup .form-row > .field + .field { m
   .chip { padding: 3px 6px; }
   .ev { padding: 4px 6px; font-size: 14px; line-height: 18px; word-break: keep-all; }
   .ev .place { display: block; font-size: 12px; line-height: 16px; color: var(--ev-text); }
-  .ev .end-unknown { display: inline; }
-  .cal-scroll { max-height: none; }
 }
 
 /* 시트(아래에서 올라오는 창, 넓은 화면은 가운데) */
 dialog.sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; max-height: 88dvh; background: var(--raised); color: var(--text); border-radius: var(--r-sheet) var(--r-sheet) 0 0; box-shadow: var(--shadow); outline: 1px solid transparent; }
-dialog.sheet::backdrop { background: var(--scrim); }
+dialog.sheet::backdrop { background: var(--scrim, #14141466); } /* 대체 값: 옛 엔진(Chrome 121 · Safari 17.3 이하)의 ::backdrop은 :root 값을 못 받는다 */
 @media (min-width: 600px) { dialog.sheet { margin: auto; border-radius: var(--r-sheet); } }
 .sheet-inner { padding: 8px 20px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 14px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
@@ -338,8 +314,8 @@ dialog.sheet::backdrop { background: var(--scrim); }
 .segmented button[aria-pressed='true'] { background: var(--raised); color: var(--text); border-color: var(--line-strong); } /* 그림자 대신 테두리 */
 
 /* 알림 막대(되돌리기 등) */
-.snackbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 9; width: max-content; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 4px; padding: 0 0 0 16px; border-radius: var(--r-btn); background: var(--snack-bg); color: var(--snack-text); font-size: 14px; line-height: 20px; outline: 1px solid transparent; box-shadow: var(--shadow); }
-.snackbar button { height: 48px; padding: 0 14px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--snack-action); font-weight: 700; }
+.snackbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 9; width: max-content; max-width: calc(100% - 32px); min-height: 48px; display: flex; align-items: center; gap: 4px; padding: 14px 16px; border-radius: min(var(--r-btn), 24px); background: var(--snack-bg); color: var(--snack-text); font-size: 14px; line-height: 20px; outline: 1px solid transparent; box-shadow: var(--shadow); }
+.snackbar button { height: 48px; margin: -14px -16px -14px 0; padding: 0 14px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--snack-action); font-weight: 700; }
 /* 아래 창이 열려 있으면 창 안(맨 위 층)에 그리고, 창 내용을 가리지 않게 화면 위쪽에 둔다 */
 dialog .snackbar { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
 
@@ -361,8 +337,8 @@ dialog .snackbar { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
 .feed-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .feed-name { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--text); }
 .how-toggle { margin: -12px -6px -12px 0; padding: 12px 6px; min-height: 44px; border: 0; background: none; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--accent-text); cursor: pointer; } /* 보이는 크기는 작게, 누르는 자리는 44 */
-.how-toggle::after { content: ' ▾'; }
-.how-toggle[aria-expanded='true']::after { content: ' ▴'; }
+.how-toggle::after { content: ' ▾'; content: ' ▾' / ''; }
+.how-toggle[aria-expanded='true']::after { content: ' ▴'; content: ' ▴' / ''; }
 .how-panel { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-card); background: var(--fill); }
 .how-panel[hidden] { display: none; }
 .how-panel ol { margin: 0; padding-left: 18px; font-size: 13px; line-height: 20px; color: var(--text2); }
@@ -373,46 +349,32 @@ dialog .snackbar { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
 .tag.ok { color: var(--text); background: transparent; border: 1px solid var(--text); padding: 1px 5px; }
 .feed-acts { display: flex; gap: 4px; }
 .feed-acts .btn-text { height: 48px; padding: 0 8px; font-size: 14px; }
-.feed-open { width: max-content; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--accent-text); }
+.feed-open { width: max-content; padding: 12px 0; margin: -12px 0; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--accent-text); } /* 보이는 자리는 그대로, 누르는 자리는 44 */
 .btn-line { height: 48px; padding: 0 20px; border: 1.5px solid var(--accent-text); border-radius: var(--r-btn); background: transparent; color: var(--accent-text); font-size: 16px; font-weight: 700; }
 .btn-line:disabled { border-color: var(--line-strong); color: var(--text3); cursor: default; }
 .task.done .title { color: var(--text3); text-decoration: line-through; }
-.how summary { width: max-content; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--accent-text); cursor: pointer; }
-.how ol { margin: 6px 0 0; padding-left: 20px; font-size: 13px; line-height: 20px; color: var(--text2); }
 .setup .actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 .setup .actions .btn { min-width: 120px; }
-.years { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.years button { height: 44px; border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--card); font-size: 14px; font-weight: 500; color: var(--text); padding: 0 2px; }
-.years button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .setup-intro { font-size: 15px; line-height: 22px; color: var(--text2); }
 /* 첫 설정 학과 고르기(DeptPicker, 11-11 컨셉): 칸 밑에 목록, 쓰는 대로 좁혀짐 */
 .dept-picker { display: grid; gap: 6px; }
-.dept-list { list-style: none; margin: 0; padding: 4px 0; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--card); }
+.dept-list { list-style: none; margin: 0; padding: 4px 0; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line-strong); border-radius: min(var(--r-btn), 24px); background: var(--card); }
 .dept-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 44px; padding: 11px 14px; font-size: 15px; line-height: 22px; color: var(--text); cursor: pointer; }
 .dept-list li.on, .dept-list li[aria-selected='true'] { background: var(--fill); }
+.dept-list li.on { box-shadow: inset 0 0 0 2px var(--focus); } /* 화살표 키로 옮긴 줄은 테로(고른 학과 · 손 올림은 면만) */
 .dept-list li .name { min-width: 0; }
 .dept-list li .college { flex: none; font-size: 13px; line-height: 20px; color: var(--text3); }
-.dept-list li.empty { color: var(--text3); cursor: default; }
 @media (hover: hover) { .dept-list li:hover { background: var(--fill); } }
 select.input { padding-right: 36px; }
 
-/* ── 오늘 머리: 날짜 + 오늘|주간 (가이드 '오늘 머리') ── */
-.today-head { display: flex; align-items: center; gap: 10px; min-height: 32px; max-width: 1440px; margin: 0 auto; padding: 0 16px 4px 20px; }
-.today-head .date { font-family: var(--font-head); font-size: 16px; line-height: 22px; font-weight: 700; color: var(--heading); }
-.today-head .grow { flex: 1; }
-.today-head .segmented button { padding: 0 14px; font-size: 14px; }
-
-/* ── 오늘 화면: 폰 = 고리 → 타임라인 → 할 일 → 메모 / PC = 왼쪽 타임라인(좁게), 오른쪽 고리 · 할 일 · 메모 ── */
-.dash.today { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'ring' 'day' 'tasks' 'memo'; max-width: 1120px; }
-/* 타임라인은 굴리지 않는다: 하루 전체를 --day-h 높이에 맞춰 넣는다(한 시간 높이는 TodayView가 나눠서 정한다). 카드를 누르면 주간 달력으로 간다 */
-.dash > .day { grid-area: day; min-width: 0; padding: 10px 12px 12px; --day-h: 440px; cursor: pointer; }
+/* ── 오늘 화면(TodayView): 칸 배치는 shell.css .today-grid ── */
 .day .tasks-head .btn-text { height: 32px; margin: -4px -8px -4px 0; font-size: 14px; }
-.dash > .ring-card { grid-area: ring; min-width: 0; padding: 12px 12px 0; display: flex; flex-direction: column; align-items: center; }
 .cal-grid.one { grid-template-columns: 24px minmax(0, 1fr); }
 .day .ev { min-height: 20px; padding: 2px 6px; font-size: 13px; line-height: 17px; } /* 짧은 칸도 제목 한 줄은 보이게 */
 .day .ev .place { display: block; font-size: 12px; line-height: 16px; }
 .ev.slot { background: var(--inset); border: 1px dashed var(--line-strong); color: var(--text2); }
 .ev.sel { outline: 2px solid var(--focus); outline-offset: 1px; z-index: 1; }
+:root :is(.ev.sel, .mg-cell.picked):focus-visible { outline-style: double; outline-width: 5px; } /* 고른 칸(.mg-cell은 shell.css)에 키보드 초점이 오면 테를 겹선으로 */
 
 /* 하루 고리 */
 .ring-wrap { position: relative; width: min(340px, 100%); }
@@ -420,35 +382,19 @@ select.input { padding-right: 36px; }
    고리 카드 안 글(가운데 이름 · 범례 · 고치기 단추)은 고를 일이 없다. 고르는 건 그대로 누르기로 */
 .ring-card, .ring-wrap { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .ring { display: block; width: 100%; height: auto; overflow: visible; } /* 지금 시각 글자가 테두리를 조금 넘는다 */
-.ring .band { fill: none; stroke-width: 44; }
-.ring .band.timetable { stroke: var(--ev-class); }
-.ring .band.ics { stroke: var(--ev-ics); }
-.ring .band.memo { stroke: var(--ev-memo); }
-.ring .band.slot.on { stroke: var(--fill); }
-.ring circle { fill: var(--dot-off); }
-.ring circle.sleep { opacity: 0.5; }
-.ring circle.ev { fill: var(--accent-text); }
-.ring circle.slot { fill: var(--card); stroke: var(--accent-text); stroke-width: 0.9; }
-.ring circle.past { opacity: 0.45; }
+.ring .band { fill: none; stroke-width: 44; } /* 색은 feedback1114.css */
 .ring.has-sel .band:not(.on), .ring.has-sel circle:not(.on) { opacity: 0.3; }
 .ring line { stroke: var(--line-strong); stroke-width: 0.8; }
 .ring text { font-size: 12px; fill: var(--text3); text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
-.ring line.now { stroke: var(--now); stroke-width: 1.6; }
 .ring text.now { fill: var(--now); font-weight: 700; }
 .ring .hit { fill: none; stroke: transparent; stroke-width: 48; pointer-events: stroke; cursor: pointer; }
-/* 붙어 보이는 구간(사람 11-13 "분간이 안 됨"): 뒤 구간 시작의 바탕색 금은 request1113.css(디자인 ④),
-   여기는 화면이 더한 것 — 같은 모양끼리 둘째 속을 뒤집는다: ● → ○, □ → ■, ▲ → △, 띠는 옅게(소통판에 적음) */
+/* 붙어 보이는 구간(사람 11-13 "분간이 안 됨"): 뒤 구간 시작의 바탕색 금은 request1113.css, 여기는 둘째 띠를 옅게 */
 .ring .band.alt { opacity: 0.55; }
-.ring circle.ev.timetable.alt { fill: var(--card); stroke: var(--mark-class); stroke-width: 1.1; }
-.ring rect.ev.alt { fill: var(--accent-text); }
-.ring polygon.slot.alt { fill: var(--card); stroke-width: 0.9; }
 .ring-mid { position: absolute; inset: 0; padding: 0 30%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
 .mid-title { font-family: var(--font-head); font-size: 15px; line-height: 20px; color: var(--heading); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; }
 .mid-big { font-family: var(--font-head); font-size: 22px; line-height: 30px; color: var(--heading); }
 .mid-sub { font-size: 12px; line-height: 16px; color: var(--text2); }
 .ring-key { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; margin: 0; font-size: 12px; line-height: 16px; color: var(--text2); }
-.key-dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 9999px; background: var(--accent-text); }
-.key-dot.slot { background: transparent; border: 1.5px solid var(--accent-text); }
 
 /* 오늘 화면의 할 일: 줄 아래에 넣어 본 자리 */
 .pick { border-radius: var(--r-chip); }
@@ -456,9 +402,6 @@ select.input { padding-right: 36px; }
 .slot-note { margin: -6px 0 8px 32px; font-size: 12px; line-height: 16px; color: var(--text3); }
 
 @media (min-width: 1024px) {
-  .today-head { padding: 0 24px 4px; }
-  .dash.today { grid-template-columns: clamp(300px, 36%, 420px) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'day ring' 'day tasks' 'day memo'; }
-  .dash > .day { align-self: start; --day-h: clamp(440px, calc(100vh - 270px), 720px); }
   .cal-grid.one { grid-template-columns: 44px minmax(0, 1fr); }
   .day .card-title { font-size: 20px; line-height: 28px; }
   .slot-note { margin: -8px 0 12px 36px; }
@@ -474,7 +417,13 @@ select.input { padding-right: 36px; }
 .swatch i { width: 12px; height: 22px; border-radius: 3px; background: var(--card); border: 1px solid var(--line); }
 .swatch i:nth-child(2) { background: var(--accent); border-color: var(--accent); }
 .swatch i:nth-child(3) { background: var(--ev-class); border-color: var(--ev-class); }
-.theme-text { height: 112px; padding: 10px 14px; font: 13px/18px ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+.theme-text { height: 112px; padding: 10px 14px; border-radius: min(var(--r-btn), 24px); font: 13px/18px ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+/* 손가락 기기: 16px보다 작은 칸은 아이폰이 누를 때 화면을 확대한다. 알림 고르기는 누르는 자리 44px */
+@media (pointer: coarse) {
+  .remind-row .remind-when { height: 44px; font-size: 16px; }
+  .theme-text { font-size: 16px; line-height: 22px; }
+  html[data-theme] .theme-row .seg button { min-width: 44px; } /* 입자 밤 · 낮(글 폭 29px): 폭도 44px. 바우하우스는 그대로 */
+}
 
 /* TT Wizard 시간표 창(TtwSheet, 11-11 컨셉) */
 .ttw-list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
@@ -488,8 +437,8 @@ select.input { padding-right: 36px; }
 .one-touch .btn { justify-self: start; }
 .one-touch-title { margin: 0; font-weight: 700; }
 .one-touch .bookmarklet { display: inline-flex; margin: 4px 0; padding: 4px 12px; cursor: grab; text-decoration: none; }
-.etl-manual > summary { cursor: pointer; padding: 6px 0; color: var(--text2); }
-.etl-manual[open] > summary { margin-bottom: 8px; }
+.etl-manual > summary { cursor: pointer; padding: 12px 0; margin: -6px 0; color: var(--text2); } /* 보이는 자리는 그대로, 누르는 자리는 48 */
+.etl-manual[open] > summary { margin-bottom: 2px; }
 /* AI 에이전트 연결: 앱마다 한 줄(이름 · 단추, 아래 설명) */
 .ai-pick { display: grid; gap: 10px; }
 .ai-pick > div { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
@@ -498,3 +447,7 @@ select.input { padding-right: 36px; }
 .ai-pick a[aria-disabled="true"] { pointer-events: none; opacity: 0.5; }
 .ai-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .ai-btns .btn-line { height: 40px; padding: 0 14px; font-size: 15px; }
+/* 다섯 테마는 위 고정 모서리(4px · 8px) 대신 테마의 모서리 토큰을 따른다(바우하우스는 그대로, polish1121.css와 같은 꼴) */
+html[data-theme] :is(.ev .late-pill, .etl-tag) { border-radius: var(--r-chip); }
+html[data-theme] :is(.day-map canvas, .warn-box, .one-touch, .ai-pick > div) { border-radius: var(--r-postit); }
+html[data-theme] .seg button { border-radius: var(--r-btn); }

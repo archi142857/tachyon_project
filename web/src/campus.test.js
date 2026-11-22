@@ -51,6 +51,8 @@ describe('장소 글 → 건물 번호', () => {
     ['정문', 'GATE'],
     ['서울대학교 정문', 'GATE'],
     ['중앙도서관 본관', '62'],
+    ['우석경제관', '223'], // 표 이름 '관악 223동[우석경제관](223동)'의 대괄호 속 이름
+    ['유회진 학술정보관', '300'],
   ];
   it.each(cases)('%s → %s', (place, id) => expect(parseBuilding(place, campus)).toBe(id));
 
@@ -59,11 +61,12 @@ describe('장소 글 → 건물 번호', () => {
     ['*201'], // 평창 캠퍼스
     ['역삼1동 주민센터'], // 동네 이름
     ['11-13'], // 날짜처럼 보이는 것
-    ['02-880-1234'], // 전화번호
+    ['02-123-4567'], // 전화번호(지어낸 번호)
     ['010-1234-5678'],
     ['온라인'],
     ['강남역 2번 출구'],
     ['학생회관'], // 표에 이 이름이 없다
+    ['외국인학생기숙사'], // 915~917동이 같은 이름 — 헷갈리면 안 쓴다
     [''],
     [null],
   ])('%s → 모름', (place) => expect(parseBuilding(place, campus)).toBeNull());
@@ -90,6 +93,11 @@ describe('이어지는 일정 사이 걷기(TT Wizard evaluate와 같은 셈)', 
     expect(lateOf(legs.get(2).arrive)).toBe(0);
     expect(legs.get(2).arrive.slack).toBeCloseTo(15 - csvMinutes('500', '43-1'), 6);
     expect(legs.get(3)).toBeUndefined();
+  });
+
+  it('붙어 있어 걷기 0분인 두 건물(10동 → 11동)도 같은 건물처럼 셈하지 않는다', () => {
+    expect(campus.minutes('10', '11')).toBe(0);
+    expect(dayLegs([ev(1, 17, [9, 0], [10, 0], '10동'), ev(2, 17, [10, 0], [11, 0], '11동')], campus).size).toBe(0);
   });
 
   it('장소 없는 일정은 그 자리에 있던 것으로 보고 앞 쉬는 시간을 보탠다(TT Wizard 강의실 미정과 같음)', () => {
@@ -121,7 +129,8 @@ describe('이어지는 일정 사이 걷기(TT Wizard evaluate와 같은 셈)', 
 
   it('하루 종일 일정은 뺀다', () => {
     const allDay = { id: 9, title: '축제', start: at(16, 0), end: at(17, 0), place: '26동' };
-    expect(dayLegs([allDay, ev(2, 16, [10, 0], [11, 0], '301동')], campus).size).toBe(0);
+    // 빼지 않으면 장소 없는 면담을 지나 26동 → 301동(쉬는 시간 15분) 이동이 생긴다
+    expect(dayLegs([allDay, ev(2, 16, [9, 0], [10, 0], null, '면담'), ev(3, 16, [10, 15], [11, 0], '301동')], campus).size).toBe(0);
   });
 
   it.each([
@@ -135,6 +144,9 @@ describe('이어지는 일정 사이 걷기(TT Wizard evaluate와 같은 셈)', 
     expect(lateOf(legs.get(find('물리학').id).arrive)).toBe(0);
     expect(arriveText(legs.get(find('물리학').id).arrive)).toBe('500동에서 43-1동까지 걷기 7분, 쉬는 시간 15분');
     expect(lateOf(legs.get(find('공학수학').id).arrive)).toBe(2);
+  });
+
+  it('정문 이름 · 지도 출처(OpenStreetMap) 표기', () => {
     expect(buildingLabel('GATE')).toBe('정문');
     expect(CAMPUS_CREDIT).toContain('OpenStreetMap');
   });
@@ -191,22 +203,23 @@ describe('하루 동선 지도(TT Wizard 요일 동선 지도를 작게)', async
     ]);
   });
 
-  it('그날 캠퍼스 건물을 시간 순서로, 같은 건물이 이어지면 번호를 모은다(2·3)', () => {
+  it('그날 캠퍼스 건물을 시간 순서로, 같은 건물이 이어지면 번호를 모은다(2·3). 캠퍼스 밖을 사이에 두면 걷지 않은 것으로', () => {
     const evs = [
       ev(1, 18, [9, 0], [10, 0], '500동'),
       ev(2, 18, [10, 30], [11, 30], '43-1동 101호'),
       ev(3, 18, [12, 0], [13, 0], '43-1동 201호'),
-      ev(4, 18, [13, 30], [14, 0], '강남역'), // 캠퍼스 밖은 뺌
+      ev(4, 18, [13, 30], [14, 0], '강남역'), // 캠퍼스 밖은 핀에서 빼고, 그 앞뒤는 걸어서 잇지 않는다(campus.js dayLegs처럼)
       ev(5, 18, [15, 0], [16, 0], '301동'),
       ev(6, 19, [9, 0], [10, 0], '26동'), // 다른 날
     ];
     const stops = dayStops(evs, campus, evs[0].start);
-    expect(stops.map((s) => [s.building, s.label])).toEqual([
-      ['500', '1'],
-      ['43-1', '2·3'],
-      ['301', '4'],
+    expect(stops.map((s) => [s.building, s.label, s.cut])).toEqual([
+      ['500', '1', false],
+      ['43-1', '2·3', false],
+      ['301', '4', true],
     ]);
-    const walk = Math.round(campus.minutes('500', '43-1') + campus.minutes('43-1', '301'));
+    const walk = Math.round(campus.minutes('500', '43-1')); // 43-1동 → (강남역) → 301동은 셈하지 않는다
+    expect(dayStops([evs[0], { ...evs[3], place: '' }, evs[4]], campus, evs[0].start)[1].cut).toBe(false); // 장소 없는 일정은 그 자리
     expect(dayWalk(stops, campus)).toBe(walk);
     expect(routeSummary(stops, campus)).toBe(`1 500동 → 2·3 43-1동 → 4 301동, 걷기 ${walk}분`);
   });

@@ -79,6 +79,8 @@ export default function useSwipe(scRef, colW) {
     };
     const move = (e) => {
       if (!g || e.pointerId !== g.id) return;
+      // 누를 땐 고르지 않은 일정이었어도 0.35초 꾹 눌러 잡히면(.selected, 11-21 원터치) 그 뒤 움직임은 useEventDrag 몫 — 넘기기는 제자리로 놓는다
+      if (e.target.closest?.('.ev.selected, .ev-grip')) return release(0);
       const dx = e.clientX - g.x0;
       if (!g.on) {
         if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - g.y0)) return;

@@ -1,4 +1,4 @@
-// 날마다 밀도 고리(11-11 사람 요청): 한 바퀴 = 그날 깨어 있는 시간(7시~24시, density.js AWAKE).
+// 날마다 밀도 고리(11-11 사람 요청): 한 바퀴 = 그날 깨어 있는 시간(일어나는 시각~24시, day.awake 분).
 // 남색 = 일정, 노란 형광 = 할 일(마감 전 날들에 고르게 나눈 몫), 주황 = 빠듯(하루 편한 몫을 넘겨 빈 시간까지), 빈 곳 = 빈 시간, 붉은 테 = 빈 시간보다 넘침.
 // 글자(시간)는 옆에서 따로 보인다. 그림은 화면 읽기에서 빼고, 부르는 쪽이 aria-label로 한 줄을 준다.
 // 입자 테마에서 큰 고리(30px 이상)는 9판 .dz: 점 16개 중 쓰는 몫만큼 켠다(일정 보라, 할 일 청록, 넘치면 모두 주황).
@@ -12,12 +12,14 @@ const DOTS = 16;
 
 export default function DensityRing({ day, size = 28 }) {
   const nine = useParticles() && size >= 30;
+  // 두 모양이 같이 쓰는 몫. 그날 awake로 나눈다(서버 셈 = 서버가 센 분, 화면 셈 = 셀 때의 일어나는 시각부터)
+  const awake = day?.awake || AWAKE;
+  const e = day ? Math.min(1, day.eventMin / awake) : 0;
+  const t = day ? Math.min(1 - e, (day.taskMin + day.over) / awake) : 0;
+  const over = !!day && (day.over > 0 || day.eventMin + day.taskMin > awake);
   if (nine) {
-    const e = day ? Math.min(1, day.eventMin / AWAKE) : 0;
-    const t = day ? Math.min(1 - e, (day.taskMin + day.over) / AWAKE) : 0;
     const le = Math.round(e * DOTS);
     const lt = Math.round((e + t) * DOTS);
-    const over = day && (day.over > 0 || day.eventMin + day.taskMin > AWAKE);
     return (
       <svg className={`dz${over ? ' hot' : ''}${day?.past ? ' past' : ''}`} viewBox="-24 -24 48 48" width={size} height={size} aria-hidden="true">
         {Array.from({ length: DOTS }, (_, j) => (
@@ -27,10 +29,7 @@ export default function DensityRing({ day, size = 28 }) {
     );
   }
   if (!day) return <span className="dring-empty" style={{ width: size, height: size }} aria-hidden="true" />;
-  const e = Math.min(1, day.eventMin / AWAKE);
-  const t = Math.min(1 - e, (day.taskMin + day.over) / AWAKE);
-  const x = Math.min(t, (day.extraMin || 0) / AWAKE); // 빠듯: 하루 편한 몫(서버 daily_min)을 넘겨 빈 시간까지 넣은 몫 — 할 일 몫의 끝쪽
-  const over = day.over > 0 || day.eventMin + day.taskMin > AWAKE;
+  const x = Math.min(t, (day.extraMin || 0) / awake); // 빠듯: 하루 편한 몫(서버 daily_min)을 넘겨 빈 시간까지 넣은 몫 — 할 일 몫의 끝쪽
   return (
     <svg className={`dring${over ? ' over' : ''}${day.past ? ' past' : ''}`} viewBox="-16 -16 32 32" width={size} height={size} aria-hidden="true">
       <circle className="track" r={R} />

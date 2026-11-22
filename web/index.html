@@ -8,6 +8,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon.svg?v=2" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=2" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Tachyon" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -18,17 +19,38 @@
         var t = localStorage.getItem('tachyon_theme');
         t = { 입자: '입자 밤', 종이: '입자 낮' }[t] || t;
         var bg = { '입자 밤': '#040406', '입자 낮': '#f3efe6', 태양계: '#050814', 오선지: '#f4eee2', 뉴모피즘: '#ebe4da' }[t];
+        // 가져온 테마(themes.js 'tachyon_themes'): 바탕색만 먼저 칠한다. 나머지 값은 applyTheme가 입힌다
+        var own = !bg && (JSON.parse(localStorage.getItem('tachyon_themes')) || []).find(function (x) { return x && x.name === t; });
+        if (own && own.vars && typeof own.vars['--bg'] === 'string') bg = own.vars['--bg'];
         if (bg) {
           var m = document.querySelector('meta[name="theme-color"]');
           m.dataset.base = m.content;
           m.content = bg;
-          document.documentElement.dataset.theme = t;
+          if (own) {
+            document.documentElement.style.setProperty('--bg', bg);
+            document.documentElement.style.colorScheme = own.dark ? 'dark' : 'light';
+          } else document.documentElement.dataset.theme = t;
         }
       } catch (e) {}
     </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div class="boot"><p>JavaScript가 꺼져 있어 화면을 열 수 없어요. 브라우저 설정에서 켠 뒤 다시 불러와 주세요</p></div>
+    </noscript>
+    <script>
+      // 첫 JS가 10초 안에 못 뜨면(끊긴 채 새 판 · 오래된 브라우저 · 받다 끊김) 빈 바탕 대신 한 줄 + 다시 불러오기(main.jsx Boundary와 같은 말).
+      // 늦게라도 React가 뜨면 #root 안을 지우고 제 화면을 그린다
+      setTimeout(function () {
+        var root = document.getElementById('root');
+        if (!root || root.firstElementChild) return;
+        root.innerHTML = '<div class="boot"><p role="alert">화면을 불러오지 못했어요. ' + (navigator.onLine ? '' : '인터넷을 확인한 뒤 ') + '다시 불러와 주세요</p><button type="button" class="btn">다시 불러오기</button></div>';
+        root.querySelector('button').onclick = function () {
+          location.reload();
+        };
+      }, 10000);
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Tachyon 화면(PWA). 빌드 결과는 web/dist, Cloudflare Workers가 그대로 내준다.",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

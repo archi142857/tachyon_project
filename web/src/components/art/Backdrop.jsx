@@ -2,11 +2,10 @@
 // 앱은 ThemeBackdrop(Dashboard 맨 뒤), 시안 쪽은 앱 모형(web/design/app.jsx)이 부른다. 색은 art.css의 .backdrop.이름.
 //  태양계 = 성운 위 별(밝기 세 겹)과 먼 고리 행성 · 오선지 = 흰 종이를 가로지르는 검은 오선 띠와 흰 음표
 //  뉴모피즘 = 없음
-import { seeded, f1 } from './common.jsx';
+import { memo } from 'react';
+import { seeded, f1, sparkle } from './common.jsx';
 import { RINGS } from './index.js';
 import { useThemeName } from '../../themeName.js';
-
-const sparkle = (s) => `M0 ${-s}L${s * 0.14} ${-s * 0.14}L${s} 0L${s * 0.14} ${s * 0.14}L0 ${s}L${-s * 0.14} ${s * 0.14}L${-s} 0L${-s * 0.14} ${-s * 0.14}Z`;
 
 function Solar() {
   const rand = seeded('sky');
@@ -14,15 +13,16 @@ function Solar() {
   return (
     <>
       {dots}
-      {/* 큰 별 세 무리(밝기 세 겹, art.css). 11-19 렉: 화면 뒤 별은 반짝이지 않는다 — 반짝임은 고리 안 별만 */}
+      {/* 큰 별 세 무리(밝기 세 겹, art.css). 11-19 렉: 화면 뒤 별은 반짝이지 않는다 — 반짝임은 고리 안 별만(그래서 반짝임 class 'tw'를 붙이지 않는다) */}
       {[0, 1, 2].map((k) => (
-        <g key={k} className={`tw tw${k + 1}`}>
+        <g key={k} className={`tw${k + 1}`}>
           {Array.from({ length: 12 }, (_, i) => (
             <path key={i} d={sparkle(3 + rand() * 9)} transform={`translate(${f1(rand() * 1000)} ${f1(rand() * 1000)})`} className="sp" />
           ))}
         </g>
       ))}
-      <g transform="translate(930 900) rotate(-20)" className="far-planet">
+      {/* 그림은 화면에 꽉 차게 잘린다(slice): 폰 세로는 가운데 x 270~730, 넓은 화면은 y 190~810쯤만 보여 둘 다에서 보이는 자리에(옛 930 900은 어디서도 안 보였음) */}
+      <g transform="translate(690 700) rotate(-20)" className="far-planet">
         <circle r="70" />
         <ellipse rx="150" ry="34" />
       </g>
@@ -65,6 +65,7 @@ export default function Backdrop({ theme, className = '' }) {
 }
 
 // 앱: 화면 맨 뒤(Dashboard .shell 첫 칸, 자리는 art.css .theme-backdrop). 그림 테마가 아니면 아무것도 안 그린다.
-export function ThemeBackdrop() {
+// memo: 테마가 바뀔 때만 다시 그린다(대시보드가 1분마다 · 칠 때마다 다시 그려도 별 300개 남짓을 새로 만들지 않게)
+export const ThemeBackdrop = memo(function ThemeBackdrop() {
   return <Backdrop theme={useThemeName()} className="theme-backdrop" />;
-}
+});

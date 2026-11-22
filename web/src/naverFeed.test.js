@@ -15,7 +15,7 @@ describe('checkNaver', () => {
     expect(checkNaver('a b', 'EXAMPLEAPPPW1234').error).toMatch(/아이디/);
     expect(checkNaver('', 'EXAMPLEAPPPW1234').error).toMatch(/아이디/);
   });
-  it('짧은 글(로그인 비밀번호처럼)은 애플리케이션 비밀번호를 넣어 달라고', () => {
+  it('12자리가 아니면(로그인 비밀번호처럼 짧거나 길면) 애플리케이션 비밀번호 12자리를 넣어 달라고', () => {
     expect(checkNaver('exampleuser', 'short').error).toMatch(/애플리케이션 비밀번호/);
     expect(checkNaver('exampleuser', 'EXAMPLEAPPPW1234').error).toMatch(/12자리/); // 12자가 아니면 안 받는다
     expect(checkNaver('exampleuser', '').error).toMatch(/애플리케이션 비밀번호/);

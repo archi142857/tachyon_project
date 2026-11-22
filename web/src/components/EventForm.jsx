@@ -1,13 +1,15 @@
 // 일정 고치기 칸: 이름 · 시작(날짜·시각) · 끝(날짜·시각) · 장소. 팝업의 '고치기'와 달력 칸 누르기에서 같이 쓴다.
 // 시작 시각을 비우면 종일 일정, 끝 시각을 비우면 1시간(11-13 사람, 서버 규칙과 같다). 시작을 고르면 빈 끝 칸에 +1시간을 미리 채운다.
 // 끝 날짜는 따로 있다(사람 11-15 16:55 "일정이 시작하고 끝나는 시간의 날짜가 다를 수도 있음"): 밤을 넘는 일정·여러 날 종일 일정.
-// 시작 날짜를 옮기면 끝 날짜도 같은 날 수만큼 따라가고, 같은 날인데 끝 시각이 시작보다 이르면 끝 날짜를 다음 날로 넘긴다.
+// 시작 날짜를 옮기면 끝 날짜도 같은 날 수만큼 따라가고, 같은 날인데 끝 시각이 시작보다 이르면 끝 날짜를 다음 날로 넘긴다
+// (저절로 넘긴 것은 끝이 다시 시작보다 늦어지면 되돌린다).
+import { useRef } from 'react';
 import { addDays, dateInput, dayStartKst, endOrHour, isoFromInputs, plusHourText, timeInput } from '../time.js';
 
 const known = (v) => (v == null || v === '?' ? '' : v);
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 // 'YYYY-MM-DD' + n일, 두 날 사이 날 수(한국 날짜 그대로)
-export const ymdPlus = (ymd, n) => dateInput(addDays(dayStartKst(ymd), n));
+const ymdPlus = (ymd, n) => dateInput(addDays(dayStartKst(ymd), n));
 const dayGap = (a, b) => Math.round((dayStartKst(b) - dayStartKst(a)) / 86400000);
 
 // 서버의 팝업 { title, date, time, end_time, end_date?, place }('?' = 모름) → 입력칸 값
@@ -58,6 +60,14 @@ export default function EventForm({ form, onChange, idPrefix, autoFocus = false 
   const set = (key) => (e) => onChange({ ...form, [key]: e.target.value });
   const endDate = form.endDate || form.date;
   const sameDay = !form.date || endDate === form.date;
+  // 끝 날짜를 저절로 다음 날로 넘겼는지. 시각 칸은 고치는 도중의 값도 보내서(PC 크롬은 오후에 시 칸 '1'을 치면 먼저 13:00) 잠깐 넘겼다가도
+  // 넘길 까닭이 없어지면 같은 날로 되돌린다. 사람이 끝 날짜를 고르면 그대로 둔다
+  const autoNext = useRef(false);
+  const pickEndDate = (next) => {
+    const auto = autoNext.current;
+    autoNext.current = next;
+    return next ? ymdPlus(form.date, 1) : auto ? form.date : endDate;
+  };
   // 시작 날짜를 옮기면 끝 날짜도 같은 날 수만큼(밤을 넘는 일정이 그대로 밤을 넘게)
   const setDate = (e) => {
     const date = e.target.value;
@@ -67,16 +77,18 @@ export default function EventForm({ form, onChange, idPrefix, autoFocus = false 
   // 시작을 고르면 끝이 비었거나(같은 날) 시작보다 이를 때 +1시간을 미리 채운다. 자정을 넘으면 끝 날짜를 다음 날로
   const setStart = (e) => {
     const start = e.target.value;
-    if (!start || (form.end && !(sameDay && form.end <= start))) return onChange({ ...form, start });
+    if (!start || (form.end && !((sameDay || autoNext.current) && form.end <= start))) return onChange({ ...form, start, endDate: pickEndDate(false) });
     const end = plusHourText(start, true) || '';
-    const next = end && end < start && YMD.test(form.date);
-    onChange({ ...form, start, end, endDate: next ? ymdPlus(form.date, 1) : endDate });
+    onChange({ ...form, start, end, endDate: pickEndDate(!!(end && end < start && YMD.test(form.date))) });
   };
-  // 같은 날인데 끝 시각이 시작보다 이르면 밤을 넘는 일정으로 본다 → 끝 날짜를 다음 날로
+  // 같은 날인데 끝 시각이 시작보다 이르면 밤을 넘는 일정으로 본다 → 끝 날짜를 다음 날로(같으면 넘기지 않는다 — 저장할 때 1시간)
   const setEnd = (e) => {
     const end = e.target.value;
-    const next = end && form.start && sameDay && end <= form.start && YMD.test(form.date);
-    onChange({ ...form, end, endDate: next ? ymdPlus(form.date, 1) : endDate });
+    onChange({ ...form, end, endDate: pickEndDate(!!(end && form.start && (sameDay || autoNext.current) && end < form.start && YMD.test(form.date))) });
+  };
+  const setEndDate = (e) => {
+    autoNext.current = false;
+    onChange({ ...form, endDate: e.target.value });
   };
   return (
     <div className="form-grid">
@@ -91,24 +103,24 @@ export default function EventForm({ form, onChange, idPrefix, autoFocus = false 
         </label>
         <label className="field">
           <span>시작 시각</span>
-          <input type="time" className="input" value={form.start} onChange={setStart} />
+          <input type="time" className="input" value={form.start} onChange={setStart} aria-describedby={`${idPrefix}-hint`} />
         </label>
       </div>
       <div className="form-row two">
         <label className="field">
           <span>끝 날짜</span>
-          <input type="date" className="input" value={endDate} min={form.date || undefined} onChange={set('endDate')} />
+          <input type="date" className="input" value={endDate} min={form.date || undefined} onChange={setEndDate} />
         </label>
         <label className="field">
           <span>끝 시각</span>
-          <input type="time" className="input" value={form.end} onChange={setEnd} />
+          <input type="time" className="input" value={form.start ? form.end : ''} disabled={!form.start} onChange={setEnd} aria-describedby={`${idPrefix}-hint`} />{/* 시작이 비면 종일이라 끝 시각은 쓰지 않는다 */}
         </label>
       </div>
       <label className="field">
         <span>장소</span>
         <input className="input" value={form.place} onChange={set('place')} autoComplete="off" />
       </label>
-      <p className="hint">시작 시각을 비우면 하루 종일, 끝 시각을 비우면 1시간으로 넣어요. 밤을 넘기는 일정은 끝 날짜를 바꿔요.</p>
+      <p className="hint" id={`${idPrefix}-hint`}>시작 시각을 비우면 하루 종일, 끝 시각을 비우면 1시간으로 넣어요. 끝 시각이 시작보다 이르면 끝 날짜를 다음 날로 넘겨요.</p>
     </div>
   );
 }

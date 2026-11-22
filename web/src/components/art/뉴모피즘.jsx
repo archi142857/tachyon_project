@@ -1,8 +1,8 @@
 // 뉴모피즘 고리(사람 11-13 02:10 "새 그림 빼고 그냥 완전 뉴포미즘으로만", 레퍼런스 = 연회색 뉴모피즘 UI 묶음).
-// 바탕과 같은 색의 판을 빛(왼쪽 위)과 그림자(오른쪽 아래)로만 볼록 · 오목하게 빚는다. 색은 파랑 하나 + 지금의 빨강.
+// 바탕과 같은 색의 판을 빛(왼쪽 위)과 그림자(오른쪽 아래)로만 볼록 · 오목하게 빚는다. 색은 테라코타 하나.
 //  - 판: 볼록한 바깥 테 · 오목하게 눌린 홈(일정이 놓이는 곳) · 볼록한 가운데 단추(글자 칸)
-//  - 수업 = 홈 안쪽의 볼록한 파랑 캡슐 · 내 일정 = 가운데 줄의 볼록한 구슬(18분에 하나) · 할 일 자리 = 바깥 줄의 오목한 보조개(20분에 하나, 빈자리)
-//  - 지금 = 바깥 테를 따라 차오르는 진행 줄 + 그 끝의 볼록한 손잡이(빨간 점). 지난 일정 = 그림자가 옅어짐
+//  - 수업 = 홈 안쪽의 볼록한 테라코타 캡슐 · 내 일정 = 가운데 줄의 볼록한 구슬(18분에 하나) · 할 일 자리 = 바깥 줄의 오목한 보조개(20분에 하나, 빈자리)
+//  - 지금 = 바깥 테를 따라 차오르는 진행 줄 + 그 끝의 볼록한 손잡이(짙은 점). 지난 일정 = 그림자가 옅어짐
 //  - 붙은 일정 = 캡슐 양끝을 둥글게 4분씩 비워 가른다 · 시각 눈금 = 바깥 테의 오목한 점
 import { useId } from 'react';
 import { RingFrame, Hits, HourLabels, NowLabel, hm, at, arcPath, look, when } from './common.jsx';
@@ -11,12 +11,12 @@ const R = { class: 74, mine: 90, slot: 104 };
 const RIM = 119; // 진행 줄 · 손잡이
 
 export const legend = [
-  ['수업', '볼록한 파랑 캡슐 · 안쪽'],
+  ['수업', '볼록한 테라코타 캡슐 · 안쪽'],
   ['내 일정', '볼록한 구슬 · 가운데'],
   ['할 일 추천 시간', '오목한 보조개 · 바깥'],
   ['길이', '캡슐 길이 · 구슬 · 보조개 수'],
   ['붙은 일정', '둥근 끝 사이 틈'],
-  ['지금', '차오르는 진행 줄과 빨간 손잡이'],
+  ['지금', '차오르는 진행 줄과 손잡이'],
 ];
 
 const dots = (a, every) => {
@@ -38,7 +38,7 @@ export default function SoftRing({ arcs, nowMin, sel, onPick, loose, children })
       item={(a, on) => {
         const k = look(a.kind);
         let body;
-        if (k === 'class') body = <path className="capsule" d={arcPath(R.class, a.from + 4, a.to - 4)} stroke={u('blue')} filter={u('up-sm')} />;
+        if (k === 'class') body = <path className="capsule" d={arcPath(R.class, a.from + 4, a.to - 4)} stroke={u('terra')} filter={u('up-sm')} />;
         else if (k === 'mine')
           body = dots(a, 18).map((m) => (
             <g key={m} transform={at(R.mine, m)}>
@@ -87,20 +87,21 @@ export default function SoftRing({ arcs, nowMin, sel, onPick, loose, children })
           <stop offset="0" className="g-light" />
           <stop offset="1" className="g-face" />
         </linearGradient>
-        <linearGradient id={`${id}-blue`} gradientUnits="userSpaceOnUse" x1="-90" y1="-90" x2="90" y2="90">
+        <linearGradient id={`${id}-terra`} gradientUnits="userSpaceOnUse" x1="-90" y1="-90" x2="90" y2="90">
           <stop offset="0" className="b-light" />
           <stop offset="1" className="b-dark" />
         </linearGradient>
       </defs>
       <circle r="124" className="plate" filter={u('up')} />
       <circle r="89" className="groove" stroke={u('in')} />
+      {/* 홈의 안쪽 · 바깥 가장자리 = 89 ∓ 홈 굵기 45의 반(art.css .soft .groove). 굵기나 반지름을 바꾸면 같이 */}
       <circle r="66.5" className="lip" />
       <circle r="111.5" className="lip" />
       {Array.from({ length: 24 }, (_, h) => (
         <circle key={h} r={h % 3 ? 0.9 : 1.4} className="tick" transform={at(RIM, h * 60)} fill={u('in-sm')} />
       ))}
       <HourLabels nowMin={nowMin} loose={loose} rad={131} />
-      <path className="progress" d={arcPath(RIM, 0, Math.max(0.5, nowMin))} stroke={u('blue')} />
+      <path className="progress" d={arcPath(RIM, 0, Math.max(0.5, nowMin))} stroke={u('terra')} />
       <circle r="55" className="button" filter={u('up')} />
     </RingFrame>
   );

@@ -28,13 +28,14 @@ html[data-theme='뉴모피즘'] .shell .topbar { gap: 10px; height: calc(68px + 
 html[data-theme='뉴모피즘'] :is(.shell .topbar, .subbar) .date { font-size: 22px; color: var(--heading); }
 html[data-theme='뉴모피즘'] .shell .topbar :is(.btn-text, .icon-btn) { height: 42px; background: var(--clay); box-shadow: var(--up-sm); }
 html[data-theme='뉴모피즘'] .shell .topbar .icon-btn { width: 42px; border-radius: 50%; }
-html[data-theme='뉴모피즘'] .btn-text { padding: 0 16px; border-radius: 999px; font-weight: 700; }
+html[data-theme='뉴모피즘'] .btn-text { padding: 0 16px; font-weight: 700; }
 html[data-theme='뉴모피즘'] :is(.btn-text, .icon-btn):hover { background: var(--clay); }
 html[data-theme='뉴모피즘'] :is(.btn-text, .icon-btn):active { box-shadow: var(--in-sm); }
-html[data-theme='뉴모피즘'] .segmented { padding: 5px; background: var(--clay); border: 0; border-radius: 999px; box-shadow: var(--in-sm); }
-html[data-theme='뉴모피즘'] .segmented button { border: 0; border-radius: 999px; }
+html[data-theme='뉴모피즘'] .segmented { padding: 5px; background: var(--clay); border: 0; box-shadow: var(--in-sm); }
+html[data-theme='뉴모피즘'] .segmented button { border: 0; }
 html[data-theme='뉴모피즘'] .segmented button[aria-pressed='true'] { background: var(--clay); color: var(--accent-text); font-weight: 700; box-shadow: var(--up-sm); }
 html[data-theme='뉴모피즘'] .btn:not(:disabled) { background: var(--terra); box-shadow: var(--up-sm); }
+html[data-theme='뉴모피즘'] :is(.btn, .composer .send, .float-memo .send):not(:disabled):active { box-shadow: inset 3px 3px 6px rgb(0 0 0 / 0.25), inset -2px -2px 5px rgb(255 255 255 / 0.2); }
 html[data-theme='뉴모피즘'] .tabs { gap: 6px; padding: 6px 10px; border-bottom: 0; }
 html[data-theme='뉴모피즘'] .tabs button { border-bottom: 0; border-radius: 999px; }
 html[data-theme='뉴모피즘'] .tabs button[aria-current='page'] { color: var(--accent-text); box-shadow: var(--in-sm); }
@@ -86,14 +87,15 @@ html[data-theme='뉴모피즘'] .memo-log .bubble { padding: 7px 14px; backgroun
 html[data-theme='뉴모피즘'] .memo-log .bubble.on { color: var(--accent-text); box-shadow: var(--in-sm); }
 
 /* ── 적기 칸: 오목한 홈 + 볼록한 테라코타 손잡이 */
-html[data-theme='뉴모피즘'] .composer form { padding: 6px 6px 6px 10px; background: var(--clay); border: 0; border-radius: 999px; box-shadow: var(--in); }
-html[data-theme='뉴모피즘'] .composer form:focus-within { box-shadow: var(--in), 0 0 0 2px rgb(168 69 42 / 0.35); }
+html[data-theme='뉴모피즘'] .composer form { padding: 6px 6px 6px 10px; background: var(--clay); border: 0; box-shadow: var(--in); }
 html[data-theme='뉴모피즘'] .composer .send { width: 44px; height: 44px; border-radius: 50%; }
-html[data-theme='뉴모피즘'] .composer .send:not(:disabled) { background: var(--terra); color: #ffffff; box-shadow: 4px 4px 10px var(--dk), -4px -4px 10px var(--lt); }
-html[data-theme='뉴모피즘'] .composer .send:disabled { background: var(--clay); box-shadow: var(--up-sm); }
+html[data-theme='뉴모피즘'] :is(.composer, .float-memo) .send:not(:disabled) { background: var(--terra); color: var(--on-accent); box-shadow: var(--up-sm); }
+html[data-theme='뉴모피즘'] :is(.composer, .float-memo) .send:disabled { background: var(--clay); color: var(--text3); box-shadow: var(--up-sm); }
+/* 작은 메모 창(memofloat.css)도 오목한 칸 — 테가 없으니 초점은 테라코타 테로 */
+html[data-theme='뉴모피즘'] .float-memo input { border: 0; background: var(--clay); box-shadow: var(--in-sm); }
+html[data-theme='뉴모피즘'] .float-memo input:focus { box-shadow: var(--in-sm), 0 0 0 2px var(--accent); }
 
 /* ── 고리 밑 표시(캡슐 · 구슬 · 보조개) */
-html[data-theme='뉴모피즘'] .key-dot { width: 16px; height: 8px; border-radius: 8px; background: var(--terra); box-shadow: 2px 2px 4px var(--dk), -2px -2px 4px var(--lt); }
-html[data-theme='뉴모피즘'] .key-sq { border-radius: 50%; background: radial-gradient(circle, #a8452a 0 2px, transparent 2.5px), linear-gradient(135deg, #fbf7f1, #e0d6c9); box-shadow: 2px 2px 4px var(--dk), -2px -2px 4px var(--lt); }
-html[data-theme='뉴모피즘'] .key-tri { clip-path: none; width: 10px; height: 10px; border-radius: 50%; background: var(--clay); box-shadow: inset 2px 2px 3px var(--dk), inset -2px -2px 3px var(--lt); }
-html[data-theme='뉴모피즘'] .key-tri::after { display: none; }
+html[data-theme='뉴모피즘'] .key-face.timetable { width: 16px; height: 8px; border-radius: 8px; background: var(--terra); box-shadow: 2px 2px 4px var(--dk), -2px -2px 4px var(--lt); }
+html[data-theme='뉴모피즘'] .key-face.ics { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle, var(--accent) 0 2px, transparent 2.5px), linear-gradient(135deg, #fbf7f1, #e0d6c9); box-shadow: 2px 2px 4px var(--dk), -2px -2px 4px var(--lt); }
+html[data-theme='뉴모피즘'] .key-face.slot { width: 10px; height: 10px; border-radius: 50%; background: var(--clay); box-shadow: inset 2px 2px 3px var(--dk), inset -2px -2px 3px var(--lt); }

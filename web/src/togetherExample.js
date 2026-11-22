@@ -3,8 +3,9 @@
 import { bestTimes } from './meet.js';
 import { addDays, dayStart, endOrHour, isDateOnly, kst, toKstIso } from './time.js';
 
-const ME = 1;
+export const ME = 1; // 예시의 '나'(api.js가 예시에서 만든 그룹 · 모임에도 쓴다)
 const ymd = (d) => toKstIso(d).slice(0, 10);
+const minOf = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)); // '09:30' → 570
 
 export function makeTogether(now = new Date()) {
   const today = dayStart(now);
@@ -33,7 +34,7 @@ export function summary(t) {
 
 export function groupDetail(t, id) {
   const g = t.groups.find((x) => x.id === id);
-  if (!g) throw Object.assign(new Error('없는 그룹이에요'), { status: 404 });
+  if (!g) throw Object.assign(new Error('그룹을 찾지 못했어요. 목록에서 다시 골라 주세요'), { status: 404 });
   return {
     ok: true,
     group: { id: g.id, name: g.name, owner: g.owner },
@@ -51,16 +52,14 @@ function otherFree(memberId, dayIdx, hour) {
 
 export function meetView(t, id) {
   const m = t.meets.find((x) => x.id === id);
-  if (!m) throw Object.assign(new Error('없는 모임 시간표예요'), { status: 404 });
+  if (!m) throw Object.assign(new Error('모임 시간표를 찾지 못했어요. 그룹에서 다시 골라 주세요'), { status: 404 });
   const g = t.groups.find((x) => x.id === m.groupId);
   const members = g.members.map((mid) => ({ id: mid, name: nameOf(mid), me: mid === ME, known: true }));
-  const [h0] = m.dayStart.split(':').map(Number);
-  const [h1] = m.dayEnd.split(':').map(Number);
   const slots = [];
   const days = Math.round((Date.parse(`${m.to}T00:00:00+09:00`) - Date.parse(`${m.from}T00:00:00+09:00`)) / 86400000) + 1;
   for (let d = 0; d < days; d++) {
     const date = ymd(addDays(new Date(`${m.from}T00:00:00+09:00`), d));
-    for (let min = h0 * 60; min < h1 * 60; min += m.slot) {
+    for (let min = minOf(m.dayStart); min < minOf(m.dayEnd); min += m.slot) {
       const start = `${date}T${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}:00+09:00`;
       const mark = t.marks.get(`${m.id}|${start}`) || null;
       const meState = mark || (min >= 12 * 60 && min < 13 * 60 ? 'busy' : 'free'); // 내 달력(예시): 점심은 바쁨
@@ -76,7 +75,7 @@ export function meetView(t, id) {
     known: members.length,
     unknown: 0,
     slots,
-    best: best.map((b) => ({ start: b.start, end: toKstIso(b.end), free: b.free, who: b.who })),
+    best: best.map((b) => ({ start: b.start, end: b.end, free: b.free, who: b.who })),
   };
 }
 
@@ -90,11 +89,12 @@ function overlayBusy(memberId, wd, min) {
 }
 
 // 내 달력에 겹쳐 그릴 '다 같이 빈 시간'(서버 10_together.js groupFree와 같은 모양, 30분 칸). mine = 내 예시 일정(시각 있는 것만 바쁨)
+// 끝난 칸은 서버처럼 0(together에서도 빠짐) — 지난 빈/바쁨은 보내지 않는다
 export function groupFree(t, id, { from, days = 7, start = '08:00', end = '24:00', mine = [] }) {
   const g = t.groups.find((x) => x.id === id);
-  if (!g) throw Object.assign(new Error('없는 그룹이에요'), { status: 404 });
+  if (!g) throw Object.assign(new Error('그룹을 찾지 못했어요. 목록에서 다시 골라 주세요'), { status: 404 });
   const SLOT = 30;
-  const minOf = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  const now = Date.now();
   const busy = mine.filter((e) => !isDateOnly(e.start)).map((e) => [Date.parse(e.start), Date.parse(endOrHour(e.start, e.end))]);
   const slots = [];
   const spans = [];
@@ -105,7 +105,7 @@ export function groupFree(t, id, { from, days = 7, start = '08:00', end = '24:00
       const s = day0 + min * 60000;
       const e = s + SLOT * 60000;
       const meFree = !busy.some(([x, y]) => x < e && y > s);
-      const free = g.members.filter((mid) => (mid === ME ? meFree : !overlayBusy(mid, wd, min))).length;
+      const free = e <= now ? 0 : g.members.filter((mid) => (mid === ME ? meFree : !overlayBusy(mid, wd, min))).length;
       slots.push({ start: toKstIso(new Date(s)), free });
       if (free !== g.members.length) continue;
       const last = spans[spans.length - 1];

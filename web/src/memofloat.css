@@ -10,6 +10,7 @@
 .float-memo { box-sizing: border-box; width: 100%; padding: 12px 14px; display: grid; gap: 8px; }
 .float-memo form { display: flex; gap: 8px; align-items: center; }
 .float-memo input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--card); color: var(--text); font: inherit; font-size: 15px; outline: none; }
+.float-memo input::placeholder { color: var(--text2); } /* 본 메모 칸(feedback1113 ⑨)과 같은 값 */
 .float-memo input:focus { border-color: var(--text); }
 .float-memo .send { flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-btn); background: var(--text); color: var(--bg); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .float-memo .send:disabled { opacity: 0.4; cursor: default; }

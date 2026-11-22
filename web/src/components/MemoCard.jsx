@@ -4,8 +4,10 @@ import { dayLabel, hhmm } from '../time.js';
 
 // widget = 넓은 화면 '오늘' 쪽 위젯 칸(WidgetGrid의 widget('memo')): { slot, lifted, grip }
 // onTidy = '지금 정리' 창 열기(11-13 사람 피드백 10 · 15). 없으면 단추도 없다
-// onClear = 메모 모두 지우기(11-15 사람). 묻고 나서 부른다. 메모가 없으면 단추도 없다
-export default function MemoCard({ memos, now, activeId, waiting, widget = {}, onTidy, onClear }) {
+// onClear = 메모 모두 지우기(11-15 사람). 묻고 나서 부른다. 메모가 없을 때 · 보내는 중 · 팝업이 떠 있을 때는 단추도 없다(그 메모가 지워져 팝업 저장이 실패하지 않게).
+//   목록을 아직 못 받았을 때도 없다(안 보이는 메모까지 지우지 않게)
+// loading = 처음 받는 중(빈 목록 글 대신 '불러오는 중…'), failed = 처음 받기를 못 함 → 한 줄 + [다시 시도](onRetry) — 할 일 쪽과 같게(11-21)
+export default function MemoCard({ memos, now, activeId, waiting, loading = false, failed = false, onRetry, widget = {}, onTidy, onClear }) {
   const logRef = useRef(null);
 
   useEffect(() => {
@@ -20,7 +22,7 @@ export default function MemoCard({ memos, now, activeId, waiting, widget = {}, o
       <div className="tasks-head">
         <h2 className="card-title">메모</h2>
         <span className="grow" />
-        {onClear && memos.length > 0 && (
+        {onClear && memos.length > 0 && !waiting && !activeId && !loading && !failed && (
           <button type="button" className="btn-text" onClick={() => window.confirm('메모를 모두 지울까요? 되돌릴 수 없어요. 메모로 넣은 일정·할 일은 그대로 남아요.') && onClear()}>
             모두 지우기
           </button>
@@ -31,8 +33,23 @@ export default function MemoCard({ memos, now, activeId, waiting, widget = {}, o
           </button>
         )}
       </div>
-      <div className="memo-log" ref={logRef} aria-live="polite">
-        {memos.length === 0 && <p className="empty">아래 칸에 적으면 여기에 쌓여요</p>}
+      {/* 목록 전체를 aria-live로 두면 불러올 때 메모를 줄줄이 읽는다 → '살펴보는 중…'만 알린다 */}
+      <p className="sr-only" role="status">
+        {waiting ? '살펴보는 중…' : ''}
+      </p>
+      {/* 굴러가는 칸이라 키보드로도 굴리게 초점을 받는다 */}
+      <div className="memo-log" ref={logRef} tabIndex={0} role="region" aria-label="메모 목록">
+        {/* 못 받았으면 그 뒤 새로 쓴 메모가 있어도 남긴다(옛 메모가 사라진 것처럼 보이지 않게) */}
+        {(failed || memos.length === 0) && (
+          <p className="empty">
+            {failed ? '메모를 불러오지 못했어요. 잠시 후 다시 시도해 주세요' : loading ? '불러오는 중…' : '아래 칸에 적으면 여기에 쌓여요'}
+            {failed && onRetry && (
+              <button type="button" className="btn-text" onClick={onRetry}>
+                다시 시도
+              </button>
+            )}
+          </p>
+        )}
         {memos.map((memo) => {
           const day = dayLabel(memo.created_at, now);
           const showDay = day !== lastDay;

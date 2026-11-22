@@ -2,8 +2,8 @@
    사람 11-13 01:48 "바우하우스에서는 친구가 만든 그 테마로, 입자에서는 시안 9판에서 내가 확인한 그 요소들이 그대로 보여야 한다고.
    내용과 위치만 같고, 테마를 바꾸면 마치 친구 시안에서 내 시안으로 확 넘어온 것 같은".
    그래서 자리 · 내용 · 기능은 바우하우스와 같고(같은 부품), 겉모습은 9판 규칙을 앱 부품 이름에 옮겨 적었다(주석의 .row · .eb 등 = 9판 이름).
-   모든 규칙이 html[data-theme^='입자'] 안에서만 걸려 바우하우스(기본)는 그대로다. main.jsx 맨 끝에서 부른다.
-   밤 ↔ 낮은 9판처럼 --t(0 밤 → 1 낮) 하나가 0.9초 동안 움직이고, 색은 모두 그 값에서 나온다.
+   규칙은 html[data-theme^='입자'] 안이나 입자 고리에만 있는 .ring-wrap.nine에만 걸려 바우하우스(기본)는 그대로다. 맨 아래 테마 바꿈 효과만 모든 테마 공통. main.jsx에서 actions1113 다음 · looks 앞에 부른다.
+   밤 ↔ 낮 색은 9판처럼 모두 --t(0 밤 → 1 낮) 값에서 나오고, 바뀌는 모습은 View Transition(맨 아래, 0.6초)이 맡는다.
    11-15 사람 "테마가 달라도 위치·레이아웃·기능은 같게 … 로고도 통일"(기준은 기본 테마 배치): 그사이 어긋났던 자리 — 이름표 · 메뉴 폭 ·
    할 일 줄(체크 오른쪽 · 여유 칸) · 고리 자리와 크기 · 오늘/주간 눈금 · 마감 점선 · 월 달력 고리와 시각 · 메모 쪽 가운데 기둥 · 폰 탭 — 을
    기본 테마 자리로 되돌리고(같은 부품 · 같은 JSX), 9판에만 있던 기능(메모 N 단추 · 지금 시각 글 · 일정 시각 · 오늘부터 · 하루 지난 줄)은
@@ -26,11 +26,11 @@ html[data-theme^='입자'] {
   --row: color-mix(in srgb, #0c0c10, #faf6ee calc(var(--t) * 100%));
   --ink: color-mix(in srgb, #fff, #1d1b22 clamp(0%, calc((var(--t) - 0.38) * 420%), 100%));
   --vi: color-mix(in srgb, #8f7bff, #5f49dc calc(var(--t) * 100%));
-  --te: color-mix(in srgb, #35e0c0, #0a8a74 calc(var(--t) * 100%));
+  --te: color-mix(in srgb, #35e0c0, #07725f calc(var(--t) * 100%));
   --sh: color-mix(in srgb, #000, rgb(90 74 44 / 0.22) calc(var(--t) * 100%));
   --dim: color-mix(in srgb, rgb(0 0 0 / 0.7), rgb(52 46 36 / 0.42) calc(var(--t) * 100%));
-  --mu: color-mix(in srgb, var(--ink) calc(58% + 10% * var(--t)), transparent);
-  --fa: color-mix(in srgb, var(--ink) calc(34% + 16% * var(--t)), transparent);
+  --mu: color-mix(in srgb, var(--ink) calc(66% + 12% * var(--t)), transparent);
+  --fa: color-mix(in srgb, var(--ink) calc(50% + 16% * var(--t)), transparent); /* 옅은 글자도 작은 글자 대비 4.5:1 쪽으로(11-21) */
   --ln: color-mix(in srgb, var(--ink) calc(12% + 4% * var(--t)), transparent);
   /* 앱 부품이 쓰는 값도 같은 데서 */
   --card: var(--s1); --inset: var(--row); --raised: var(--s1);
@@ -39,7 +39,6 @@ html[data-theme^='입자'] {
   --accent: var(--vi); --accent-text: var(--vi); --focus: var(--ink);
   --font: Inter, 'Noto Sans KR', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
   --font-head: var(--font);
-  --r-card: 26px; --r-btn: 10px; --r-chip: 9px; --r-sheet: 26px;
   /* 11-19 빛(사람 "입자 테마는 glow한 느낌이 핵심인데 너무 flat"): 유리 면 · 빛나는 테 · 번짐. 밤엔 색 빛, 낮엔 흰 유리와 옅은 색 그림자 */
   --pk: color-mix(in srgb, #ff6fb5, #d6408a calc(var(--t) * 100%));
   --glass: linear-gradient(180deg, color-mix(in srgb, #fff calc(6% + 58% * var(--t)), transparent), color-mix(in srgb, #fff calc(1.5% + 34% * var(--t)), transparent));
@@ -60,31 +59,35 @@ html[data-theme^='입자'] body::before {
     radial-gradient(34% 38% at 0% 78%, color-mix(in srgb, var(--pk) calc(6% + 6% * var(--t)), transparent), transparent 72%);
 }
 html[data-theme^='입자'] :where(body, .shell, .side, .shell .topbar, .shell .composer) { background: transparent; }
-html[data-theme^='입자'] :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-html[data-theme^='입자'] .num { font-variant-numeric: tabular-nums; }
 
 /* ── 단추(9판 .wb 흰 단추 + 화살표 · .gb 머리카락 테두리) ── */
-html[data-theme^='입자'] .btn { height: 40px; padding: 0 16px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
-html[data-theme^='입자'] .btn:not(:disabled)::after { content: '→'; transition: transform 0.25s; }
+html[data-theme^='입자'] .btn { height: 40px; padding: 0 16px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+html[data-theme^='입자'] .btn:not(:disabled)::after { content: '→'; content: '→' / ''; transition: transform 0.25s; }
 html[data-theme^='입자'] .btn:hover::after { transform: translateX(3px); }
 html[data-theme^='입자'] .btn:not(:disabled) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent), 0 6px 26px -6px var(--bloom); transition: box-shadow 0.3s; }
 html[data-theme^='입자'] .btn:not(:disabled):hover { box-shadow: 0 0 0 1px var(--ink), 0 8px 34px -4px var(--bloom); }
 html[data-theme^='입자'] .btn:disabled { opacity: 0.4; background: var(--ink); color: var(--bg); }
 html[data-theme^='입자'] .btn-text, html[data-theme^='입자'] .chip-btn { height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--glass); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--edge); color: var(--mu); font-size: 14px; font-weight: 400; white-space: nowrap; transition: color 0.2s, box-shadow 0.3s; }
-html[data-theme^='입자'] .btn-text:hover, html[data-theme^='입자'] .chip-btn:hover { background: var(--glass); color: var(--ink); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--fa), 0 0 22px -6px var(--bloom); }
+@media (hover: hover) { html[data-theme^='입자'] .btn-text:hover, html[data-theme^='입자'] .chip-btn:hover { background: var(--glass); color: var(--ink); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--fa), 0 0 22px -6px var(--bloom); } } /* 손가락으로 누른 뒤 빛 · 테가 남지 않게(styles.css · shell.css와 같이) */
 html[data-theme^='입자'] .btn-text.quiet { box-shadow: none; color: var(--fa); }
-html[data-theme^='입자'] .btn-text.quiet:hover { color: var(--ink); box-shadow: none; }
-html[data-theme^='입자'] .btn-text.danger { color: #ff6f6f; }
+@media (hover: hover) { html[data-theme^='입자'] .btn-text.quiet:hover { color: var(--ink); box-shadow: none; } }
 html[data-theme^='입자'] .icon-btn { width: 38px; height: 38px; border-radius: 50%; color: var(--mu); background: var(--glass); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--edge); }
-html[data-theme^='입자'] .icon-btn:hover { background: var(--glass); color: var(--ink); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--fa), 0 0 22px -6px var(--bloom); }
+@media (hover: hover) { html[data-theme^='입자'] .icon-btn:hover { background: var(--glass); color: var(--ink); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--fa), 0 0 22px -6px var(--bloom); } }
 html[data-theme^='입자'] .icon-btn svg { width: 18px; height: 18px; }
+html[data-theme^='입자'] .icon-btn.has-dot::after { top: 5px; right: 5px; } /* 알림 점: 기본 10px은 48px 단추 자리라 38px에선 아이콘을 덮었다 */
+/* 폰(손가락): 9판 크기는 두고 누르는 자리만 넓힌다 — 단추를 키우면 폰 위 막대가 넘친다(polish1121 폰 위 막대 틈) */
+@media (pointer: coarse) {
+  html[data-theme^='입자'] :is(.btn, .icon-btn) { position: relative; }
+  html[data-theme^='입자'] :is(.btn, .icon-btn)::before { content: ''; position: absolute; inset: -4px; } /* 40 · 38px → 48 · 46px */
+  html[data-theme^='입자'] :is(.cal-head :is(.icon-btn, .btn-text), .ring-key .btn-text, .ring-card > .loose-btn, .slot-note.suggest) { min-height: 44px; } /* polish1121의 손가락 자리 44px */
+}
 html[data-theme^='입자'] .tag { border: 0; border-radius: 8px; background: none; box-shadow: inset 0 0 0 1px var(--ln); color: var(--mu); font-size: 12px; font-weight: 400; }
 /* 9판 .seg */
 html[data-theme^='입자'] .segmented { display: flex; padding: 3px; border: 0; border-radius: 99px; background: var(--glass); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--edge); }
 html[data-theme^='입자'] .segmented button { height: 30px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: var(--mu); font-size: 14px; font-weight: 400; white-space: nowrap; transition: background 0.25s, color 0.25s, box-shadow 0.25s; }
 html[data-theme^='입자'] .segmented button[aria-pressed='true'] { background: color-mix(in srgb, var(--ink) calc(14% - 6% * var(--t)), color-mix(in srgb, #fff calc(80% * var(--t)), transparent)); color: var(--ink); box-shadow: inset 0 1px 0 var(--rim), 0 0 18px -4px var(--bloom); }
 /* 9판 .bd(보라 숫자 꼬리표) */
-html[data-theme^='입자'] .side-nav .count, html[data-theme^='입자'] .tabs .count { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 6px; padding: 0 4px; border-radius: 8px; background: var(--vi); color: #fff; font-size: 10px; line-height: 16px; font-weight: 500; }
+html[data-theme^='입자'] .side-nav .count, html[data-theme^='입자'] .tabs .count { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 6px; padding: 0 4px; border-radius: 8px; background: var(--vi); line-height: 16px; } /* 글자 색 · 크기는 polish1121 */
 
 /* ── 왼쪽 메뉴 · 이름표(9판 .side · .logo) ── */
 /* 11-15 테마 통일(사람 "테마가 달라도 위치·레이아웃·기능은 같게, 로고도"): 메뉴 폭 · 여백 · 줄 높이 · 이름표는 기본 테마 그대로, 테두리 · 색만 9판 */
@@ -127,7 +130,7 @@ html[data-theme^='입자'] .today-grid { gap: 22px; }
 }
 html[data-theme^='입자'] .today-grid > .ring-card .ring-wrap { width: max(160px, min(520px, 100cqw - 24px, 100cqh - 70px)); }
 html[data-theme^='입자'] .today-grid > .day:not(.lifted) {
-  padding: 14px 14px 10px; border-radius: 26px; background: var(--glass); /* 뒤가 매끈한 빛 번짐뿐이라 흐림(backdrop-filter)은 보이는 차이 없이 매 장면 GPU만 썼다(11-19 렉) */
+  padding: 14px 14px 10px; border-radius: var(--r-card); background: var(--glass); /* 뒤가 매끈한 빛 번짐뿐이라 흐림(backdrop-filter)은 보이는 차이 없이 매 장면 GPU만 썼다(11-19 렉) */
   box-shadow: inset 1px 1px 0 color-mix(in srgb, var(--vi) calc(55% - 15% * var(--t)), transparent), inset -1px -1px 0 color-mix(in srgb, var(--te) calc(35% - 5% * var(--t)), transparent), inset 0 0 0 1px var(--edge), 0 0 60px -24px var(--bloom), 0 24px 50px -30px var(--sh);
 }
 html[data-theme^='입자'] .make-group { height: 44px; border: 0; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500; box-shadow: none; }
@@ -151,7 +154,7 @@ html[data-theme^='입자'] .cal-grid.one .ev { padding: 4px 12px 4px 14px; font-
 html[data-theme^='입자'] .cal-grid.one .ev .place { font-size: 12px; } /* 9판 .dv .eb */
 html[data-theme^='입자'] .ev.important { box-shadow: inset 2px 0 0 var(--c), 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent); font-weight: 600; }
 html[data-theme^='입자'] .ev.slot { background: color-mix(in srgb, var(--c) 7%, var(--s1)); box-shadow: none; border: 1px dotted color-mix(in srgb, var(--c) 60%, transparent); }
-html[data-theme^='입자'] .ev.slot::before { display: inline; content: '추천'; margin-right: 6px; padding: 0; border: 0; font-size: 10px; font-weight: 400; color: var(--c); background: none; }
+html[data-theme^='입자'] .ev.slot::before { display: inline; content: '추천'; content: '추천' / ''; margin-right: 6px; padding: 0; border: 0; font-size: 12px; font-weight: 400; color: var(--c); background: none; }
 html[data-theme^='입자'] .ev.sel { z-index: 1; border-style: solid; background: color-mix(in srgb, var(--c) 38%, var(--s1)); box-shadow: inset 2px 0 0 var(--c), 0 0 0 1.5px var(--c), 0 0 30px -2px var(--c); }
 html[data-theme^='입자'] .now-line { height: 1px; border: 0; z-index: 3; background: linear-gradient(90deg, var(--ink), color-mix(in srgb, var(--ink) 20%, transparent)); box-shadow: 0 0 8px 0.5px var(--bloom); }
 html[data-theme^='입자'] .now-line::before, html[data-theme^='입자'] .now-line::after { content: ''; position: absolute; left: -4px; top: -3.5px; width: 8px; height: 8px; border-radius: 50%; }
@@ -159,53 +162,49 @@ html[data-theme^='입자'] .now-line::before { background: var(--ink); box-shado
 html[data-theme^='입자'] .now-line::after { box-shadow: 0 0 0 1px var(--ink); animation: nine-ping 2.4s ease-out infinite; }
 @keyframes nine-ping { from { opacity: 0.9; } to { transform: scale(3.4); opacity: 0; } }
 html[data-theme^='입자'] .now-line .now-at { position: absolute; right: calc(100% + 6px); top: -7px; white-space: nowrap; font-size: 10px; line-height: 14px; color: var(--ink); background: var(--bg); padding-left: 2px; }
-html[data-theme^='입자'] .cal-grid .due-line { border-top: 1px dashed var(--te); }
-html[data-theme^='입자'] .cal-grid .due-line::before { left: -1px; top: -4px; width: 7px; height: 7px; border-radius: 50%; clip-path: none; background: var(--te); box-shadow: 0 0 8px 1px var(--te); }
-/* 주간 달력 머리(9판 .dh): 작은 요일, 크고 가는 날짜, 오늘은 흰 동그라미. 날짜를 감싼 밀도 고리는 9판 .dz 색 */
-html[data-theme^='입자'] .cal-days .wd { font-size: 12px; font-weight: 400; color: var(--mu); }
-html[data-theme^='입자'] .cal-days .today .wd { color: var(--ink); }
-html[data-theme^='입자'] .cal-days .dn { font-size: 17px; font-weight: 300; letter-spacing: -0.03em; border-radius: 50%; }
-html[data-theme^='입자'] .cal-days .today .dn { background: var(--ink); color: var(--bg); font-weight: 400; box-shadow: 0 0 14px -2px var(--vi); }
+/* 주간 달력 머리(9판 .dh): 요일 · 날짜 글자와 오늘 동그라미는 모든 테마 공통(calendar1120 · polish1121). 날짜를 감싼 밀도 고리는 9판 .dz 색 */
+html[data-theme^='입자'] .cal-days .dn { border-radius: 50%; }
 /* 달력 머리(9판 .cn): 크고 가는 제목 + 청록 '오늘부터', 넘기기는 32px 테 단추. 날짜는 9판 .dh b(34px · 19px), 고리 48px(9판 .dw) */
 html[data-theme^='입자'] .cal-head { gap: 8px; min-height: 48px; padding-left: 0; }
 html[data-theme^='입자'] .cal-head .card-title { font-size: 22px; font-weight: 300; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; }
 html[data-theme^='입자'] .cal-head .card-title::before { content: none; }
 html[data-theme^='입자'] .cal-head .card-title em { margin-left: 4px; font-style: normal; font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--te); }
 html[data-theme^='입자'] .cal-head :is(.icon-btn, .btn-text) { width: auto; height: 32px; padding: 0 10px; font-size: 13px; border-radius: 10px; }
+/* 폰: 22px 한 줄 제목이 앞 · 다음 단추를 칸 밖으로 밀었다 — 줄이고, 그래도 길면 '오늘부터'부터 다음 줄로 */
+@media (max-width: 480px) { html[data-theme^='입자'] .cal-head .card-title { min-width: 0; flex-wrap: wrap; row-gap: 0; font-size: 18px; white-space: normal; } }
 /* 날짜 칸 크기 · 날짜 밑 쓰는 시간 숫자는 기본 테마와 같다(11-15 통일) */
-/* 지금 = 칸을 가로지르는 옅은 점선과 왼쪽 시각(9판 .nl, 11-15부터 모든 테마), 지난 일정은 옅게(9판 .eb.dn). 마감은 모든 테마가 위 '마감' 줄 */
-html[data-theme^='입자'] .cal-grid .nl { position: absolute; left: 0; right: 0; height: 0; z-index: 2; pointer-events: none; border-top: 1px dashed color-mix(in srgb, var(--ink) 20%, transparent); }
-html[data-theme^='입자'] .cal-grid .nl span { position: absolute; left: 0; top: -7px; width: 29px; text-align: right; font-size: 10px; line-height: 14px; color: var(--ink); background: var(--bg); }
-html[data-theme^='입자'] .cal-grid .ev.past { opacity: 0.45; }
+/* 지금 = 칸을 가로지르는 옅은 점선과 왼쪽 시각(9판 .nl): 자리 · 색 · 지난 일정 흐림은 모든 테마 공통(unify1115 · calendar1120 · polish1121), 여기는 시각 글의 줄 높이 · 바탕만 */
+html[data-theme^='입자'] .cal-grid .nl span { text-align: right; line-height: 14px; background: var(--bg); }
 html[data-theme^='입자'] .dz { overflow: visible; }
 html[data-theme^='입자'] .dn-ring .dz { position: absolute; inset: 0; width: 100%; height: 100%; } /* 9판 날짜 둘레 점 고리. 달력 날짜 칸 밖(할 일 쪽 '나눠 둔 몫')에서는 제 크기(11-15: 전체를 덮던 버그) */
 html[data-theme^='입자'] .dz circle { fill: var(--mu); opacity: 0.3; }
 html[data-theme^='입자'] .dz .l { fill: var(--vi); opacity: 1; }
 html[data-theme^='입자'] .dz .t { fill: var(--te); opacity: 1; }
-html[data-theme^='입자'] .dz.hot :is(.l, .t) { fill: #ff9d5c; filter: drop-shadow(0 0 2px #ff9d5c); }
+html[data-theme^='입자'] .dz.hot :is(.l, .t) { fill: var(--warn); filter: drop-shadow(0 0 2px var(--warn)); }
 html[data-theme^='입자'] .dz.past { opacity: 0.45; }
 html[data-theme^='입자'] .dring .track { stroke: var(--mu); opacity: 0.55; stroke-dasharray: 0.01 3.2; stroke-linecap: round; } /* 9판 날짜 둘레 점 고리 */
 html[data-theme^='입자'] .dring .ev { stroke: var(--vi); }
 html[data-theme^='입자'] .dring .task { stroke: var(--te); }
-html[data-theme^='입자'] .dring .extra, html[data-theme^='입자'] .dring.over .track { stroke: #ff9d5c; opacity: 1; filter: drop-shadow(0 0 2px #ff9d5c); }
+html[data-theme^='입자'] .dring .extra, html[data-theme^='입자'] .dring.over .track { stroke: var(--warn); opacity: 1; filter: drop-shadow(0 0 2px var(--warn)); }
 /* 월 달력(9판 .mc · .mi) */
 html[data-theme^='입자'] .month-grid { gap: 6px; border: 0; background: none; }
 html[data-theme^='입자'] .month-wd { font-size: 12px; font-weight: 400; color: var(--fa); }
-html[data-theme^='입자'] .mcell { gap: 5px; padding: 8px 9px 12px; border: 0; border-radius: 14px; background: var(--row); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); transition: box-shadow 0.2s; }
-html[data-theme^='입자'] .mcell:hover { background: var(--row); box-shadow: inset 0 0 0 1px var(--fa); }
-html[data-theme^='입자'] .mcell.out { background: var(--row); opacity: 0.3; }
+html[data-theme^='입자'] .mcell { position: relative; overflow: hidden; gap: 5px; padding: 8px 9px 12px; border: 0; border-radius: 14px; background: var(--row); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); transition: box-shadow 0.2s; }
+@media (hover: hover) { html[data-theme^='입자'] .mcell:hover { background: var(--row); box-shadow: inset 0 0 0 1px var(--fa); } }
+html[data-theme^='입자'] .mcell.out { background: var(--row); }
 html[data-theme^='입자'] .mdn { font-size: 13px; font-weight: 400; color: var(--mu); text-align: left; padding: 0; }
 html[data-theme^='입자'] .mcell.today { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vi) 75%, transparent); background: radial-gradient(120% 90% at 50% 100%, color-mix(in srgb, var(--vi) 26%, transparent), transparent 70%) var(--row); }
 html[data-theme^='입자'] .mcell.today .mdn { background: none; color: var(--ink); }
 html[data-theme^='입자'] .mline { display: flex; align-items: center; gap: 6px; padding: 0; background: none; font-size: 11px; color: color-mix(in srgb, var(--ink) 80%, transparent); }
-html[data-theme^='입자'] .month-grid .mline { position: static; padding-left: 0; }
+html[data-theme^='입자'] .month-grid .mline { position: static; flex: none; padding-left: 0; }
 html[data-theme^='입자'] .month-grid .mline::before { content: ''; position: static; flex: none; width: 5px; height: 5px; border-radius: 50%; clip-path: none; background: var(--c); box-shadow: 0 0 5px var(--c); }
 html[data-theme^='입자'] .month-grid .mline.deadline::before { width: 4px; height: 4px; background: none; box-shadow: inset 0 0 0 1.2px var(--c); }
 html[data-theme^='입자'] .month-grid .mline.deadline::after { content: none; }
 html[data-theme^='입자'] .mline b { font-weight: 400; color: var(--mu); }
-html[data-theme^='입자'] .mcell { position: relative; overflow: hidden; } html[data-theme^='입자'] .month-grid .mline { flex: none; }
 html[data-theme^='입자'] .mmore { font-size: 10px; color: var(--fa); } /* 자리는 기본처럼 줄 밑(11-15 통일) */
-html[data-theme^='입자'] .mcell.past:not(.out) { opacity: 0.55; }
+/* 다른 달 · 지난 날은 글자 색만 낮추고 색 점만 옅게(칸째 opacity로 흐리면 글자 대비가 4.5:1 아래) */
+html[data-theme^='입자'] :is(.mcell.out, .mcell.past) :is(.mdn, .mline, .mline b) { color: var(--fa); }
+html[data-theme^='입자'] :is(.mcell.out, .mcell.past) .mline::before, html[data-theme^='입자'] .mcell.out .dz { opacity: 0.45; }
 html[data-theme^='입자'] .mcell .dp { position: absolute; left: 9px; right: 9px; bottom: 6px; height: 1px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
 html[data-theme^='입자'] .mcell .dp::before { content: ''; position: absolute; left: 0; top: 0; width: var(--p); height: 1px; background: linear-gradient(90deg, transparent, var(--ink)); }
 html[data-theme^='입자'] .mcell .dp::after { content: ''; position: absolute; left: var(--p); top: -2.5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 8px 2px var(--vi); }
@@ -224,7 +223,6 @@ html[data-theme^='입자'] .ring-wrap.nine .ring { width: 100%; height: 100%; ov
 .ring-wrap.nine .ring g.on circle { opacity: 1; transform: scale(2); }
 .ring-wrap.nine .fb { fill: none; stroke: var(--c); stroke-width: 0.6; opacity: 0; }
 .ring-wrap.nine g.on .fb { opacity: 0.85; }
-.ring-wrap.nine .ring .bg circle { opacity: 0.22; }
 .ring-wrap.nine .ring .bg .z, .ring-wrap.nine .ring .bg .p { opacity: 0.09; }
 .ring-wrap.nine .ring .eg circle { opacity: 0.95; transform: scale(1.35); }
 .ring-wrap.nine .ring .eg .p { opacity: 0.3; }
@@ -248,7 +246,7 @@ html[data-theme^='입자'] .ring-wrap.nine .ring line.day-edge { stroke: var(--i
 .ring-wrap.nine .ring.live .pl-halo { fill: var(--c); opacity: 0.4; }
 /* 타키온: 지금 자리에 선 흰 입자와 지나온 쪽으로 옅어지는 꼬리 */
 .ring-wrap.nine .ty { position: absolute; inset: 0; pointer-events: none; }
-.ring-wrap.nine .ty::after { content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: 0.8; background: conic-gradient(transparent 310deg, var(--ink)); mask: radial-gradient(farthest-side, transparent calc(93% - 1.2px), #000 calc(93% - 0.5px), #000 calc(93% + 0.5px), transparent calc(93% + 1.2px)); }
+.ring-wrap.nine .ty::after { content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: 0.8; background: conic-gradient(transparent 310deg, var(--ink)); -webkit-mask: radial-gradient(farthest-side, transparent calc(93% - 1.2px), #000 calc(93% - 0.5px), #000 calc(93% + 0.5px), transparent calc(93% + 1.2px)); mask: radial-gradient(farthest-side, transparent calc(93% - 1.2px), #000 calc(93% - 0.5px), #000 calc(93% + 0.5px), transparent calc(93% + 1.2px)); }
 .ring-wrap.nine .ty::before { content: ''; position: absolute; left: 50%; top: 3.5%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--ink); --glow: var(--sc); box-shadow: 0 0 6px 2px var(--glow), 0 0 22px 6px color-mix(in srgb, var(--glow) 55%, transparent); transition: --glow 0.6s; animation: nine-breathe 1.6s ease-in-out infinite alternate; }
 /* 가운데: 숨 쉬는 빛, 크고 가는 숫자(단위는 작게), 아래 작은 설명 */
 .ring-wrap.nine .ring-mid { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 0; text-align: center; pointer-events: none; }
@@ -262,7 +260,7 @@ html[data-theme^='입자'] .ring-wrap.nine { border-radius: 50%; background: rad
 .ring-wrap.nine .mid-sub { max-width: 104px; font-size: 12px; line-height: 1.4; color: var(--mu); word-break: keep-all; }
 .ring-wrap.nine .mid-title { max-width: 104px; font-family: var(--font); font-size: 14px; font-weight: 500; line-height: 1.35; color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; }
 html[data-theme^='입자'] .ring-cap { margin: 16px auto 0; max-width: 330px; text-align: center; font-size: 12px; color: var(--fa); word-break: keep-all; }
-@media (max-width: 1180px), (max-height: 900px) { html[data-theme^='입자'] .ring-cap { display: none; } }
+@media (max-width: 1180px), (max-height: 900px) { html[data-theme^='입자'] .ring-cap { margin-top: 8px; } } /* 좁은 칸에서도 고리 뜻은 보인다(다른 테마의 범례 자리) */
 html[data-theme^='입자'] .ring-card .ring-key { margin-top: 12px; gap: 8px; }
 html[data-theme^='입자'] .ring-card .ring-key .btn-text { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
 html[data-theme^='입자'] .ring-card > .loose-btn { top: 0; left: 0; height: 30px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
@@ -278,13 +276,11 @@ html[data-theme^='입자'] .task { align-items: center; gap: 12px; min-height: 6
 html[data-theme^='입자'] .task:hover { box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent), 0 0 26px -10px var(--c); }
 html[data-theme^='입자'] .pick.on { background: none; }
 html[data-theme^='입자'] .pick.on .task { background: radial-gradient(80% 160% at 0% 50%, color-mix(in srgb, var(--c) calc(26% - 8% * var(--t)), transparent), transparent 75%), var(--glass); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px color-mix(in srgb, var(--c) 80%, transparent), 0 0 34px -8px var(--c); }
-html[data-theme^='입자'] .task.done { opacity: 0.45; }
+html[data-theme^='입자'] .task.done .title { color: var(--fa); } /* 끝낸 할 일은 기본처럼 옅은 글자 + 줄(줄째 opacity는 글자 대비가 4.5:1 아래) */
 html[data-theme^='입자'] .task .title { font-size: 14px; line-height: 1.4; font-weight: 500; color: var(--ink); }
 html[data-theme^='입자'] .task .title::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 9px 1px 1px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); vertical-align: middle; } /* 과목 색 점(9판 .row .dot) */
 html[data-theme^='입자'] .task .meta { font-size: 12px; line-height: 1.4; color: var(--mu); }
-html[data-theme^='입자'] .task .meta .late-due { color: #ff6f6f; }
 html[data-theme^='입자'] .task .meta .soon { color: var(--ink); }
-html[data-theme^='입자'] .task .short { color: #ff9d5c; }
 html[data-theme^='입자'] .task > input[type='checkbox'] { appearance: none; flex: none; position: relative; width: 30px; height: 30px; margin: 0; border-radius: 50%; display: grid; place-items: center; background: none; box-shadow: inset 0 0 0 1px var(--fa); cursor: pointer; transition: background 0.2s, box-shadow 0.2s; } /* 9판 동그란 체크, 자리는 기본처럼 왼쪽(11-15 통일) */
 html[data-theme^='입자'] .task > input[type='checkbox']:hover { box-shadow: inset 0 0 0 1px var(--ink); }
 html[data-theme^='입자'] .task > input[type='checkbox']:checked { background: var(--ink); box-shadow: 0 0 16px -2px var(--c); }
@@ -298,17 +294,20 @@ html[data-theme^='입자'] .slot-note .tag.suggest { padding: 0; box-shadow: non
 html[data-theme^='입자'] .slot-note.fixed { color: var(--te); font-weight: 400; }
 html[data-theme^='입자'] .slot-note.fixed::before { border-top-color: var(--te); }
 
-/* ── 메모 칸(9판 .md): 가운데 뜬 유리 막대, '메모 N ▴' · 입력 · 흰 '남기기 →' ── */
+/* ── 메모 칸(9판 .md): 아래 꽉 찬 유리 막대(폭은 feedback1114), '메모 N ▴' · 입력 · 흰 '남기기 →' ── */
 html[data-theme^='입자'] .shell .composer, html[data-theme^='입자'] .composer { background: none; padding: 0 16px calc(14px + env(safe-area-inset-bottom)); }
 /* 11-19 빛: 떠 있는 유리 막대에 보라 → 청록으로 흐르는 빛 테, 적는 동안 더 밝게 번진다 */
-html[data-theme^='입자'] .composer form { display: flex; gap: 8px; width: min(100%, 560px); max-width: none; margin: 0 auto; padding: 8px; border: 0; border-radius: 22px; background: var(--glass), color-mix(in srgb, var(--row) 70%, transparent); box-shadow: inset 0 1px 0 var(--rim), inset 1px 0 0 color-mix(in srgb, var(--vi) 45%, transparent), inset -1px 0 0 color-mix(in srgb, var(--te) 40%, transparent), inset 0 0 0 1px var(--edge), 0 0 50px -18px var(--bloom), 0 12px 32px var(--sh); transition: box-shadow 0.35s; }
+html[data-theme^='입자'] .composer form { display: flex; gap: 8px; padding: 8px; border: 0; border-radius: 22px; background: var(--glass), color-mix(in srgb, var(--row) 70%, transparent); box-shadow: inset 0 1px 0 var(--rim), inset 1px 0 0 color-mix(in srgb, var(--vi) 45%, transparent), inset -1px 0 0 color-mix(in srgb, var(--te) 40%, transparent), inset 0 0 0 1px var(--edge), 0 0 50px -18px var(--bloom), 0 12px 32px var(--sh); transition: box-shadow 0.35s; }
 html[data-theme^='입자'] .composer form::before { display: none; }
 html[data-theme^='입자'] .composer form:focus-within { outline: 0; box-shadow: inset 0 1px 0 var(--rim), inset 1px 0 0 var(--vi), inset -1px 0 0 var(--te), inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent), 0 0 70px -14px var(--bloom), 0 12px 32px var(--sh); }
-html[data-theme^='입자'] .composer input { flex: 1; min-width: 0; height: 44px; padding: 0 18px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--row) 80%, transparent); box-shadow: inset 0 0 0 1px var(--ln); color: var(--ink); font-size: 14px; outline: 0; transition: box-shadow 0.2s; }
-html[data-theme^='입자'] .composer input:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 55%, transparent); }
-html[data-theme^='입자'] .composer input::placeholder { color: var(--fa); }
-html[data-theme^='입자'] .composer .send { width: auto; height: 44px; padding: 0 16px; border-radius: 14px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500; gap: 8px; white-space: nowrap; box-shadow: 0 0 24px -4px var(--bloom); }
-html[data-theme^='입자'] .composer .send::after { content: '→'; transition: transform 0.25s; }
+html[data-theme^='입자'] .composer input { flex: 1; min-width: 0; height: 44px; padding: 0 18px; border-radius: 14px; font-size: 14px; outline: 0; transition: box-shadow 0.2s; }
+/* 색 · 그림자는 작은 메모 창(memofloat.css)에도 */
+html[data-theme^='입자'] :is(.composer, .float-memo) input { border: 0; background: color-mix(in srgb, var(--row) 80%, transparent); box-shadow: inset 0 0 0 1px var(--ln); color: var(--ink); }
+html[data-theme^='입자'] :is(.composer, .float-memo) input:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 55%, transparent); }
+html[data-theme^='입자'] :is(.composer, .float-memo) input::placeholder { color: var(--fa); }
+html[data-theme^='입자'] .composer .send { width: auto; height: 44px; padding: 0 16px; border-radius: 14px; font-size: 14px; font-weight: 500; gap: 8px; white-space: nowrap; }
+html[data-theme^='입자'] :is(.composer, .float-memo) .send { background: var(--ink); color: var(--bg); box-shadow: 0 0 24px -4px var(--bloom); }
+html[data-theme^='입자'] .composer .send::after { content: '→'; content: '→' / ''; transition: transform 0.25s; }
 html[data-theme^='입자'] .composer .send:hover::after { transform: translateX(3px); }
 html[data-theme^='입자'] .composer .send:disabled { background: var(--ink); color: var(--bg); opacity: 1; cursor: default; } /* 9판 '남기기'는 늘 흰 단추 */
 @media (max-width: 599.98px) {
@@ -317,13 +316,13 @@ html[data-theme^='입자'] .composer .send:disabled { background: var(--ink); co
   html[data-theme^='입자'] .composer .send::after { display: none; }
 }
 /* 메모가 할 일 · 일정으로 갈 때 묻는 칸(9판 .sheet 모양) */
-html[data-theme^='입자'] .popup { border: 0; border-radius: 26px; padding: 24px 24px 22px; background: var(--glass), var(--s1); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent), 0 0 90px -16px var(--bloom); animation: nine-up 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+html[data-theme^='입자'] .popup { border: 0; border-radius: var(--r-card); padding: 24px 24px 22px; background: var(--glass), var(--s1); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent), 0 0 90px -16px var(--bloom); animation: nine-up 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
 html[data-theme^='입자'] .popup-title { font-family: var(--font); font-size: 24px; line-height: 1.25; font-weight: 300; letter-spacing: -0.03em; }
 
 /* ── 창(9판 .dim · .sheet): 뒤를 흐리고, 둥근 판이 아래에서 떠오른다 ── */
-html[data-theme^='입자'] dialog.sheet { border: 0; border-radius: 26px; background: radial-gradient(90% 50% at 50% 0%, color-mix(in srgb, var(--vi) calc(14% - 4% * var(--t)), transparent), transparent 70%), var(--s1); color: var(--ink); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent), 0 0 90px -16px var(--bloom); animation: nine-up 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
-html[data-theme^='입자'] dialog.sheet::backdrop { background: color-mix(in srgb, var(--dim), #000 12%); animation: nine-fade 0.25s; } /* 흐림 대신 조금 더 어둡게(11-19 렉: 뒤에서 빛이 숨 쉬는 동안 화면 전체를 매 장면 다시 흐렸다) */
-@keyframes nine-up { from { transform: translateY(20px); opacity: 0; } }
+html[data-theme^='입자'] dialog.sheet { border: 0; border-radius: var(--r-sheet); background: radial-gradient(90% 50% at 50% 0%, color-mix(in srgb, var(--vi) calc(14% - 4% * var(--t)), transparent), transparent 70%), var(--s1); color: var(--ink); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent), 0 0 90px -16px var(--bloom); animation: nine-up 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+html[data-theme^='입자'] dialog.sheet::backdrop { background: color-mix(in srgb, var(--dim, rgb(0 0 0 / 0.7)), #000 12%); animation: nine-fade 0.25s; } /* 흐림 대신 조금 더 어둡게(11-19 렉: 뒤에서 빛이 숨 쉬는 동안 화면 전체를 매 장면 다시 흐렸다). 대체 값: 옛 엔진의 ::backdrop은 테마 값을 못 받는다(styles.css와 같이) */
+@keyframes nine-up { from { translate: 0 20px; opacity: 0; } } /* transform이 아니라 translate: 가운데 맞춤(알림 줄 · 묻는 칸의 translate(-50%…))을 지우지 않는다 */
 @keyframes nine-fade { from { opacity: 0; } }
 html[data-theme^='입자'] dialog.sheet .sheet-inner { padding: 24px 24px 22px; }
 html[data-theme^='입자'] .sheet-head h2, html[data-theme^='입자'] dialog.sheet.front .sheet-head h2 { font-family: var(--font); font-size: 24px; line-height: 1.25; font-weight: 300; letter-spacing: -0.03em; color: var(--ink); }
@@ -332,12 +331,12 @@ html[data-theme^='입자'] .sheet .group-title::before { content: ''; flex: none
 html[data-theme^='입자'] .sheet .hint, html[data-theme^='입자'] .hint { color: var(--mu); }
 html[data-theme^='입자'] .menu-list button { border-radius: 18px; background: var(--row); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent); border: 0; color: var(--ink); }
 /* 입력 칸(9판 .mf input · .ob input) */
-html[data-theme^='입자'] :is(.sheet, .popup, .page, .setup, .login) :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) { border: 0; border-radius: 12px; background: var(--row); box-shadow: inset 0 0 0 1px var(--ln); color: var(--ink); outline: 0; transition: box-shadow 0.2s; }
+html[data-theme^='입자'] :is(.sheet, .popup, .page, .setup, .login) :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) { border: 0; border-radius: 12px; background: var(--row); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); transition: box-shadow 0.2s; } /* 테는 칸 경계 3:1, 초점 테는 공통(polish1121) */
 html[data-theme^='입자'] :is(.sheet, .popup, .page, .setup, .login) :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select):focus { box-shadow: inset 0 0 0 1px var(--ink); }
 
 /* 알림 줄(9판 .toast): 흰 판에 검은 글자, 보라 단추 */
-html[data-theme^='입자'] .snackbar { border-radius: 12px; background: var(--ink); color: var(--bg); box-shadow: none; animation: nine-up 0.25s; }
-html[data-theme^='입자'] .snackbar button { color: color-mix(in srgb, #5a45e0, #b3a6ff calc(var(--t) * 100%)); font-weight: 600; background: none; }
+html[data-theme^='입자'] .snackbar { border-radius: 12px; box-shadow: none; animation: nine-up 0.25s; } /* 색은 themes.css --snack-* (대비 테스트가 재는 값) */
+html[data-theme^='입자'] .snackbar button { font-weight: 600; background: none; }
 
 /* 쪽을 바꾸면 9판처럼 살짝 떠오른다 */
 html[data-theme^='입자'] .shell .page { animation: nine-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
@@ -357,7 +356,7 @@ html[data-theme^='입자'] .sw { view-transition-name: tachyon-sw; }
 /* 메모 칸 = 9판 어두운 줄(.row): 말풍선 대신 둥근 줄, 시각은 옅게 */
 html[data-theme^='입자'] .memo-log .bubble { border: 0; border-radius: 16px 16px 6px 16px; padding: 10px 14px; background: radial-gradient(90% 120% at 100% 100%, color-mix(in srgb, var(--vi) calc(14% - 4% * var(--t)), transparent), transparent 70%), var(--glass); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--edge), 0 0 24px -12px var(--bloom); color: var(--ink); font-size: 14px; font-weight: 500; line-height: 1.4; }
 html[data-theme^='입자'] .memo-log .bubble.on { box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px color-mix(in srgb, var(--vi) 80%, transparent), 0 0 30px -8px var(--vi); }
-html[data-theme^='입자'] .memo-log time { font-size: 11px; color: var(--fa); }
+html[data-theme^='입자'] .memo-log time { font-size: 12px; color: var(--fa); }
 html[data-theme^='입자'] .memo-day { font-size: 12px; color: var(--fa); }
 html[data-theme^='입자'] .memo-saved { font-size: 11px; color: var(--te); }
 /* 메모 쪽: 자리는 기본 테마와 같다(칸 전체 폭, 말풍선은 오른쪽 — 11-15 통일). 예전 9판 가운데 560px 기둥은 뺐다 */

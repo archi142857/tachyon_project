@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import DEPARTMENTS from './departments.json';
 import { entryOf, entryYears, gradeOf, matchDepartments, schoolYear, searchKey } from './setup.js';
-import { buildDepartments, tidyName } from '../scripts/departments.mjs';
+import { addPrograms, buildDepartments, tidyName } from '../scripts/departments.mjs';
 
 const KST = (s) => new Date(`${s}+09:00`);
 
@@ -17,6 +17,15 @@ describe('학번', () => {
     const list = entryYears(KST('2026-11-11T12:00:00'));
     expect(list.map((y) => y.label)).toEqual(['26학번', '25학번', '24학번', '23학번', '22학번', '21학번', '20학번', '19학번 이전']);
     expect(list[0].value).toBe(2026);
+  });
+
+  it('1~2월에는 3월에 들어올 새 학번도 맨 앞에(학년 1로 보냄)', () => {
+    const feb = KST('2027-02-10T12:00:00');
+    const list = entryYears(feb);
+    expect(list.slice(0, 3).map((y) => y.label)).toEqual(['27학번', '26학번', '25학번']);
+    expect(list.at(-1).label).toBe('19학번 이전');
+    expect(gradeOf(2027, feb)).toBe(1);
+    expect(entryYears(KST('2027-03-01T00:00:00')).map((y) => y.label).slice(0, 2)).toEqual(['27학번', '26학번']); // 3월부터는 한 번만
   });
 
   it('학번 → 서버의 학년(1~8) → 다시 학번', () => {
@@ -79,7 +88,13 @@ describe('학과 목록(departments.json)', () => {
     expect(names.slice(0, 2)).toEqual(['국어국문학과', '고고미술사학과']); // 새 이름은 같은 단과대 끝에
     expect(names).toContain('전기·정보공학부');
     expect(names).toEqual(expect.arrayContaining(['약학과', '제약학과', '자유전공학부']));
+    expect(rows.find(([n]) => n === '자유전공학부')[1]).toBe('학부대학'); // 2024년판 뒤에 학부대학으로 옮겨짐(MOVED)
     expect(names).not.toContain('교양과목');
     expect(tidyName('연합전공 정치－경제－철학')).toBe('연합전공 정치-경제-철학');
+  });
+
+  it('addPrograms: TT Wizard exists_for는 [첫 해, 끝 해] — 2026이 그 사이면 넣는다', () => {
+    const p = (unit, years) => ({ college: '공과대학', unit, program: unit, unit_kind: '학부', exists_for: years });
+    expect(addPrograms([], [p('예시공학부', [2019, 2027]), p('예시옛학부', [2019, 2022])]).map(([n]) => n)).toEqual(['예시공학부']);
   });
 });

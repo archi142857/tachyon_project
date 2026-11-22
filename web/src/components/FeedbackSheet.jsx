@@ -1,12 +1,12 @@
 // 의견 보내기: 종류(버그 / 불편 / 추가) + 한 줄. 화면 이름·시각·기기는 저절로 붙어 GitHub 이슈가 된다(서버 6_feedback).
-import { useState } from 'react';
-import { sendFeedback } from '../api.js';
+import { useEffect, useRef, useState } from 'react';
+import { isExample, sendFeedback } from '../api.js';
 import Sheet from './Sheet.jsx';
 
 const KINDS = [
-  { key: 'bug', label: '버그' },
-  { key: 'pain', label: '불편' },
-  { key: 'idea', label: '추가' },
+  { key: 'bug', label: '버그', ask: '어디서 무엇이 안 됐나요?' },
+  { key: 'pain', label: '불편', ask: '무엇이 불편했나요?' },
+  { key: 'idea', label: '추가', ask: '무엇이 있으면 좋겠나요?' },
 ];
 
 export default function FeedbackSheet({ screen, onClose, onSent }) {
@@ -14,6 +14,14 @@ export default function FeedbackSheet({ screen, onClose, onSent }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const example = isExample(); // 예시 모드는 의견을 서버로 보내지 않는다(api.js) — 다 쓴 뒤에 알게 되지 않게 처음부터 알리고 막는다
+  const alive = useRef(true); // 보내는 중에 창을 닫으면 늦게 온 답은 스낵으로만(그 사이 연 다른 창을 닫지 않게)
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   async function submit(e) {
     e.preventDefault();
@@ -23,10 +31,12 @@ export default function FeedbackSheet({ screen, onClose, onSent }) {
     try {
       const res = await sendFeedback({ kind, text: text.trim(), screen });
       onSent(res?.example ? '예시 모드라 보내지 않았어요' : '보냈어요. 고마워요');
-      onClose();
+      if (alive.current) onClose();
     } catch (err) {
-      // 4xx(하루 한도 등)는 서버 문장, 5xx는 '잠깐 문제가 생겼어요'(api.js), 연결 끊김은 한 줄 안내
-      setError(err.status && err.message ? err.message : '보내지 못했어요. 잠시 후 다시 시도해 주세요');
+      // 4xx(하루 한도 등) · 503(저장소 사정 안내)은 서버 문장, 연결 끊김은 연결 안내(api.js의 offline 글), 그 밖의 5xx는 무엇이 안 됐는지 말하는 이 글
+      const why = (err.offline || err.status < 500 || err.status === 503) && err.message ? err.message : '의견을 보내지 못했어요. 잠시 후 다시 시도해 주세요';
+      if (alive.current) setError(why);
+      else onSent(why);
     } finally {
       setBusy(false);
     }
@@ -44,12 +54,16 @@ export default function FeedbackSheet({ screen, onClose, onSent }) {
         </div>
         <label className="field">
           <span>한 줄로</span>
-          <input className="input" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} autoFocus />
+          <input className="input" value={text} maxLength={200} placeholder={KINDS.find((k) => k.key === kind).ask} onChange={(e) => setText(e.target.value)} aria-describedby="feedback-hint" data-autofocus />
         </label>
-        <p className="hint">보낸 의견은 공개될 수 있어요. 이름 · 학번 · 이메일은 쓰지 마세요.</p>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" className="btn" disabled={busy || !text.trim()}>
-          보내기
+        <p className="hint" id="feedback-hint">{example ? '예시 모드에서는 의견을 보낼 수 없어요. 로그인한 뒤 보내 주세요.' : '보낸 의견은 공개될 수 있어요. 이름 · 학번 · 이메일은 쓰지 마세요.'}</p>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn" disabled={example || busy || !text.trim()}>
+          {busy ? '보내는 중…' : '보내기'}
         </button>
       </form>
     </Sheet>

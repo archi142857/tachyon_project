@@ -4,8 +4,8 @@
 //  - 길이 = 궤도 위 빛 자국(시작~끝)과 행성 크기. 행성은 일정 가운데 시각에 뜬다
 //  - 빈 시간 = 반짝이는 별 · 지금 = 해에서 뻗은 붉은 햇빛 줄기 · 지난 일정 = 빛을 못 받아 어둡게 · 지금 걸친 일정 = 햇빛에 빛남
 //  - 붙은 일정 = 빛 자국 양끝을 3분씩 비워 가른다(행성은 따로 떠 있어서 그것만으로도 갈린다)
-import { useId } from 'react';
-import { RingFrame, Hits, HourLabels, NowLabel, WAKE, hm, at, arcPath, look, point, radial, seeded, when, f1 } from './common.jsx';
+import { useId, useMemo } from 'react';
+import { RingFrame, Hits, HourLabels, NowLabel, WAKE, hm, at, arcPath, look, point, radial, seeded, sparkle, when, f1 } from './common.jsx';
 
 const ORBIT = { class: 71, mine: 88, slot: 105 }; // 안쪽 궤도가 해(60)에 묻히지 않게
 const BELT = 119; // 금빛 소행성대(눈금 대신)
@@ -50,39 +50,42 @@ function Planet({ kind, s, id }) {
   );
 }
 
-// 네 갈래로 반짝이는 별
-const sparkle = (s) => `M0 ${-s}L${s * 0.16} ${-s * 0.16}L${s} 0L${s * 0.16} ${s * 0.16}L0 ${s}L${-s * 0.16} ${s * 0.16}L${-s} 0L${-s * 0.16} ${-s * 0.16}Z`;
-
 export default function SolarRing({ arcs, nowMin, sel, onPick, loose, children }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const rand = seeded('stars');
-  // 별은 세 무리로 나눠 무리째 반짝인다(11-19 렉: 별 하나하나가 따로 움직이면 별마다 합성 층이 생겨 매 장면 백 장 넘게 다시 겹쳤다). 잠자는 시간 별은 가만히
-  const stars = [[], [], [], []];
-  for (let i = 0; i < 130; i++) {
-    const m = rand() * 1440;
-    const r = 58 + rand() * 50;
-    const big = rand() < 0.16;
-    const size = big ? 2.2 + rand() * 2.4 : 0.35 + rand() * 0.6;
-    const pick = Math.floor(rand() * 3);
-    if (arcs.some((a) => m > a.from - 12 && m < a.to + 12)) continue; // 별은 빈 시간에만
-    const sleep = m < WAKE * 60;
-    const cls = `star${sleep ? ' sleep' : ''}`;
-    const into = stars[sleep ? 3 : pick];
-    if (big) into.push(<path key={i} d={sparkle(size)} transform={at(r, m)} className={`${cls} sparkle`} />);
-    else {
-      const [x, y] = point(r, m);
-      into.push(<circle key={i} cx={f1(x)} cy={f1(y)} r={f1(size)} className={cls} />);
+  // 별 · 소행성대는 같은 열쇠의 난수라 늘 같다: 별은 일정 자리가 바뀔 때만, 소행성대는 한 번만 만든다(1분마다 · 고를 때마다 새로 만들지 않게)
+  const stars = useMemo(() => {
+    const rand = seeded('stars');
+    // 별은 세 무리로 나눠 무리째 반짝인다(11-19 렉: 별 하나하나가 따로 움직이면 별마다 합성 층이 생겨 매 장면 백 장 넘게 다시 겹쳤다). 잠자는 시간 별은 가만히
+    const stars = [[], [], [], []];
+    for (let i = 0; i < 130; i++) {
+      const m = rand() * 1440;
+      const r = 58 + rand() * 50;
+      const big = rand() < 0.16;
+      const size = big ? 2.2 + rand() * 2.4 : 0.35 + rand() * 0.6;
+      const pick = Math.floor(rand() * 3);
+      if (arcs.some((a) => m > a.from - 12 && m < a.to + 12)) continue; // 별은 빈 시간에만
+      const sleep = m < WAKE * 60;
+      const cls = `star${sleep ? ' sleep' : ''}`;
+      const into = stars[sleep ? 3 : pick];
+      if (big) into.push(<path key={i} d={sparkle(size, 0.16)} transform={at(r, m)} className={`${cls} sparkle`} />);
+      else {
+        const [x, y] = point(r, m);
+        into.push(<circle key={i} cx={f1(x)} cy={f1(y)} r={f1(size)} className={cls} />);
+      }
     }
-  }
-  const brand = seeded('belt');
-  const rocks = Array.from({ length: 220 }, (_, i) => {
-    const m = brand() * 1440;
-    const r = BELT + (brand() + brand() - 1) * 4.5;
-    const s = 0.5 + brand() * 1.1;
-    const [x, y] = point(r, m);
-    const k = brand();
-    return <rect key={i} x={f1(x - s / 2)} y={f1(y - s / 2)} width={f1(s)} height={f1(s * (0.6 + k * 0.6))} transform={`rotate(${Math.round(k * 90)} ${f1(x)} ${f1(y)})`} className={k < 0.5 ? 'rock' : 'rock dim'} />;
-  });
+    return stars;
+  }, [arcs.map((a) => `${a.from}-${a.to}`).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rocks = useMemo(() => {
+    const brand = seeded('belt');
+    return Array.from({ length: 220 }, (_, i) => {
+      const m = brand() * 1440;
+      const r = BELT + (brand() + brand() - 1) * 4.5;
+      const s = 0.5 + brand() * 1.1;
+      const [x, y] = point(r, m);
+      const k = brand();
+      return <rect key={i} x={f1(x - s / 2)} y={f1(y - s / 2)} width={f1(s)} height={f1(s * (0.6 + k * 0.6))} transform={`rotate(${Math.round(k * 90)} ${f1(x)} ${f1(y)})`} className={k < 0.5 ? 'rock' : 'rock dim'} />;
+    });
+  }, []);
   const ray = radial(40, 112, nowMin);
 
   return (
@@ -133,7 +136,8 @@ export default function SolarRing({ arcs, nowMin, sel, onPick, loose, children }
           <stop offset="0" stopColor="#ffb36b" stopOpacity="0.95" />
           <stop offset="1" stopColor="#ff4d2e" stopOpacity="0.15" />
         </linearGradient>
-        <filter id={`${id}-glow`} x="-50%" y="-50%" width="200%" height="200%">
+        {/* 빛 영역은 판 전체(userSpaceOnUse). 그림 상자 기준(기본)이면 곧은 햇빛 줄기(0 · 6 · 12 · 18시)나 고리 맨 위 · 아래 · 옆의 빛 자국은 상자 한쪽이 0에 가까워 잘리거나 사라진다 */}
+        <filter id={`${id}-glow`} filterUnits="userSpaceOnUse" x="-136" y="-136" width="272" height="272">
           <feGaussianBlur stdDeviation="1.6" result="b" />
           <feMerge>
             <feMergeNode in="b" />

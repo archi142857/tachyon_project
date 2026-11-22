@@ -2,33 +2,40 @@
 // 모든 테마: 입력 + 오른쪽 보내기. 왼쪽의 '메모 N ▴' 단추와 띠 + 빨간 점 장식은 11-19 사람 "왜 있는지 모르겠음 지워줘"로 뺐다
 // (메모 쪽은 옆 메뉴 · 폰 탭의 '메모'로 간다).
 // 보내기 단추 모양만 테마 몫: 입자는 흰 '남기기 →'(nine.css), 나머지는 화살표 그림.
-// seed = { text } — 달력의 '+ 일정' · '+ 할 일'이 날짜를 미리 적어 두고 칸에 초점을 준다(일정은 메모 → 팝업 → 저장으로만 생긴다).
-// onFloat = 데스크탑 작은 메모 창 열기/닫기(MemoFloat.jsx, 크롬 · 엣지 PC만 — 없으면 단추도 없음), floating = 열려 있는지.
+// seed = { text } — 달력의 '+ 일정' · '+ 할 일'이 날짜를 미리 적어 두고 칸에 초점을 준다(일정은 메모 → 팝업 → 저장, 또는 달력 빈 칸 → 일정 넣기 창으로 생긴다).
+// onFloat = 데스크탑 작은 메모 창 열기/닫기(MemoFloat.jsx, 크롬 · 엣지 PC만 — 없으면 단추도 없음), floating = 열려 있는지(단추 이름은 그대로, 눌림 aria-pressed로만).
+// waiting = 앞 메모를 살펴보는 중(AI 답 기다림) — 그동안은 보내지 않고 빈 칸에 '살펴보는 중…'(작은 창과 같게).
+// inert = 이 창에 메모 팝업이 떠 있는 동안(Dashboard) — Tab이 막 뒤의 이 칸으로 나가 새 메모가 팝업을 덮지 않게.
 import { useEffect, useRef, useState } from 'react';
 import { useParticles } from '../themeName.js';
 import Icon from './Icon.jsx';
 
-export default function Composer({ onSend, disabled, seed, onFloat = null, floating = false }) {
+export default function Composer({ onSend, waiting = false, seed, onFloat = null, floating = false, inert = false }) {
   const nine = useParticles();
   const [text, setText] = useState('');
   const input = useRef(null);
+  const seeded = useRef(''); // 앞서 미리 적어 둔 글
   useEffect(() => {
     if (!seed) return;
-    setText(seed.text);
+    const prev = seeded.current;
+    seeded.current = seed.text;
+    // 쓰던 글은 지우지 않고 뒤에 남긴다(보내기 실패 되돌리기 · '+ 일정'). 비었거나 앞서 적어 둔 글 그대로면 바꾼다
+    setText((t) => (!t.trim() || t === prev ? seed.text : [seed.text.trim(), t].filter(Boolean).join(' ')));
     input.current?.focus();
   }, [seed]);
 
   const send = () => {
     const value = text.trim();
-    if (!value || disabled) return;
+    if (!value || waiting) return;
     onSend(value);
     setText('');
   };
 
   return (
-    <div className="composer">
+    <div className="composer" inert={inert}>
       <form
         aria-label="메모 쓰기"
+        aria-busy={waiting}
         onSubmit={(e) => {
           e.preventDefault();
           send();
@@ -41,10 +48,10 @@ export default function Composer({ onSend, disabled, seed, onFloat = null, float
           id="memo-input"
           ref={input}
           value={text}
-          maxLength={500}
+          maxLength={1000}
           autoComplete="off"
           enterKeyHint="send"
-          placeholder="적기만 하세요 (예: 내일 3시 팀플)"
+          placeholder={waiting ? '살펴보는 중…' : '적기만 하세요 (예: 내일 3시 팀플)'}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
@@ -56,10 +63,10 @@ export default function Composer({ onSend, disabled, seed, onFloat = null, float
         {onFloat && (
           <button type="button" className="float-btn" aria-pressed={floating} title={floating ? '작은 메모 창 닫기' : '다른 창 위에 늘 떠 있는 작은 메모 창'} onClick={onFloat}>
             <Icon name="float" size={18} />
-            <span>{floating ? '창 닫기' : '작은 창'}</span>
+            <span>작은 창</span>
           </button>
         )}
-        <button type="submit" className="send" aria-label="메모 보내기" disabled={!text.trim() || disabled}>
+        <button type="submit" className="send" aria-label="메모 남기기" disabled={!text.trim() || waiting}>
           {nine ? '남기기' : <Icon name="send" />}
         </button>
       </form>

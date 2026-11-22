@@ -9,13 +9,11 @@
 .cal-grid .now-line .now-at { position: absolute; right: calc(100% + 4px); top: -8px; padding: 0 2px; font-size: 11px; line-height: 16px; font-weight: 700; color: var(--now); background: var(--card); white-space: nowrap; pointer-events: none; }
 
 /* 주간 달력: 지금 = 모든 날 칸을 가로지르는 옅은 점선 + 시각 칸에 지금 시각(오늘 칸은 원래대로 진한 선) */
-.cal-grid .nl { position: absolute; left: 0; right: 0; height: 0; z-index: 2; pointer-events: none; border-top: 1px dashed color-mix(in srgb, var(--now) 45%, transparent); }
-.cal-grid .nl span { position: absolute; left: 0; top: -8px; width: 32px; padding-right: 2px; text-align: right; font-size: 10px; line-height: 16px; font-weight: 700; color: var(--now); background: var(--card); }
+.cal-grid .nl { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; border-top: 1px dashed color-mix(in srgb, var(--now) 45%, transparent); }
+.cal-grid .nl span { text-align: right; line-height: 16px; font-weight: 700; background: var(--card); } /* 자리 · 폭 · 글자 크기 · 색은 아래 줄과 calendar1120(.cal.wk .nl span) */
 html .cal-grid .nl, html[data-theme] .cal-grid .nl { z-index: 4; } /* 시각 칸(붙박이, z 3) 위에 지금 시각이 보이게 — 입자 포함 */
 /* 달력은 앞뒤 날까지 그려 두고 좌우로 굴려서 줄의 왼쪽 끝이 화면 밖이다 → 시각 글은 붙박이 시각 칸처럼 화면 왼쪽에 붙인다(입자 포함) */
-html .cal-grid .nl span, html[data-theme] .cal-grid .nl span { position: sticky; left: 0; top: auto; display: block; width: 34px; margin-top: -8px; white-space: nowrap; }
-/* 지난 일정은 옅게 */
-.cal-grid .ev.past { opacity: 0.55; }
+html .cal-grid .nl span, html[data-theme] .cal-grid .nl span { position: sticky; left: 0; top: auto; display: block; margin-top: -8px; white-space: nowrap; }
 /* 달력 제목 옆 '오늘부터'(이번 주가 오늘부터일 때) */
 .cal-head .card-title em { margin-left: 8px; font-style: normal; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--text2); }
 

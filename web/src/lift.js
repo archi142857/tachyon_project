@@ -7,7 +7,7 @@ import { useCallback, useState } from 'react';
 
 const NO_KEYBOARD = new Set(['date', 'time', 'datetime-local', 'month', 'week', 'checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'file', 'color', 'image', 'hidden']);
 
-export const opensKeyboard = (el) =>
+const opensKeyboard = (el) =>
   Boolean(el) && !el.readOnly && !el.disabled && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !NO_KEYBOARD.has(el.type)));
 
 // → [lifted, onFocus] — onFocus를 창 바깥 틀에 단다(React onFocus는 안쪽 칸에서 올라온다)

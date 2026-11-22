@@ -8,28 +8,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from '../api.js';
 import { ETL_ORIGIN, bookmarklet, giftFrom, maskToken, tokenFrom } from '../etlToken.js';
-import { canEtlLogin, etlLogin, inApp } from '../native.js';
+import { appBrowser, canEtlLogin, etlLogin, inApp, openOutside } from '../native.js';
 import { canSave, saveFiles } from '../saveFiles.js';
-import { kst } from '../time.js';
+import { hhmm, kst } from '../time.js';
 import Sheet from './Sheet.jsx';
 
-const SETTINGS_URL = 'https://myetl.snu.ac.kr/profile/settings';
+const SETTINGS_URL = `${ETL_ORIGIN}/profile/settings`;
+const RELEASES_URL = 'https://github.com/archi142857/snu_second_brain_project/releases'; // 새 앱(tachyon.apk)을 받는 곳(app/README.md)
 const TAG = { exam: '시험', cancel: '휴강', makeup: '보강' };
+let etlTab = null; // PC 'eTL 열기'로 연 탭 — 북마크가 보낸 것은 이 탭에서 온 것만 받는다(창을 닫았다 다시 열어도 남게 모듈에 둠)
 
 // '11월 10일 16:05'
 function when(iso) {
   if (!iso) return '';
   const p = kst(iso);
-  return `${p.m}월 ${p.d}일 ${p.h}:${String(p.min).padStart(2, '0')}`;
+  return `${p.m}월 ${p.d}일 ${hhmm(iso)}`;
 }
 
 function errorText(err) {
-  if (err && err.status === 503 && !err.code) return 'eTL 연결은 준비 중이에요. 곧 열려요'; // code가 있으면 서버 저장소 사정(db_limit·db_busy) — 서버 안내 글 그대로
+  // 서버의 503 안내(eTL 표 준비 중 · 저장소 사정)도 api.js가 그 글 그대로 message에 넣는다. Cloudflare 503은 api.js의 한 줄 안내
   return (err && err.message) || 'eTL에서 받지 못했어요. 잠시 후 다시 시도해 주세요';
 }
-
-// 안드로이드 앱 안이면 폰 브라우저 창(Capacitor Browser — 위 ✕로 닫으면 앱으로 돌아옴), 웹이면 새 탭(Tachyon 탭은 그대로 남음)
-const appBrowser = () => window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Browser;
 
 // 복사한 글 읽기. 웹 브라우저가 허락을 물을 수 있고, 안 되면(앱 화면·사파리 등) null → 칸을 길게 눌러 붙여 넣으면 된다
 async function readCopied() {
@@ -46,43 +45,68 @@ export function oneTouchKind() {
   return window.matchMedia?.('(pointer: fine)').matches ? 'pc' : null;
 }
 
-function OneTouch({ kind, busy, onGift }) {
+function OneTouch({ kind, busy, onGift, auto }) {
   const [note, setNote] = useState(null);
+  const [error, setError] = useState(null); // 로그인 창 실패 글(빨간 '!' · 바로 읽어 줌)
+  const [opening, setOpening] = useState(false); // 로그인 창이 떠 있는 동안 — 두 번 눌러 창 · eTL 토큰이 둘 생기지 않게
   const mark = useRef(null);
   const gift = useRef(onGift);
   gift.current = onGift;
 
-  // PC: 북마크 주소는 React가 javascript: 를 막아서 직접 넣는다. eTL 창이 보낸 것만 받는다(보낸 곳 · 모양 확인)
+  // PC: 북마크 주소는 React가 javascript: 를 막아서 직접 넣는다. 'eTL 열기'로 연 eTL 탭이 보낸 것만 받는다(보낸 곳 · 탭 · 모양 확인)
   useEffect(() => {
     if (kind !== 'pc') return undefined;
     mark.current?.setAttribute('href', bookmarklet(window.location.origin));
     const got = (e) => {
-      const g = e.origin === ETL_ORIGIN && giftFrom(e.data);
-      if (g) gift.current(g);
+      const g = e.origin === ETL_ORIGIN && e.source === etlTab && giftFrom(e.data);
+      if (!g) return;
+      // 받았다는 답: 북마크가 이 답을 보고 eTL 창을 닫게(답이 없으면 #etl=로 옮기게, etlToken.js). 옛 북마크는 무시한다
+      e.source.postMessage({ tachyonEtlAck: 1 }, e.origin);
+      gift.current(g);
     };
     window.addEventListener('message', got);
     return () => window.removeEventListener('message', got);
   }, [kind]);
 
   async function login() {
-    setNote(null);
+    setError(null);
+    setOpening(true);
     try {
       const r = await etlLogin();
-      const g = { token: tokenFrom(r.token || ''), ics: typeof r.ics === 'string' ? r.ics : null };
-      if (g.token || g.ics) return gift.current(g);
-      setNote(r.error ? `eTL이 토큰을 만들어 주지 않았어요(${r.error}). 아래 ‘직접 토큰 넣기’로 해 주세요` : 'eTL에서 받은 게 없어요. 아래 ‘직접 토큰 넣기’로 해 주세요');
+      const g = giftFrom({ tachyonEtl: 1, token: r.token, ics: r.ics }); // PC 북마크와 같은 검사(토큰 모양 · eTL 주소)
+      if (g) return gift.current(g);
+      if (r.error) console.warn('eTL 토큰 만들기 실패', r.error); // 영어 예외 글은 화면에 넣지 않는다
+      setError(r.error ? 'eTL이 토큰을 만들어 주지 않았어요. 아래 ‘직접 토큰 넣기’로 해 주세요' : 'eTL에서 받은 게 없어요. 아래 ‘직접 토큰 넣기’로 해 주세요');
     } catch (err) {
-      if (err?.code !== 'closed') setNote('eTL 창을 열지 못했어요. 다시 시도해 주세요');
+      if (err?.code !== 'closed') setError('eTL 창을 열지 못했어요. 다시 시도해 주세요');
+    } finally {
+      setOpening(false);
     }
   }
 
-  if (kind === 'old-app') return <p className="hint">새 앱(Releases의 tachyon.apk)을 깔면 eTL에 로그인만 해도 연결돼요. 지금 앱에서는 아래처럼 직접 넣어 주세요.</p>;
+  // 첫 설정 'eTL 로그인으로 연결'로 열었으면(EtlSheet autoLogin) 창 안 단추를 또 누르지 않게 로그인 창을 바로 띄운다 — 한 번만
+  useEffect(() => {
+    if (kind !== 'app' || !auto?.current) return;
+    auto.current = false;
+    login();
+  }, [kind, auto]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (kind === 'old-app')
+    return (
+      <p className="hint">
+        지금 앱을 지우고 새 앱(
+        <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
+          Releases
+        </a>
+        의 tachyon.apk)을 깔면 eTL에 로그인만 해도 연결돼요(로그인은 다시 해요). 지금 앱에서는 아래처럼 직접 넣어 주세요.
+      </p>
+    );
   return (
     <div className="one-touch">
       {kind === 'app' ? (
         <>
-          <button type="button" className="btn" disabled={busy} onClick={login}>
-            {busy ? '연결하는 중…' : 'eTL 로그인하고 바로 연결'}
+          <button type="button" className="btn" disabled={busy || opening} onClick={login}>
+            {busy ? '연결하고 받는 중…' : 'eTL 로그인하고 바로 연결'}
           </button>
           <p className="hint">서울대 로그인 화면이 열려요. 로그인하면 과제 · 공지 · 강의자료와 eTL 캘린더까지 알아서 연결하고 창이 닫혀요. 비밀번호는 서울대 화면에만 들어가요.</p>
         </>
@@ -97,7 +121,14 @@ function OneTouch({ kind, busy, onGift }) {
               </a>
             </li>
             <li>
-              <button type="button" className="btn-text" onClick={() => window.open(`${ETL_ORIGIN}/`, 'tachyon-etl', 'popup,width=560,height=800')}>
+              {/* 'popup' 창에는 즐겨찾기 줄이 없어 북마크를 못 누른다 → 보통 새 탭(이름이 있어 opener · postMessage는 그대로) */}
+              <button
+                type="button"
+                className="btn-text"
+                onClick={() => {
+                  etlTab = window.open(`${ETL_ORIGIN}/`, 'tachyon-etl');
+                }}
+              >
                 eTL 열기
               </button>{' '}
               → 로그인
@@ -105,6 +136,11 @@ function OneTouch({ kind, busy, onGift }) {
             <li>로그인한 eTL 창에서 즐겨찾기의 ‘Tachyon eTL 연결’을 누르면 끝. 과제 · 공지 · 강의자료와 eTL 캘린더까지 연결돼요.</li>
           </ol>
         </>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
       )}
       {note && (
         <p className="hint" role="status">
@@ -118,11 +154,14 @@ function OneTouch({ kind, busy, onGift }) {
 // 11-13 사람 피드백 'eTL 넣는 거 쉽게(클릭만 하면 되도록)'·'eTL(외부 사이트)에서 돌아가기'(기록 Tachyon-컨셉-21):
 // 'eTL 열기' 한 번 → eTL에서 토큰 만들고 복사 → 돌아오면 복사한 토큰을 알아서 찾아 '이 토큰으로 연결' 한 번.
 // 토큰 모양(etlToken.js)이 아니면 아무것도 하지 않는다 — 복사해 둔 다른 글은 서버로 보내지 않는다.
-function ConnectForm({ busy, onConnect, folded }) {
+function ConnectForm({ busy, onConnect, folded, tip }) {
   const [token, setToken] = useState('');
   const [opened, setOpened] = useState(null); // null | 'tab' | 'app'
   const [found, setFound] = useState(null); // 복사해 둔 글에서 찾은 토큰
   const [missed, setMissed] = useState(false);
+  const [bad, setBad] = useState(null); // 토큰 모양이 아닌 글: 서버(9_etl.js checkToken)와 같은 검사로 보내기 전에 막는다
+  const field = useRef(null);
+  const app = Boolean(appBrowser()); // 앱 화면은 복사한 글을 못 읽는다(readCopied) → 칸을 길게 눌러 붙여 넣는다
 
   const check = useCallback(async () => {
     const t = tokenFrom(await readCopied());
@@ -133,9 +172,9 @@ function ConnectForm({ busy, onConnect, folded }) {
     return t;
   }, []);
 
-  // eTL을 연 뒤 이 화면으로 돌아오면(탭 바꾸기·브라우저 창 닫기) 복사한 토큰을 찾아본다
+  // eTL을 연 뒤 이 화면으로 돌아오면(탭 바꾸기·브라우저 창 닫기) 복사한 토큰을 찾아본다. 찾은 뒤에는 클립보드를 더 읽지 않는다
   useEffect(() => {
-    if (!opened) return undefined;
+    if (!opened || found) return undefined;
     const back = () => {
       if (document.visibilityState === 'visible') check();
     };
@@ -155,17 +194,12 @@ function ConnectForm({ busy, onConnect, folded }) {
       document.removeEventListener('visibilitychange', back);
       if (handle && handle.remove) handle.remove();
     };
-  }, [opened, check]);
+  }, [opened, found, check]);
 
+  // 안드로이드 앱 안이면 폰 브라우저 창(위 ✕로 닫으면 앱으로 돌아옴), 웹이면 새 탭(Tachyon 탭은 그대로 남음)
   function openEtl() {
-    const browser = appBrowser();
-    if (browser) {
-      browser.open({ url: SETTINGS_URL });
-      setOpened('app');
-    } else {
-      window.open(SETTINGS_URL, '_blank', 'noopener');
-      setOpened('tab');
-    }
+    openOutside(SETTINGS_URL);
+    setOpened(appBrowser() ? 'app' : 'tab');
   }
 
   async function pasteCopied() {
@@ -179,7 +213,14 @@ function ConnectForm({ busy, onConnect, folded }) {
       className="form-grid"
       onSubmit={(e) => {
         e.preventDefault();
-        if (token.trim()) onConnect(token.trim());
+        const t = token.trim().replace(/^Bearer\s+/i, '');
+        if (!t) return;
+        // 토큰 모양이면 줄바꿈 · 빈칸을 뺀 그 글을(서버는 빈칸이 있으면 받지 않음). 서버도 받지 않을 글(비밀번호 등)은 보내지 않는다
+        if (!typed && (t.length < 40 || t.length > 300 || !/^[A-Za-z0-9~._-]+$/.test(t))) {
+          setBad("eTL 비밀번호가 아니라, eTL → 계정 → 설정 → '승인된 통합'의 '+ 새 액세스 토큰'으로 만든 긴 글을 붙여 넣어 주세요");
+          return;
+        }
+        onConnect(typed || t);
       }}
     >
       <p className="warn-box" role="note">
@@ -190,11 +231,21 @@ function ConnectForm({ busy, onConnect, folded }) {
         <div className="form-grid" role="status">
           <p style={{ fontSize: 16, lineHeight: '24px', fontWeight: 700 }}>복사한 eTL 토큰을 찾았어요({maskToken(found)})</p>
           <div className="sheet-actions">
-            <button type="button" className="btn-text" disabled={busy} onClick={() => setFound(null)}>
+            <button
+              type="button"
+              className="btn-text"
+              disabled={busy}
+              onClick={() => {
+                setFound(null);
+                setOpened(null); // 같은 토큰을 다시 찾아 이 카드가 되살아나지 않게 알아서 찾기를 멈춘다
+                setTimeout(() => field.current?.focus()); // 이 단추가 사라지므로 새로 그려진 토큰 칸으로
+              }}
+            >
               다른 것 넣기
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => onConnect(found)}>
-              {busy ? '확인하는 중…' : '이 토큰으로 연결'}
+            {/* 누른 '붙여넣기'가 이 카드로 바뀌어 사라지므로 초점은 여기로(autoFocus = 그려질 때 한 번) */}
+            <button type="button" className="btn" disabled={busy} autoFocus onClick={() => onConnect(found)}>
+              {busy ? '연결하고 받는 중…' : '이 토큰으로 연결'}
             </button>
           </div>
         </div>
@@ -213,25 +264,26 @@ function ConnectForm({ busy, onConnect, folded }) {
             <li>열린 eTL 설정 아래쪽 ‘승인된 통합’에서 ‘+ 새 액세스 토큰’</li>
             <li>용도에 ‘Tachyon’ → ‘토큰 생성’(만료일은 비워도 돼요)</li>
             <li>나온 긴 글(숫자~영문)을 복사</li>
-            <li>
-              {opened === 'app' || (!opened && appBrowser())
-                ? '위의 ✕(닫기)를 눌러 돌아오면 복사한 토큰을 알아서 찾아요'
-                : '이 탭(Tachyon)으로 돌아오면 복사한 토큰을 알아서 찾아요'}
-            </li>
+            <li>{app ? '위의 ✕(닫기)를 눌러 돌아와 아래 칸을 길게 눌러 붙여 넣어 주세요' : '이 탭(Tachyon)으로 돌아오면 복사한 토큰을 알아서 찾아요'}</li>
           </ol>
-          {opened && (
+          {!app && (opened || missed) && (
             <p className="hint" aria-live="polite">
               {missed
-                ? '복사한 토큰을 못 찾았어요. 아래 칸을 길게 눌러 붙여 넣어 주세요.'
+                ? '복사한 토큰을 못 찾았어요. 아래 칸에 직접 붙여 넣어 주세요.'
                 : '브라우저가 ‘붙여넣기 허락’을 물으면 허락해 주세요. 그 글은 토큰 모양일 때만 써요.'}
             </p>
           )}
           <label className="field">
             <span>eTL 액세스 토큰</span>
             <input
+              ref={field}
               className="input"
               value={token}
-              onChange={(e) => setToken(e.target.value)}
+              onChange={(e) => {
+                setToken(e.target.value);
+                setMissed(false);
+                setBad(null);
+              }}
               autoComplete="off"
               autoCapitalize="off"
               autoCorrect="off"
@@ -239,18 +291,25 @@ function ConnectForm({ busy, onConnect, folded }) {
               placeholder="예: 1234~AbCd…"
             />
           </label>
+          {bad && (
+            <p className="error" role="alert">
+              {bad}
+            </p>
+          )}
           <div className="sheet-actions">
-            <button type="button" className="btn-text" disabled={busy} onClick={pasteCopied}>
-              복사한 것 붙여넣기
-            </button>
+            {!app && (
+              <button type="button" className="btn-text" disabled={busy} onClick={pasteCopied}>
+                복사한 것 붙여넣기
+              </button>
+            )}
             <button type="submit" className="btn" disabled={busy || !token.trim()}>
-              {busy ? '확인하는 중…' : typed ? '연결' : '연결해 보기'}
+              {busy ? '연결하고 받는 중…' : typed ? '연결' : '연결해 보기'}
             </button>
           </div>
         </>
       )}
       <p className="hint">
-        토큰은 잠가서 저장하고 다시 보이지 않아요. ‘연결 끊기’를 누르거나 eTL 설정에서 토큰을 지우면 바로 끊겨요.{folded ? '' : ' 앱이나 PC에서 하면 로그인만으로 돼요.'}
+        토큰은 잠가서 저장하고 다시 보이지 않아요. ‘연결 끊기’를 누르거나 eTL 설정에서 토큰을 지우면 토큰 연결이 바로 끊겨요.{tip ? ' 앱이나 PC에서 하면 로그인만으로 돼요.' : ''}
       </p>
     </form>
   );
@@ -270,7 +329,7 @@ function ItemList({ items, empty, notices }) {
     <ul className="etl-list">
       {items.map((it) => (
         <li key={it.id}>
-          <a href={it.url || SETTINGS_URL} target="_blank" rel="noopener noreferrer">
+          <a href={it.url || `${ETL_ORIGIN}/`} target="_blank" rel="noopener noreferrer">
             <span className="etl-title">
               {notices && TAG[it.tag] && <span className={`etl-tag ${it.tag}`}>{TAG[it.tag]}</span>}
               {it.title}
@@ -286,22 +345,35 @@ function ItemList({ items, empty, notices }) {
   );
 }
 
-export default function EtlSheet({ onClose, onChanged, gift }) {
+export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
   const [state, setState] = useState(null);
   const [items, setItems] = useState({ notices: [], files: [] });
+  const [itemsFailed, setItemsFailed] = useState(false); // 목록을 못 받았으면 '아직 없어요' 대신 다시 불러오기
   const [tab, setTab] = useState('files');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false); // true 또는 'collect'(지금 받기 — 그때만 '받는 중…')
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null);
   const [sure, setSure] = useState(false);
+  // PC 북마크가 Tachyon 탭을 새로 연 경우(#etl=…, Dashboard가 읽어 넘김): 남이 만든 링크일 수도 있어 묻고 연결한다(postMessage · 앱 로그인은 바로)
+  const [pending, setPending] = useState(gift || null);
 
+  // 상태를 못 받으면 연결 화면을 띄우지 않는다: 받아 둔 상태가 있으면 그대로, 처음부터 못 받았으면 failed(다시 불러오기)
   const load = useCallback(async () => {
+    let s;
     try {
-      const s = await api.getEtl();
-      setState(s);
-      if (s.connected) setItems(await api.getEtlItems());
+      s = await api.getEtl();
     } catch (err) {
-      setState({ connected: false });
+      setState((old) => old || { failed: true });
+      setError(errorText(err));
+      return;
+    }
+    setState(s);
+    if (!s.connected || s.dead) return; // 끊긴 사람에게는 목록을 보이지 않는다
+    try {
+      setItems(await api.getEtlItems());
+      setItemsFailed(false);
+    } catch (err) {
+      setItemsFailed(true);
       setError(errorText(err));
     }
   }, []);
@@ -309,8 +381,8 @@ export default function EtlSheet({ onClose, onChanged, gift }) {
     load();
   }, [load]);
 
-  async function run(job, done) {
-    setBusy(true);
+  async function run(job, done, what = true) {
+    setBusy(what);
     setError(null);
     setNote(null);
     try {
@@ -329,19 +401,23 @@ export default function EtlSheet({ onClose, onChanged, gift }) {
   // 강의자료를 과목 폴더로 저장(11-19, saveFiles.js)
   async function saveAll() {
     const total = items.files.length;
+    let last = null; // 멈춰도 몇 개를 저장했는지 알리려고 마지막 진행을 들고 있는다
     setBusy(true);
     setError(null);
     setNote(null);
     try {
-      const r = await saveFiles(items.files, (p) => setNote(`저장하는 중… ${p.saved + p.skipped + p.failed}/${total}`));
+      const r = await saveFiles(items.files, (p) => {
+        last = p;
+        setNote(`저장하는 중… ${p.saved + p.skipped + p.failed}/${total}`);
+      });
       if (!r) return setNote(null);
       const where = r.phone ? '폰의 Download/Tachyon 강의자료' : '고른 폴더의 Tachyon 강의자료';
       const parts = [!r.saved ? '새로 저장할 자료가 없어요' : r.phone ? `${r.saved}개를 ${where}에 받기 시작했어요(진행은 알림에)` : `${r.saved}개를 ${where}에 과목별로 저장했어요`];
-      if (r.skipped) parts.push(`${r.phone ? '전에 받은' : '이미 있던'} ${r.skipped}개는 건너뜀`);
-      if (r.failed) parts.push(`${r.failed}개는 못 받음(eTL에서 잠긴 자료일 수 있어요)`);
+      if (r.skipped) parts.push(`${r.phone ? '전에 받은' : '이미 있던'} ${r.skipped}개는 건너뛰었어요`);
+      if (r.failed) parts.push(`${r.failed}개는 받지 못했어요(eTL에서 잠긴 자료일 수 있어요)`);
       setNote(parts.join(' · '));
     } catch (err) {
-      setNote(null);
+      setNote(last?.saved ? `${last.saved}개는 저장했어요. 다시 누르면 나머지만 받아요` : null);
       setError(errorText(err));
     } finally {
       setBusy(false);
@@ -351,8 +427,8 @@ export default function EtlSheet({ onClose, onChanged, gift }) {
   const resultText = (r) => {
     const x = r && r.result;
     if (!x) return null;
-    if (x.recent) return '방금 받았어요';
-    if (!x.ok) return x.error || null;
+    if (x.recent) return '방금 받아 봤어요. 1분 뒤에 다시 눌러 주세요'; // 서버는 받아 본 때(last_try_at)로 1분을 잰다 — 실패했어도
+    if (!x.ok) return x.budget ? x.error : null; // 실패 글은 서버가 last_error에도 적어 위 빨간 줄에 한 번만 보인다
     const cal = r.calendar?.saved ? ' · eTL 캘린더도 연결했어요' : '';
     return `과목 ${x.courses}개 · 과제 ${x.tasks}개 · 공지 ${x.notices}개 · 강의자료 ${x.files}개를 받았어요${cal}`;
   };
@@ -362,71 +438,149 @@ export default function EtlSheet({ onClose, onChanged, gift }) {
     if (g.token) return run(() => api.connectEtl(g.token), resultText);
     if (g.ics)
       return run(
-        () => api.saveFeeds({ etl: g.ics }),
-        () => 'eTL 캘린더은 연결했어요. 토큰은 eTL이 만들어 주지 않아서, 과제 · 공지 · 강의자료는 아래 ‘직접 토큰 넣기’로 넣어 주세요',
+        async () => {
+          const x = (await api.saveFeeds({ etl: g.ics })).results?.[0]; // 주소가 안 열리면 200에 saved: false
+          if (!x?.saved) throw new Error(x?.error || 'eTL 캘린더를 연결하지 못했어요. 위 ‘직접 토큰 넣기’로 해 주세요');
+        },
+        () => 'eTL 캘린더는 연결했어요. 토큰은 eTL이 만들어 주지 않아서, 과제 · 공지 · 강의자료는 위 ‘직접 토큰 넣기’로 넣어 주세요',
       );
   }
-  // PC 북마크가 Tachyon 탭을 새로 연 경우(#etl=…, Dashboard가 읽어 넘김) 한 번만
-  const used = useRef(false);
-  useEffect(() => {
-    if (gift && !used.current) {
-      used.current = true;
-      connectGift(gift);
-    }
-  });
   const kind = oneTouchKind();
+  const example = api.isExample();
+  // 서버는 종류마다 최근 100개만 준다(worker/9_etl.js listItems) → 전체 수보다 적으면 알린다
+  const list = tab === 'files' ? items.files : items.notices;
+  const cut = list.length > 0 && list.length < ((tab === 'files' ? state?.counts?.file : state?.counts?.notice) ?? 0);
+
+  // 연결 · 끊기로 칸이 통째로 바뀌면 누른 단추가 사라진다 → 새 칸 첫 줄로 초점(키보드 · 화면 읽기). 처음 열 때는 그대로
+  const view = !state ? null : state.failed ? 'failed' : state.connected && !state.dead ? 'linked' : 'connect';
+  const first = useRef(null);
+  const lastView = useRef(null);
+  const autoOnce = useRef(Boolean(autoLogin)); // 처음 뜬 칸이 연결 칸일 때만 로그인 창을 바로(OneTouch auto)
+  useEffect(() => {
+    if (lastView.current && view !== lastView.current) first.current?.focus();
+    lastView.current = view;
+    if (view) autoOnce.current = false; // 연결됨 · 못 받음으로 먼저 떴거나 끊은 뒤 연결 칸이 다시 떠도 저절로 띄우지 않는다
+  }, [view]);
 
   return (
     <Sheet title="eTL 연결" onClose={onClose}>
+      {pending && (
+        <div className="form-grid" role="status">
+          <p style={{ fontSize: 16, lineHeight: '24px', fontWeight: 700 }}>
+            {pending.token ? `받은 eTL 토큰(${maskToken(pending.token)})으로 연결할까요?` : 'eTL 캘린더 주소를 받았어요. 연결할까요?'}
+          </p>
+          <p className="hint">eTL 창에서 ‘Tachyon eTL 연결’을 직접 누른 게 아니면 취소해 주세요.</p>
+          <div className="sheet-actions">
+            <button type="button" className="btn-text" onClick={() => setPending(null)}>
+              취소
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => (setPending(null), connectGift(pending))}>
+              연결
+            </button>
+          </div>
+        </div>
+      )}
       {!state && <p className="hint">불러오는 중…</p>}
-      {state && (!state.connected || state.dead) && (
+      {view === 'failed' && (
+        <div className="sheet-actions" style={{ justifyContent: 'flex-start' }}>
+          <button type="button" className="btn-line" onClick={() => (setError(null), load())}>
+            다시 불러오기
+          </button>
+        </div>
+      )}
+      {view === 'connect' && (
         <>
           {state.dead && (
             <p className="error" role="alert">
               {state.last_error || 'eTL 연결이 끊겼어요. 새 토큰으로 다시 연결해 주세요'}
             </p>
           )}
-          <p style={{ fontSize: 16, lineHeight: '24px' }}>eTL의 과제·공지·강의자료와 eTL 캘린더을 자동으로 가져와요. 하지 않아도 돼요(선택).</p>
-          {kind && <OneTouch kind={kind} busy={busy} onGift={connectGift} />}
-          <ConnectForm busy={busy} folded={kind === 'app' || kind === 'pc'} onConnect={(token) => run(() => api.connectEtl(token), resultText)} />
+          <p ref={first} tabIndex={-1} style={{ fontSize: 16, lineHeight: '24px' }}>
+            eTL의 과제·공지·강의자료와 eTL 캘린더를 자동으로 가져와요. 하지 않아도 돼요(선택). 시험 · 휴강 날짜를 찾으려고 AI(Claude)가 공지 글을 읽어요(저장은 하지 않아요).
+          </p>
+          {/* 예시에서는 실제 eTL에 토큰을 만들지 않게 연결 칸을 감춘다(api.connectEtl도 예시면 거절) */}
+          {example ? (
+            <p className="hint">예시에서는 eTL을 연결하지 않아요. 로그인한 뒤 연결해 주세요.</p>
+          ) : (
+            <>
+              {kind && <OneTouch kind={kind} busy={busy} onGift={connectGift} auto={autoOnce} />}
+              <ConnectForm busy={busy} folded={kind === 'app' || kind === 'pc'} tip={!kind} onConnect={(token) => run(() => api.connectEtl(token), resultText)} />
+            </>
+          )}
         </>
       )}
-      {state && state.connected && !state.dead && (
+      {view === 'linked' && (
         <div className="form-grid">
-          <p style={{ fontSize: 15, lineHeight: '22px' }}>
+          <p ref={first} tabIndex={-1} style={{ fontSize: 15, lineHeight: '22px' }}>
             연결됨{state.last_ok_at ? ` · 마지막으로 받은 때 ${when(state.last_ok_at)}` : ''}
           </p>
-          {state.last_error && <p className="error">{state.last_error}</p>}
-          <div className="seg" role="tablist" aria-label="eTL 목록">
-            <button type="button" role="tab" aria-selected={tab === 'files'} className={tab === 'files' ? 'on' : undefined} onClick={() => setTab('files')}>
+          {state.last_error && (
+            <p className="error" role="alert">
+              {state.last_error}
+            </p>
+          )}
+          {/* eTL이 토큰을 한 번 거절해도 아직 끊긴 것(dead)은 아니라 이 화면이다 → 끊지 않고 새 토큰으로 바꿔 끼운다(서버 PUT은 토큰만 바꿈) */}
+          {state.last_error && !example && <ConnectForm busy={busy} folded tip={false} onConnect={(token) => run(() => api.connectEtl(token), resultText)} />}
+          <div className="seg" role="group" aria-label="eTL 목록">
+            <button type="button" aria-pressed={tab === 'files'} className={tab === 'files' ? 'on' : undefined} onClick={() => setTab('files')}>
               강의자료 <span className="num">{state.counts?.file ?? items.files.length}</span>
             </button>
-            <button type="button" role="tab" aria-selected={tab === 'notices'} className={tab === 'notices' ? 'on' : undefined} onClick={() => setTab('notices')}>
+            <button type="button" aria-pressed={tab === 'notices'} className={tab === 'notices' ? 'on' : undefined} onClick={() => setTab('notices')}>
               공지 <span className="num">{state.counts?.notice ?? items.notices.length}</span>
             </button>
           </div>
-          {tab === 'files' ? (
+          {itemsFailed ? (
+            <div className="sheet-actions" style={{ justifyContent: 'flex-start' }}>
+              <button type="button" className="btn-line" disabled={busy} onClick={() => (setError(null), load())}>
+                다시 불러오기
+              </button>
+            </div>
+          ) : tab === 'files' ? (
             <>
               <ItemList items={items.files} empty="이번 학기 강의자료가 아직 없어요" />
+              {cut && <p className="hint">최근 {list.length}개만 보여요. 나머지는 eTL에서 볼 수 있어요</p>}
               {items.files.length > 0 &&
-                (canSave() ? (
+                (example ? (
+                  <p className="hint">예시에서는 강의자료를 저장하지 않아요</p>
+                ) : canSave() ? (
                   <button type="button" className="btn-line" disabled={busy} onClick={saveAll}>
-                    과목 폴더로 모두 저장
+                    {cut ? `최근 ${list.length}개 과목 폴더로 저장` : '과목 폴더로 모두 저장'}
                   </button>
                 ) : (
                   <p className="hint">과목 폴더로 모두 저장은 컴퓨터의 크롬 · 엣지나 Tachyon 앱에서 돼요</p>
                 ))}
             </>
           ) : (
-            <ItemList items={items.notices} empty="최근 30일 공지가 없어요" notices />
+            <>
+              <ItemList items={items.notices} empty="최근 30일 공지가 없어요" notices />
+              {cut && <p className="hint">최근 {list.length}개만 보여요. 나머지는 eTL에서 볼 수 있어요</p>}
+            </>
           )}
-          <p className="hint">눌러서 eTL에서 열어요(eTL에 로그인돼 있어야 해요). 공지에서 찾은 시험·휴강·보강은 달력에 넣었어요 — 틀리면 달력에서 고치거나 지우세요.</p>
+          <p className="hint">눌러서 eTL에서 열어요(eTL에 로그인돼 있어야 해요). 공지에서 AI(Claude)가 찾은 시험·휴강·보강은 달력에 넣었어요 — 틀리면 달력에서 고치거나 지우세요.</p>
+          {/* 끊기는 토큰 · 목록과 eTL로 넣은 수업 · 과목 일정(eTL 캘린더 주소가 없으면 과제도)을 지운다 — worker/9_etl.js disconnect */}
+          {sure && (
+            <p className="hint" role="status">
+              끊으면 eTL로 받은 수업 · 과목 일정이 달력에서 빠져요(eTL 캘린더 주소가 없으면 과제도). 공지에서 찾은 시험 · 휴강은 남아요.
+            </p>
+          )}
           <div className="sheet-actions">
-            <button type="button" className="btn-text danger" disabled={busy} onClick={() => (sure ? run(() => api.disconnectEtl(), () => '연결을 끊고 받은 목록을 지웠어요') : setSure(true))}>
+            <button
+              type="button"
+              className="btn-text danger"
+              disabled={busy}
+              onClick={() =>
+                sure
+                  ? run(
+                      () => api.disconnectEtl(),
+                      () => '연결을 끊고 강의자료 · 공지 목록과 eTL로 받은 수업 · 과목 일정을 지웠어요. eTL 캘린더 주소가 이어져 있으면 과제 · 일정은 계속 들어와요(메뉴 ‘캘린더 가져오기’에서 끊어요)',
+                    )
+                  : setSure(true)
+              }
+            >
               {sure ? '한 번 더 누르면 끊어요' : '연결 끊기'}
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => run(() => api.collectEtl(), resultText)}>
-              {busy ? '받는 중…' : '지금 받기'}
+            <button type="button" className="btn" disabled={busy} onClick={() => run(() => api.collectEtl(), resultText, 'collect')}>
+              {busy === 'collect' ? '받는 중…' : '지금 받기'}
             </button>
           </div>
         </div>

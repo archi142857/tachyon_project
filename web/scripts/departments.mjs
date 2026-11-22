@@ -25,6 +25,10 @@ const NEWER = {
   '연계전공 유럽지역학': '연합·연계전공',
   '연계전공 일본학': '연합·연계전공',
 };
+// 2024년판 뒤에 단과대가 옮겨진 학과(TT Wizard 2026 자료 '자유전공학부(학부대학)') → 지금 단과대. 자리는 그대로 두고 단과대만 바꾼다.
+const MOVED = { 자유전공학부: '학부대학' };
+// TT Wizard exists_for = [첫 해, 끝 해]. 이 학번 해에 있는 학과·전공만 보탠다
+const YEAR = 2026;
 
 /** 가운뎃점·줄표를 한 가지로(2024년판은 '⋅'·'－', 수강편람은 '·'·'-') */
 export const tidyName = (s) => s.replace(/[⋅∙•]/g, '·').replace(/[－–—]/g, '-').replace(/\s+/g, ' ').trim();
@@ -58,6 +62,7 @@ export function buildDepartments(departments2024, offeringDepts) {
     seen.add(name);
     out.splice(at < 0 ? out.length : at + 1, 0, [name, college]);
   }
+  for (const row of out) row[1] = MOVED[row[0]] || row[1];
   return out;
 }
 
@@ -83,7 +88,7 @@ export function addPrograms(list, programs) {
   };
   for (const p of programs) {
     const kind = String(p.unit_kind || '');
-    if (!Array.isArray(p.exists_for) || !p.exists_for.includes(2026)) continue;
+    if (!Array.isArray(p.exists_for) || !(p.exists_for[0] <= YEAR && YEAR <= p.exists_for[1])) continue;
     if (p.college === '다전공' || kind.startsWith('다전공') || kind.startsWith('교육 조직') || kind.startsWith('모집단위(계열)')) continue;
     const college = tidyName(p.college);
     const unit = plain(p.unit);

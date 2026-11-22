@@ -78,21 +78,15 @@ export function weekTitle(start, n = 7) {
   return a.m === b.m ? `${a.m}월 ${a.d}일 – ${b.d}일` : `${a.m}월 ${a.d}일 – ${b.m}월 ${b.d}일`;
 }
 
-// 마감 글: 일주일 안이면 '수 23:59', 지났으면 '마감 지남', 더 멀면 '11월 20일', 모르면 '마감 ?'
-export function dueLabel(dueIso, now = new Date()) {
-  if (!dueIso) return '마감 ?';
-  const due = new Date(dueIso);
-  if (due < new Date(now)) return '마감 지남';
-  const p = kst(due);
-  if (due - new Date(now) < 7 * DAY) return `${WEEKDAYS[p.wd]} ${hhmm(due)}`;
-  return `${p.m}월 ${p.d}일`;
-}
-
-// 팝업·정보 창의 시간 칸: '11월 10일 (화) 15:00 ~ 17:00'. 끝이 없으면 1시간(11-13)
+// 팝업·정보 창의 시간 칸: '11월 10일 (화) 15:00 ~ 17:00'. 끝이 없으면 1시간(11-13).
+// 끝 날짜는 붙이지 않는다 — 밤을 넘기거나 여러 날인 일정은 EditSheets whenText가 끝 날짜까지 쓴다.
+// 다음 날 0시에 끝나면 '24:00'(주간 달력 끝 글자와 같게, hhmm은 자정을 '0:00'으로 쓴다)
 export function popupTime(startIso, endIso) {
   if (!startIso) return '?';
   const p = kst(startIso);
-  return `${p.m}월 ${p.d}일 (${WEEKDAYS[p.wd]}) ${hhmm(startIso)} ~ ${hhmm(endOrHour(startIso, endIso))}`;
+  const end = endOrHour(startIso, endIso);
+  const endText = minuteOfDay(end) === 0 && dateInput(end) !== dateInput(startIso) ? '24:00' : hhmm(end);
+  return `${p.m}월 ${p.d}일 (${WEEKDAYS[p.wd]}) ${hhmm(startIso)} ~ ${endText}`;
 }
 
 // 서버에 보내는 시각 글자: schema.sql 머리말대로 '2026-11-13T15:00:00+09:00'
@@ -151,9 +145,12 @@ export function shortDate(dateOrIso) {
   return `${p.m}/${p.d}(${WEEKDAYS[p.wd]})`;
 }
 
+// 마감 순간. 날짜만 마감('2026-11-30')은 그날 23:59(서버 4_night dueMs와 같게) — new Date로 바로 읽으면 UTC 0시 = 한국 9:00
+export const dueAt = (due) => new Date(isDateOnly(due) ? `${due}T23:59:00+09:00` : due);
+
 export function deadlineLabel(dueIso, now = new Date()) {
   if (!dueIso) return '마감 ?';
-  const due = new Date(dueIso);
+  const due = dueAt(dueIso);
   const at = `${shortDate(due)} ${hhmm(due)}`;
   if (due < new Date(now)) return `마감 지남 · ${at}`;
   const d = daysUntil(due, now);
@@ -170,7 +167,7 @@ export function deadlineLabel(dueIso, now = new Date()) {
 // 좁은 칩에 넣는 짧은 마감 글: 오늘 '23:59', 일주일 안 '목 23:59', 더 멀면 '11/20 23:59', 지났으면 '지남'
 export function deadlineShort(dueIso, now = new Date()) {
   if (!dueIso) return '?';
-  const due = new Date(dueIso);
+  const due = dueAt(dueIso);
   if (due < new Date(now)) return '지남';
   const d = daysUntil(due, now);
   const p = kst(due);

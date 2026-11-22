@@ -4,30 +4,33 @@
 // 위아래: 0~24시 전체(11-20 사람 "달력 가독성이 너무 안좋아 … 대폭"): 한 시간 높이는 CSS --cal-hour-base(폰 52 · 넓은 화면 58px),
 //   두 손가락(트랙패드는 ctrl+휠)으로 확대·축소(이 기기에 기억). 처음엔 지금 시각(밤이면 그 주 첫 일정) 조금 위로 굴려 둔다.
 //   짧은 일정은 22px까지 키워 '08:00 제목' 한 줄로(겹침 계산도 그 높이로), 길면 제목 + 시각 · 장소.
-// 빈 칸을 누르면 그 30분 자리로 onAdd(날, 분) — 일정 넣기 창(11-14). 일정은 한 번 눌러 고른 뒤에만 끌어 옮기고 아래 끝으로 길이를 바꾼다
-//   (11-15 사람 "달력 넘기는데 클릭돼서 불평" → 고르지 않은 일정은 끌리지 않음). 고른 일정을 한 번 더 누르면 자세히(onEvent).
+// 빈 칸을 누르면 그 30분 자리로 onAdd(날, 분) — 일정 넣기 창(11-14). 일정을 누르면 바로 자세히(onEvent, 11-21 원터치).
+//   옮기기: 마우스는 누른 채 끌고, 손가락은 0.35초 꾹 눌러 잡은 뒤 끈다(11-15 사람 "달력 넘기는데 클릭돼서 불평" → 손가락은 그냥 눌러서는 끌리지 않음).
+//   아래 끝 손잡이로 길이(마우스는 늘, 손가락은 잡은 일정만). 밤을 넘는 일정은 걸친 날마다 그날 몫만 그리고, 앞날에서 이어지는 조각은 누르면 열기만.
 // 지금 선은 오늘이 보이면 늘 보인다(축이 0~24시라 밤에도 — 11-14 '실시간 선이 안 뜸').
 // 날짜 숫자를 그날 밀도 고리(DensityRing)가 감싸고(11-13 사람 '바쁨도 밀도 고리가 날짜 숫자를 감싸도록'), 밑에 쓰는 시간. 날짜를 누르면 그날로 메모 칸을 연다(onDay). ('고르게' 막대 줄과 설명은 11-12 사람 "없어도 될 듯"으로 뺐다 — 고르게 나눈 것은 고리와 할 일 쪽 '나눠 둔 몫'에 보인다.)
 // 맨 위 줄은 과제 마감(시각을 붙여서)과 하루 종일 일정, 아래는 시간 칸. 중요한 일정은 굵은 테두리.
 // 모든 테마가 같은 달력(사람 11-15 16:52, 기본 테마 기준): 1시간 눈금 · 맨 위 '마감' 줄 · 오늘 칸의 지금 선 + 칸을 가로지르는 옅은 점선과 시각(예전 입자 9판 .nl) ·
 // 일정 칸에 시각과 장소 · 지난 일정은 옅게 · 이번 주가 오늘부터면 제목 옆 '오늘부터'. 모양(색 · 글꼴 · 날짜 고리 그림)만 테마 몫.
 // 앞 수업에서 걸어오는 시간이 쉬는 시간보다 길면 칸 안에 빨간 'N분 지각'(TT Wizard 말투, legs = campus.js dayLegs).
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { arriveText, lateOf } from '../campus.js';
 import { hm } from '../slots.js';
 import { hoursText } from '../density.js';
-import { endOf, hourRange, isAllDay, layoutDay } from '../layout.js';
-import { addDays, dayIndex, dayStartKst, deadlineLabel, endOrHour, hhmm, kst, minuteOfDay, toKstIso, WEEKDAYS, weekTitle } from '../time.js';
+import { endOf, hourRange, isAllDay, kindOf, layoutDay } from '../layout.js';
+import { addDays, dateInput, dayIndex, dayStartKst, deadlineLabel, dueAt, endOrHour, hhmm, kst, minuteOfDay, toKstIso, WEEKDAYS, weekTitle } from '../time.js';
 import DensityRing from './DensityRing.jsx';
 import Icon from './Icon.jsx';
 import { tint } from '../themeName.js';
 import useEventDrag from './useEventDrag.js';
+import useSwipe from './useSwipe.js';
 
 // 마우스 · 트랙패드가 있는 기기: 고르지 않아도 길이 손잡이가 일정 아래 끝에 있다
 const FINE = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
-import useSwipe from './useSwipe.js';
 
-const timeText = (ev) => `${hhmm(ev.start)}–${hhmm(endOrHour(ev.start, ev.end))}`; // 끝이 없으면 1시간(11-13)
+// 끝 시각 글자: 다음 날 0시에 끝나면 24:00(hhmm은 자정을 '0:00'으로 쓴다)
+const endText = (start, end) => (minuteOfDay(end) === 0 && dateInput(end) !== dateInput(start) ? '24:00' : hhmm(end));
+const timeText = (ev) => `${hhmm(ev.start)}–${endText(ev.start, endOrHour(ev.start, ev.end))}`; // 끝이 없으면 1시간(11-13)
 
 // 마우스를 올리면 보이는 한 줄(title)
 function eventLabel(ev, leg) {
@@ -39,12 +42,14 @@ function eventLabel(ev, leg) {
 const used = (d) => (d ? d.eventMin + d.taskMin + d.over : 0);
 const weekend = (day) => ['', '', '', '', '', ' sat', ' sun'][kst(day).wd]; // 토 파랑 · 일 빨강(우리 달력 버릇)
 
-// 다 같이 빈 시간 띠(11-13, 디자인 넷째 묶음 ①)의 끝 글자: 자정이면 24:00
-const spanEnd = (sp) => (sp.end.slice(0, 10) !== sp.start.slice(0, 10) && hhmm(sp.end) === '00:00' ? '24:00' : hhmm(sp.end));
+// 화면 읽기용 날 이름: '11월 22일 일요일'(날짜 단추 · 맨 위 줄과 시간 칸의 묶음 이름 — 일정 단추만 들어도 무슨 날인지)
+function dayName(day) {
+  const p = kst(day);
+  return `${p.m}월 ${p.d}일 ${WEEKDAYS[p.wd]}요일`;
+}
 
-// density(date) → 그날 밀도(density.js) 또는 null
-// together = { name, spans: [{ start, end }] } 고른 그룹의 다 같이 빈 시간(없으면 null) → 칸마다 일정 뒤에 띠.
-// 띠를 누르면 onTogether({ start, end }) — 누른 30분부터 1시간(띠 끝까지), 키보드로는 띠 처음부터
+// 다 같이 빈 시간 띠(11-13, 디자인 넷째 묶음 ①)의 끝 글자: 자정이면 24:00
+const spanEnd = (sp) => endText(sp.start, sp.end);
 
 /** 보이는 날 앞뒤로 더 그려 둘 날 수(굴릴 몫). 부모도 이만큼 넓게 일정을 불러온다 */
 export const calPad = (n) => Math.max(7, 2 * n);
@@ -77,6 +82,9 @@ export const autoHour = ({ fit, base }) => Math.max(fit, base);
 /** 배율을 되는 범위로: 하루가 한 화면(fit)보다 작게, 160px보다 크게는 안 된다 */
 export const clampZoom = (zoom, auto, fit) => Math.min(MAX_HOUR / auto, Math.max(Math.min(fit, auto) / auto, zoom));
 
+// density(date) → 그날 밀도(density.js) 또는 null
+// together = { name, spans: [{ start, end }] } 고른 그룹의 다 같이 빈 시간(없으면 null) → 칸마다 일정 뒤에 띠.
+// 띠를 누르면 onTogether({ start, end }) — 누른 30분부터 1시간(띠 끝까지), 키보드로는 띠 처음부터
 // tools = 머리 끝에 붙일 것(폰의 '보기 고르기' 단추, Dashboard)
 export default function WeekCalendar({ start, n = 7, events, tasks, now, density, isCurrent, onMove, onToday, onJump, onEvent, onTask, onDay, onAdd, onDrop, legs, together, onTogether, tools }) {
   const pad = calPad(n);
@@ -87,20 +95,22 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
   const at = dayIndex(from0, start, total); // start가 그려 둔 날의 몇째 칸인지(-1 = 밖)
   const atRef = useRef(at);
   atRef.current = at;
-  const days = Array.from({ length: total }, (_, i) => addDays(from0, i));
+  // 그려 둔 날과 날마다 그릴 것(밀도 · 맨 위 줄 · 시간 일정 자리)은 재료가 바뀔 때만 다시 센다 — 끄는 동안 15분 눈금마다 다시 그려도 수십 날 × 모든 일정을 다시 거르지 않게
+  const days = useMemo(() => Array.from({ length: total }, (_, i) => addDays(anchor, i - pad)), [anchor, pad, total]);
+  // 화면 밖에 그려 둔 날(굴릴 몫)은 inert — Tab · 화면 읽기에서 빼고, 초점이 가 달력이 저절로 넘어가지 않게(굴려 멈추면 start가 바뀌어 풀린다)
+  const off = (i) => i < at || i >= at + n;
   const todayIdx = dayIndex(from0, now, total);
   const showNow = todayIdx >= 0 && todayIdx < total;
   const nowHour = minuteOfDay(now) / 60;
-  const timed = events.filter((e) => !isAllDay(e));
-  const allDay = events.filter(isAllDay);
-  const shown = timed.filter((e) => dayIndex(from0, e.start, total) >= 0);
+  const timed = useMemo(() => events.filter((e) => !isAllDay(e)), [events]);
+  const allDay = useMemo(() => events.filter(isAllDay), [events]);
   // 축은 늘 0~24시, 눈금은 모든 테마가 1시간마다(사람 11-15 16:52 "테마가 달라도 위치·레이아웃·기능은 같게")
   const first = 0;
   const last = 24;
   const hourAt = (date) => minuteOfDay(date) / 60 - first;
   const nowTop = hourAt(now);
 
-  const dens = days.map((d) => density(d));
+  const dens = useMemo(() => days.map((d) => density(d)), [days, density]);
 
   // ── 굴리는 칸(좌우 · 위아래) ──
   const scRef = useRef(null);
@@ -126,6 +136,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
     };
     const ro = new ResizeObserver(measure);
     ro.observe(sc);
+    if (stickRef.current) ro.observe(stickRef.current); // 위 머리(마감 · 종일 줄)가 생기거나 높아져도 다시 잰다 — '하루 한 화면'이 그 높이를 뺀다
     measure();
     return () => ro.disconnect();
   }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -135,16 +146,18 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
     else center();
   }, [at, n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 처음 한 번: 오늘이 보이고 지금이 그 주 일정 시간대 안이면 지금 시각 조금 위로, 아니면(밤 · 다른 주) 그 주 첫 일정 조금 위로
-  const scrolledY = useRef(false);
+  // 처음 한 번: 오늘이 보이고 지금이 그 주 일정 시간대 안이면 지금 시각 조금 위로, 아니면(밤 · 다른 주) 그 주 첫 일정 조금 위로.
+  // 일정을 받기 전에 굴렸으면(달력 화면에서 새로고침) 일정이 온 뒤 한 번 더 — 그 사이 사람이 손 · 휠을 대지 않았을 때만(굴리는 칸의 onPointerDown · onWheel)
+  const scrolledY = useRef(0); // 0 = 아직, 1 = 일정 없이 굴려 둠, 2 = 끝
+  const hasTimed = timed.length > 0;
   useLayoutEffect(() => {
     const sc = scRef.current;
-    if (!hour || scrolledY.current || !sc) return;
-    scrolledY.current = true;
-    const range = hourRange(start, shown);
+    if (!hour || !sc || scrolledY.current === 2 || (scrolledY.current === 1 && !hasTimed)) return;
+    scrolledY.current = hasTimed ? 2 : 1;
+    const range = hourRange(start, timed); // hourRange가 start부터 한 주만 본다
     const at = isCurrent && nowHour >= range.first - 1 && nowHour < range.last ? nowHour - 1.5 : range.first - 0.5;
     sc.scrollTop = Math.max(0, at * hour);
-  }, [hour]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hour, hasTimed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 좌우로 굴리다 멈추면 맨 왼쪽 날로 start를 옮긴다(칸은 그대로라 화면이 움직이지 않는다). 손가락이 닿아 있는 동안은 기다린다.
   // 손을 뗀 뒤 미끄러지는 동안에도 scroll이 계속 오니, 마지막 scroll에서 160ms 뒤(scrollend가 오면 그때) 멈춘 것으로 본다.
@@ -190,7 +203,8 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
       sc.removeEventListener('touchcancel', onTouch);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const slide = (dir) => scRef.current?.scrollBy({ left: dir * n * colW(), behavior: 'smooth' });
+  // 앞 · 다음 단추. 기기가 '동작 줄이기'면 미끄러지지 않고 바로(손 넘기기 useSwipe와 같게 — JS의 'smooth'는 CSS scroll-behavior로 끌 수 없다)
+  const slide = (dir) => scRef.current?.scrollBy({ left: dir * n * colW(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
   // 두 손가락 벌리기·오므리기(트랙패드는 ctrl+휠) = 한 시간 높이 확대·축소. 손가락 가운데 시각이 제자리에 있게 위아래도 맞춘다
   const zoomRef = useRef({ zoom, hour, auto, fitHour });
@@ -229,15 +243,24 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
       setZoom(z);
       saveZoom(z);
     };
+    // 트랙패드 핀치는 휠이 초에 수십 번 온다: 그동안은 손가락 확대처럼 --hour만 바꾸고, 150ms 멈추면 한 번 다시 그리고 기억한다
+    let wheelZ = null; // 휠로 바꾸는 중인 { zoom, hour }
+    let wheelT = null;
     const wheel = (e) => {
       if (!e.ctrlKey || !zoomRef.current.hour) return;
       e.preventDefault();
-      pinch = { h: zoomRef.current.hour };
-      const z = apply(zoomRef.current.zoom * Math.exp(-e.deltaY / 200), e.clientY);
-      zoomRef.current = { ...zoomRef.current, zoom: z, hour: pinch.h }; // 다시 그리기 전에 잇따라 오는 휠도 이어서
+      const cur = wheelZ || zoomRef.current; // 다시 그리기 전에 잇따라 오는 휠도 이어서
+      pinch = { h: cur.hour };
+      const z = apply(cur.zoom * Math.exp(-e.deltaY / 200), e.clientY);
+      wheelZ = { zoom: z, hour: pinch.h };
       pinch = null;
-      setZoom(z);
-      saveZoom(z);
+      clearTimeout(wheelT);
+      wheelT = setTimeout(() => {
+        zoomRef.current = { ...zoomRef.current, ...wheelZ }; // 다시 그리기 전에 또 오는 휠도 이 배율에서
+        setZoom(wheelZ.zoom);
+        saveZoom(wheelZ.zoom);
+        wheelZ = null;
+      }, 150);
     };
     sc.addEventListener('touchstart', down, { passive: true });
     sc.addEventListener('touchmove', move, { passive: false });
@@ -245,6 +268,8 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
     sc.addEventListener('touchcancel', up, { passive: true });
     sc.addEventListener('wheel', wheel, { passive: false });
     return () => {
+      clearTimeout(wheelT);
+      if (wheelZ) saveZoom(wheelZ.zoom); // 멈추기 전에 화면을 떠나도 배율은 기억
       sc.removeEventListener('touchstart', down);
       sc.removeEventListener('touchmove', move);
       sc.removeEventListener('touchend', up);
@@ -255,21 +280,34 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
 
   // 고른 일정(이것만 끌린다). 빈 칸을 누르거나 Esc면 놓는다
   const [sel, setSel] = useState(null);
+  // 고른 일정이 목록에서 없어지면(캘린더 일정을 옮겨 새 사본이 됨 · 지움) 고름도 놓는다 — 안내가 남고 다음 빈 칸 누르기가 먹히지 않게
+  useEffect(() => {
+    if (sel && !events.some((e) => e.id === sel)) setSel(null);
+  }, [events, sel]);
 
-  // 한 시간 높이(px)와 일정 글자 줄 높이: 칸에 들어가는 줄 수를 세려고 잰다
+  // 일정 글자 줄 높이(--ev-lh, 넓은 화면에서 바뀜): 칸에 들어가는 줄 수를 세려고 잰다. 같은 값이면 다시 그리지 않는다(확대 중엔 칸 높이가 매 프레임 바뀐다)
   const gridRef = useRef(null);
-  const [fit, setFit] = useState({ hour: 40, lh: 15 });
+  const [lh, setLh] = useState(15);
   useLayoutEffect(() => {
     const g = gridRef.current;
     if (!g || typeof ResizeObserver === 'undefined') return undefined;
-    const measure = () => setFit({ hour: g.clientHeight / (last - first) || 40, lh: parseFloat(getComputedStyle(g).getPropertyValue('--ev-lh')) || 15 });
+    const measure = () => setLh(parseFloat(getComputedStyle(g).getPropertyValue('--ev-lh')) || 15);
     const ro = new ResizeObserver(measure);
     ro.observe(g);
     measure();
     return () => ro.disconnect();
-  }, [last, first]);
+  }, []);
 
-  const hPx = hour || fit.hour; // 지금 한 시간 높이(px)
+  const hPx = hour || 40; // 지금 한 시간 높이(px). 재기 전 첫 그림에만 어림 40
+  // 날마다 그날에 걸친 시간 일정과 겹침 자리(밤을 넘거나 여러 날 걸친 일정은 걸친 날마다 — 그날 몫은 그릴 때 자른다)
+  const laid = useMemo(() => {
+    const span = timed.map((e) => ({ e, s: Date.parse(e.start), end: endOf(e) }));
+    return days.map((day) => {
+      const d0 = day.getTime();
+      const d1 = addDays(day, 1).getTime();
+      return layoutDay(span.filter(({ s, end }) => s < d1 && end > d0).map(({ e }) => e), (MIN_PX / hPx) * 3600000);
+    });
+  }, [days, timed, hPx]);
   const cols = () => (gridRef.current ? [...gridRef.current.querySelectorAll(':scope > .col')] : []);
   // 일정 잡기(11-21): 마우스는 누른 채 끌면 옮겨지고 그냥 누르면 열린다. 손가락은 누르면 열리고, 0.35초 꾹 누르면 잡혀(진동) 그대로 끌어 옮긴다
   const hold = useRef(null);
@@ -301,50 +339,76 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
   });
   const ghostOf = (i) => drag.ghost && drag.ghost.day === i && drag.ghost;
 
-  const top = days.map((day, i) => [
-    ...tasks.filter((t) => t.due && dayIndex(from0, t.due, total) === i).map((t) => ({ kind: 'deadline', item: t })),
-    ...allDay.filter((e) => new Date(e.start) <= day && endOf(e) > day.getTime()).map((e) => ({ kind: 'allday', item: e })),
-  ]);
+  const top = useMemo(
+    () =>
+      days.map((day, i) => [
+        ...tasks.filter((t) => t.due && dayIndex(days[0], t.due, total) === i).map((t) => ({ kind: 'deadline', item: t })),
+        ...allDay.filter((e) => new Date(e.start) <= day && endOf(e) > day.getTime()).map((e) => ({ kind: 'allday', item: e })),
+      ]),
+    [days, tasks, allDay, total],
+  );
   const hasTop = top.some((items) => items.length);
+  // 줄 이름은 보이는 칸에 있는 것으로(화면 밖 날은 보지 않는다). 마감 · 종일이 다 있으면 둘 다 두 줄로
+  const topKinds = new Set(top.slice(Math.max(0, at), Math.max(0, at) + n).flat().map((x) => x.kind));
+  const topLabel = topKinds.size > 1 ? '마감\n종일' : topKinds.has('allday') ? '종일' : '마감';
 
   return (
     <section
       className="card cal wk"
-      aria-label={n === 7 ? '주간 달력' : `${n}일 달력`}
+      aria-label={n === 7 ? '주간 달력' : n === 1 ? '하루 달력' : `${n}일 달력`}
       style={{ '--n': n, '--total': total }}
       onKeyDown={(e) => e.key === 'Escape' && sel && (e.stopPropagation(), setSel(null))}
     >
       <div className="cal-head">
         <h2 className="card-title num">
-          {/* 제목을 누르면 날짜를 골라 그 주로 바로(11-21) */}
+          {/* 제목을 누르면 날짜를 골라 그 주로 바로(11-21). 고르기 창은 보는 첫 날에서 열고(value), 굴려 다른 주로 간 뒤 같은 날을 다시 골라도 간다. showPicker가 없는 브라우저는 focus · click */}
           {onJump ? (
             <>
-              <button type="button" className="cal-jump" title="날짜로 가기" onClick={(e) => e.currentTarget.nextSibling.showPicker?.()}>
+              <button
+                type="button"
+                className="cal-jump"
+                title="날짜로 가기"
+                onClick={(e) => {
+                  const el = e.currentTarget.nextSibling;
+                  try {
+                    el.showPicker();
+                  } catch {
+                    el.focus();
+                    el.click();
+                  }
+                }}
+              >
                 {weekTitle(start, n)}
               </button>
-              <input type="date" className="sr-only" tabIndex={-1} aria-label="날짜로 가기" onChange={(e) => e.target.value && onJump(dayStartKst(e.target.value))} />
+              <input type="date" className="sr-only" tabIndex={-1} aria-label="날짜로 가기" value={dateInput(start)} onChange={(e) => e.target.value && onJump(dayStartKst(e.target.value))} />
             </>
           ) : (
             weekTitle(start, n)
           )}
-          {isCurrent && <em>오늘부터</em>}
+          {isCurrent && <em>{n === 1 ? '오늘' : '오늘부터'}</em>}
         </h2>
         {!isCurrent && (
           <button type="button" className="btn-text" onClick={onToday}>
             오늘
           </button>
         )}
-        <button type="button" className="icon-btn" aria-label={`앞 ${n}일`} onClick={() => slide(-1)}>
+        <button type="button" className="icon-btn" aria-label={n === 1 ? '전날' : `앞 ${n}일`} onClick={() => slide(-1)}>
           <Icon name="left" />
         </button>
-        <button type="button" className="icon-btn" aria-label={`다음 ${n}일`} onClick={() => slide(1)}>
+        <button type="button" className="icon-btn" aria-label={n === 1 ? '다음 날' : `다음 ${n}일`} onClick={() => slide(1)}>
           <Icon name="right" />
         </button>
         {tools}
       </div>
-      {sel && <p className="cal-sel-hint">끌어서 옮기기 · 아래 끝을 끌면 길이 조절 · 빈 곳을 누르면 놓기</p>}
+      {sel && <p className="cal-sel-hint">끌어서 옮기고, 아래 끝을 끌면 길이를 바꿔요. 다 됐으면 빈 곳을 눌러요.</p>}
 
-      <div className="cal-scroll x" ref={scRef} style={{ '--hours': last - first, ...(hour ? { '--hour': `${hour}px` } : {}) }}>
+      <div
+        className="cal-scroll x"
+        ref={scRef}
+        style={{ '--hours': last - first, ...(hour ? { '--hour': `${hour}px` } : {}) }}
+        onPointerDown={() => (scrolledY.current = 2)}
+        onWheel={() => (scrolledY.current = 2)}
+      >
       <div className="cal-stick" ref={stickRef}>
       <div className="cal-days">
         <span className="axis-label" aria-hidden="true" />
@@ -353,10 +417,11 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
           const p = kst(day);
           return (
             <button
-              key={i}
+              key={day.toISOString()}
               type="button"
+              inert={off(i)}
               className={`cal-day${i === todayIdx ? ' today' : ''}${weekend(day)}`}
-              aria-label={`${p.m}월 ${p.d}일 ${WEEKDAYS[p.wd]}요일${d ? `, 일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)}` : ''}. 이 날에 넣기`}
+              aria-label={`${i === todayIdx ? '오늘, ' : ''}${dayName(day)}${used(d) ? `, ${hoursText(used(d))}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}. 이 날로 메모 쓰기`}
               onClick={() => onDay?.(day)}
             >
               <span className="wd">{WEEKDAYS[p.wd]}</span>
@@ -364,7 +429,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                 <DensityRing day={d} size={36} />
                 <span className="dn num">{p.d}</span>
               </span>
-              <span className="dh num">{used(d) ? `${Math.round((used(d) / 60) * 10) / 10}시간` : ''}</span>
+              <span className="dh num">{used(d) ? hoursText(used(d)) : ''}</span>{/* 앱의 다른 곳과 같은 '40분' · '1.5시간'(이름에도 같은 글자) */}
             </button>
           );
         })}
@@ -372,16 +437,20 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
 
       {hasTop && (
         <div className="cal-top">
-          <span className="axis-label">{top.some((items) => items.some((x) => x.kind === 'allday')) ? '종일' : '마감'}</span>
+          <span className="axis-label" style={{ whiteSpace: 'pre-line' }}>
+            {topLabel}
+          </span>
           {top.map((items, i) => (
-            <div className="day" key={i}>
+            <div className="day" key={days[i].toISOString()} inert={off(i)} role="group" aria-label={dayName(days[i])}>
               {items.map(({ kind, item }) =>
                 kind === 'deadline' ? (
                   <button key={`t${item.id}`} type="button" className="chip deadline" title={`${item.title} — ${deadlineLabel(item.due, now)}`} onClick={() => onTask(item)}>
-                    <b className="num">{hhmm(item.due)}</b> {item.title}
+                    <span className="sr-only">마감 </span>
+                    <b className="num">{hhmm(dueAt(item.due))}</b> {item.title}
                   </button>
                 ) : (
                   <button key={`e${item.id}`} type="button" className="chip allday" style={{ '--c': tint(item.title) }} title={item.title} onClick={() => onEvent(item)}>
+                    <span className="sr-only">종일 </span>
                     {item.title}
                   </button>
                 ),
@@ -411,15 +480,20 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
           {days.map((day, i) => (
             <div
               className={`col${i === todayIdx ? ' today' : ''}${weekend(day)}`}
-              key={i}
+              key={day.toISOString()}
+              inert={off(i)}
+              role="group"
+              aria-label={dayName(day)}
               onClick={(e) => {
                 // 빈 칸 누르기 → 그 30분 자리에 일정 넣기(일정 · 띠를 누른 것은 그쪽이 받는다)
                 if (e.target !== e.currentTarget) return;
+                // 끌어 옮긴 뒤 따라오는 click(마우스로 같은 날 빈 곳에 놓으면 칸이 받는다)과 두 번째 누름(월 달력 칸을 두 번 눌러 이 화면이 막 열림)은 넣기가 아니다
+                if (drag.takeClick() || e.detail > 1) return;
                 if (sel) return setSel(null); // 고른 일정이 있으면 먼저 놓기만
                 if (!onAdd) return;
                 const box = e.currentTarget.getBoundingClientRect();
                 const min = first * 60 + Math.floor((((e.clientY - box.top) / box.height) * (last - first) * 60) / 30) * 30;
-                onAdd(day, Math.min(min, 23 * 60 + 30));
+                onAdd(day, Math.min(min, last * 60 - 30));
               }}
             >
               {together?.spans
@@ -452,13 +526,15 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                     />
                   );
                 })}
-              {layoutDay(timed.filter((e) => dayIndex(from0, e.start, total) === i), (MIN_PX / hPx) * 3600000).map(({ ev, col, cols }) => {
-                const s = hourAt(ev.start);
-                const len = Math.min((endOf(ev) - Date.parse(ev.start)) / 3600000, last - first - s);
+              {/* 그날에 걸친 시간 일정. 밤을 넘거나 여러 날 걸친 일정은 걸친 날마다 그날 몫만 — 앞날에서 이어지는 조각(head)은 0시부터, 끌지 않고 누르면 열기만 */}
+              {laid[i].map(({ ev, col, cols }) => {
+                const head = Date.parse(ev.start) < day.getTime();
+                const s = head ? 0 : hourAt(ev.start);
+                const len = (Math.min(endOf(ev), addDays(day, 1).getTime()) - Math.max(Date.parse(ev.start), day.getTime())) / 3600000;
                 // 칸 높이(px)로 글 모양: 40px 아래는 '08:00 제목' 한 줄, 그 위는 제목(들어가는 만큼, 넘치면 …) + 시각 · 장소 한 줄(11-14 반쯤 잘린 글자 없게)
                 const px = Math.max(len * hPx, MIN_PX);
                 const one = px < 40;
-                const lines = Math.max(1, Math.floor((px - 8) / fit.lh) - 1);
+                const lines = Math.max(1, Math.floor((px - 8) / lh) - 1);
                 const leg = legs && legs.get(ev.id);
                 const late = lateOf(leg && leg.arrive);
                 const from = minuteOfDay(ev.start);
@@ -467,7 +543,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                   <button
                     key={ev.id}
                     type="button"
-                    className={`ev ${ev.source === 'timetable' || ev.source === 'memo' ? ev.source : 'ics'}${one ? ' one' : ''}${ev.important ? ' important' : ''}${late > 0 ? ' late-ev' : ''}${endOf(ev) < new Date(now).getTime() ? ' past' : ''}${drag.ghost?.id === ev.id ? ' lifting' : ''}${sel === ev.id ? ' selected' : ''}`}
+                    className={`ev ${kindOf(ev)}${one ? ' one' : ''}${ev.important ? ' important' : ''}${late > 0 ? ' late-ev' : ''}${endOf(ev) < new Date(now).getTime() ? ' past' : ''}${drag.ghost?.id === ev.id ? ' lifting' : ''}${sel === ev.id ? ' selected' : ''}`}
                     style={{
                       top: `calc(var(--hour) * ${s} + 1px)`,
                       height: `max(calc(var(--hour) * ${len} - 2px), ${MIN_PX}px)`,
@@ -476,8 +552,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                       '--c': tint(ev.title),
                     }}
                     title={eventLabel(ev, leg)}
-                    aria-pressed={onDrop ? sel === ev.id : undefined}
-                    onPointerDown={(e) => press(e, item)}
+                    onPointerDown={(e) => !head && press(e, item)}
                     onPointerMove={(e) => hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 10 && clearHold()}
                     onPointerUp={clearHold}
                     onPointerCancel={clearHold}
@@ -485,21 +560,22 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                     onClick={() => !drag.takeClick() && onEvent(ev)} // 누르면 바로 열린다(11-21 원터치)
                   >
                     {/* 이름은 보이는 글자 그대로 + 화면 읽기용 시각·중요(보이는 글자가 이름 안에 있어야 한다) */}
-                    <span className="sr-only">{timeText(ev)}, </span>
+                    {one && <span className="sr-only">{timeText(ev)}, </span>}{/* 보이는 줄이 시작 시각뿐인 짧은 칸만(긴 칸은 보이는 줄에 시각이 있다) */}
                     <span className="ev-t" style={{ '--lines': one ? 1 : lines }}>
                       {ev.title}
                     </span>
-                    <span className="ev-m num">{one ? hhmm(ev.start) : [timeText(ev), ev.place].filter(Boolean).join(' · ')}</span>
+                    <span className="ev-m num">{one ? (head ? `~${hhmm(endOf(ev))}` : hhmm(ev.start)) : [timeText(ev), ev.place].filter(Boolean).join(' · ')}</span>
                     {ev.important ? <span className="sr-only">, 중요</span> : null}
+                    {sel === ev.id && <span className="sr-only">, 골라 둠</span>}{/* 누르면 창이 열리는 단추라 토글(aria-pressed)로 읽히지 않게, 꾹 눌러 고른 것만 이름에 */}
                     {late > 0 && <span className="late-pill">{late}분 지각</span>}
-                    {onDrop && (sel === ev.id || (FINE && !one)) && <span className="ev-grip" aria-hidden="true" onPointerDown={(e) => (e.stopPropagation(), drag.start(e, item, 'resize'))} />}
+                    {onDrop && !head && (sel === ev.id || FINE) && <span className="ev-grip" aria-hidden="true" onPointerDown={(e) => (e.stopPropagation(), drag.start(e, item, 'resize'))} />}
                   </button>
                 );
               })}
               {ghostOf(i) && (
-                <div className="ev-ghost" style={{ top: `calc(var(--hour) * ${ghostOf(i).from / 60 - first})`, height: `calc(var(--hour) * ${(ghostOf(i).to - ghostOf(i).from) / 60})` }} aria-hidden="true">
+                <div className="ev-ghost" style={{ top: `calc(var(--hour) * ${ghostOf(i).from / 60 - first})`, height: `calc(var(--hour) * ${(Math.min(ghostOf(i).to, last * 60) - ghostOf(i).from) / 60})` }} aria-hidden="true">
                   <span className="when num">
-                    {hm(ghostOf(i).from)}–{hm(ghostOf(i).to)}
+                    {hm(ghostOf(i).from)}–{hm(ghostOf(i).to % 1440 || 1440)}{/* 자정을 넘으면 다음 날 시각(24:00은 그대로) */}
                   </span>
                 </div>
               )}

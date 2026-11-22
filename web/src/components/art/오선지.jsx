@@ -7,6 +7,7 @@
 import { RingFrame, Hits, HourLabels, NowLabel, WAKE, hm, at, arcPath, deg, look, minPerUnit, radial, ringRuns, when } from './common.jsx';
 
 const LINES = [70, 76, 82, 88, 94];
+const [LO, , MID, , HI] = LINES; // 맨 안 · 가운데 · 맨 바깥 줄(띠 · 마디줄 · 음표 범위가 따른다)
 const BASE = { class: 73, mine: 85, slot: 91 };
 const MELODY = [0, 3, 6, 3, 0, -3]; // 음 높낮이(반지름 차이)
 const NOTE = 30; // 음표 하나가 맡는 분
@@ -27,7 +28,7 @@ function notesOf(a) {
   const base = BASE[look(a.kind)];
   return Array.from({ length: n }, (_, i) => {
     const m = a.from + ((i + 0.5) * len) / n;
-    return { m, r: Math.min(94, Math.max(70, base + MELODY[i % MELODY.length])) };
+    return { m, r: Math.min(HI, Math.max(LO, base + MELODY[i % MELODY.length])) };
   });
 }
 
@@ -60,7 +61,7 @@ function Notes({ a, nowMin }) {
 
 export default function StaffRing({ arcs, nowMin, sel, onPick, loose, children }) {
   const { seps } = ringRuns(arcs);
-  const gap = 2.4 * minPerUnit(82); // 겹세로줄 두 줄 사이
+  const gap = 2.4 * minPerUnit(MID); // 겹세로줄 두 줄 사이
   return (
     <RingFrame
       name="staff"
@@ -90,15 +91,15 @@ export default function StaffRing({ arcs, nowMin, sel, onPick, loose, children }
         </>
       }
     >
-      <circle r="82" className="ribbon" />
+      <circle r={MID} className="ribbon" />
       {LINES.map((r) => (
         <circle key={r} r={r} className="line" />
       ))}
-      <path className="sleep" d={arcPath(82, 0, WAKE * 60)} />
+      <path className="sleep" d={arcPath(MID, 0, WAKE * 60)} />
       {Array.from({ length: 24 }, (_, h) => (
-        <line key={h} className="bar" {...radial(70, 94, h * 60)} />
+        <line key={h} className="bar" {...radial(LO, HI, h * 60)} />
       ))}
-      <text className="clef" transform={at(82, 16, deg(16))}>
+      <text className="clef" transform={at(MID, 16, deg(16))}>
         𝄞
       </text>
       <HourLabels nowMin={nowMin} loose={loose} rad={121} />

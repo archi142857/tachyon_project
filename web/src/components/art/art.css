@@ -6,7 +6,7 @@
 .ring-wrap.solar { --sky: #0a1026; --r-dim: #a3acc9; --r-now: #ff7a5c; --mid-ink: #2a1300; --mid-dim: #5a3203; --c-class: #f2c46b; --c-mine: #7fb0ff; --c-slot: #e6ebf7;
   --art-font: 'Hahmlet Variable', serif; --mid-font: 700 22px/1.15 var(--art-font); --mid-fx: 0 0 14px rgba(255, 190, 80, 0.35); --loose: #fff3c4; }
 .ring-wrap.staff { --sky: #faf6ee; --r-dim: #4a4237; --r-now: #b0141f; --mid-ink: #1c1813; --mid-dim: #4a4237; --c-class: #ffffff; --c-mine: #ffffff; --c-slot: #ffffff;
-  --art-font: 'Noto Serif KR Variable', serif; --mid-font: 900 19px/1.2 var(--art-font); --loose: #1c1813; }
+  --art-font: 'Noto Serif KR Variable', serif; --mid-font: 900 19px/1.2 var(--art-font); --mid-size: 19px; --loose: #1c1813; }
 .ring-wrap.soft { --sky: #ebe4da; --r-dim: #6e6255; --r-now: #a8301d; --mid-ink: #3a322a; --mid-dim: #6e6255;
   --art-font: 'Pretendard Variable', Pretendard, sans-serif; --mid-font: 800 22px/1.15 var(--art-font); --mid-fx: 1px 1px 1px #fffaf2, -1px -1px 1px rgba(170, 150, 128, 0.45); --loose: #a8452a; }
 .art { display: block; width: 100%; height: auto; overflow: visible; }
@@ -16,7 +16,7 @@
 .art.items.dim { opacity: 0.22; } /* 고르면 나머지 일정이 층째 흐려진다(합성기만) */
 .art.chosen { animation: art-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) both; } /* 고른 것만 새로 그려 떠오른다 */
 @keyframes art-pop { from { opacity: 0; transform: scale(0.97); } }
-.art text { font: 500 8.5px/1 var(--art-font); fill: var(--r-dim); text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.art text { font: 500 10.5px/1 var(--art-font); fill: var(--r-dim); text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
 .art .now-label { fill: var(--r-now); font-weight: 700; paint-order: stroke; stroke: var(--sky); stroke-width: 3px; }
 .art .hit { fill: none; stroke: transparent; stroke-width: 48; cursor: pointer; pointer-events: stroke; }
 .art .k-class { --c: var(--c-class); }
@@ -25,7 +25,7 @@
 .art .loose circle { fill: var(--loose); stroke: var(--sky); stroke-width: 1.4; pointer-events: none; }
 /* 가운데 글자도 그 고리의 글꼴 · 색 · 빛(앱 .mid-big · .mid-sub · .mid-title, 시안 쪽 .mid-kind) */
 .ring-wrap:is(.solar, .staff, .soft) .ring-mid { color: var(--mid-dim); }
-.ring-wrap:is(.solar, .staff, .soft) .mid-big { font: var(--mid-font); color: var(--mid-ink); text-shadow: var(--mid-fx, none); }
+.ring-wrap:is(.solar, .staff, .soft) .mid-big { font: var(--mid-font); font-size: clamp(13px, 8cqw, var(--mid-size, 22px)); color: var(--mid-ink); text-shadow: var(--mid-fx, none); }
 .ring-wrap:is(.solar, .staff, .soft) .mid-title { font-family: var(--art-font); color: var(--mid-ink); text-shadow: var(--mid-fx, none); }
 .ring-wrap:is(.solar, .staff, .soft) .mid-sub { color: var(--mid-dim); }
 @media (prefers-reduced-motion: reduce) { .art, .art *, .backdrop * { animation: none !important; transition: none !important; } }
@@ -36,8 +36,9 @@ html[data-still='1'] :is(.art, .art *, .backdrop *) { animation: none !important
 .theme-backdrop { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .backdrop.solar .dot { fill: #fff; opacity: 0.55; }
 .backdrop.solar .sp { fill: #fff6dc; }
-.backdrop.solar .tw2 .sp { fill-opacity: 0.7; } .backdrop.solar .tw3 .sp { fill-opacity: 0.4; } /* 11-19 렉: 화면 뒤 큰 별은 가만히(밝기만 세 겹, 묶음 opacity가 아닌 fill-opacity — 묶음 opacity는 합성기가 매 장면 화면 전체를 다시 겹쳤다) — 화면 전체 크기 층이 반짝이면 그 위 칸이 모두 매 장면 다시 겹쳐졌다. 반짝임은 고리 안 별만 */
-.backdrop.solar .tw { animation: none; }
+/* 11-19 렉: 화면 뒤 큰 별은 가만히, 밝기만 세 겹(묶음 opacity 대신 fill-opacity — 묶음 opacity는 매 장면 화면 전체를 다시 겹쳤다). 반짝임은 고리 안 별만 */
+.backdrop.solar .tw2 .sp { fill-opacity: 0.7; }
+.backdrop.solar .tw3 .sp { fill-opacity: 0.4; }
 .backdrop.solar .far-planet circle { fill: #2a2140; }
 .backdrop.solar .far-planet ellipse { fill: none; stroke: #c9a86a; stroke-width: 6; opacity: 0.35; }
 .backdrop.staff .rib { fill: #0d0d0d; }
@@ -49,7 +50,7 @@ html[data-still='1'] :is(.art, .art *, .backdrop *) { animation: none !important
 .ring-wrap.solar { background: radial-gradient(circle, rgba(255, 160, 40, 0.1), transparent 62%); border-radius: 50%; }
 .solar .orbit { fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 0.5; }
 .solar .star { fill: #fff; }
-.solar .tw { animation: twinkle 3.6s ease-in-out infinite alternate; } /* 별 무리째(태양계.jsx · Backdrop.jsx, 11-19 렉) */
+.solar .tw { animation: twinkle 3.6s ease-in-out infinite alternate; } /* 별 무리째(태양계.jsx, 11-19 렉) */
 .solar .tw2 { animation-delay: -1.3s; }
 .solar .tw3 { animation-delay: -2.5s; }
 .solar .sparkle { fill: #fff8e0; }
@@ -84,10 +85,8 @@ html[data-still='1'] :is(.art, .art *, .backdrop *) { animation: none !important
 .staff .play line { stroke: var(--r-now); stroke-width: 1.8; }
 .staff .play polygon { fill: var(--r-now); }
 
-@keyframes flow { to { stroke-dashoffset: -7; } }
-
 /* ── 뉴모피즘: 볼록한 판 · 눌린 홈 · 캡슐 · 구슬 · 보조개 */
-.soft .plate { fill: #ebe4da; }
+.soft .plate { fill: var(--sky); }
 .soft .groove { fill: none; stroke-width: 45; }
 .soft .g-dark { stop-color: #d3c8b9; }
 .soft .g-light { stop-color: #fbf7f1; }
@@ -102,7 +101,7 @@ html[data-still='1'] :is(.art, .art *, .backdrop *) { animation: none !important
 .soft .bead-dot { fill: #a8452a; }
 .soft .past { opacity: 0.45; }
 .soft .on .capsule { stroke-width: 11.5; }
-.soft .on .bead-dot { r: 2.3; }
+.soft .on .bead-dot { r: 2.3px; }
 .soft .on .dimple { stroke: #a8452a; stroke-width: 0.8; }
 .soft .knob-dot { fill: #3a322a; }
-.soft .button { fill: #ebe4da; }
+.soft .button { fill: var(--sky); }

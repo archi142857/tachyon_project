@@ -21,7 +21,8 @@ export function dayEvents(events, day) {
 }
 
 // 할 일(순서대로)마다 오늘 넣어 본 자리 [시작 분, 끝 분]. 못 넣으면 null:
-// 끝냈거나, 걸리는 시간을 모르거나(밤 정리가 채운다), 수업·자료 뒤에야 할 수 있거나, 오늘 남은 빈 시간이 모자랄 때
+// 끝냈거나, 걸리는 시간을 모르거나(밤 정리가 채운다), 수업·자료 뒤에야 할 수 있거나, 오늘 남은 빈 시간이 모자랄 때,
+// 오늘 마감(t.dueMin = 그날 몇 분)까지 못 끝낼 때(마감 뒤 칸을 '추천 시간'으로 보이지 않게)
 // t.window = [from, to](분)가 있으면 그 시간대 안에서 먼저 찾는다(메모 '월요일 오전에 …', 11-15 taskLocal plan):
 // 시작이 그 안이고 처음 1시간(짧으면 다)이 그 안이면 된다(서버 lib/known.js suggestFree와 같은 규칙). 없으면 예전처럼 지금 뒤 아무 때나
 export function daySlots(tasks, busy, nowMin) {
@@ -36,16 +37,16 @@ export function daySlots(tasks, busy, nowMin) {
   return tasks.map((t) => {
     if (t.done || !t.minutes || t.ready === 0) return null;
     const s = (t.window ? place(t.minutes, t.window[0], t.window[1]) : null) ?? place(t.minutes, first, 1440);
-    if (s == null) return null;
+    if (s == null || (t.dueMin != null && s + t.minutes > t.dueMin)) return null;
     taken.push([s, s + t.minutes]);
     return [s, s + t.minutes];
   });
 }
 
-// 지금부터 자정까지, 일정이 없는 분
+// 일어나는 시각(또는 지금)부터 자정까지, 일정이 없는 분 — 새벽에 보아도 자는 시간은 세지 않는다(하루 고리의 잠 구간과 같게)
 export function freeMinutes(busy, nowMin) {
   let free = 0;
-  let s = nowMin;
+  let s = Math.max(nowMin, WAKE * 60);
   for (const { from, to } of busy) {
     if (from > s) free += from - s;
     s = Math.max(s, to);

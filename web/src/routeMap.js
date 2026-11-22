@@ -2,13 +2,20 @@
 // 그날 수업(장소가 캠퍼스 건물인 일정)을 시간 순서로 번호 핀, 그 사이를 걷는 길(TT Wizard route_paths.json)로 잇는다.
 // 바탕 지도는 그리지 않는다(TT Wizard 바탕은 수치지형도에서 만든 층이 있어 가져오지 않음 — campus/README.md). 대신 캠퍼스 건물을 옅은 점으로.
 import { buildingLabel, parseBuilding } from './campus.js';
+import ROUTES_URL from './campus/route_paths.json?url';
 import { isAllDay } from './layout.js';
 import { kst } from './time.js';
 
 let loading = null;
-/** 길 모양 표를 처음 쓸 때 한 번만 받는다(따로 떨어진 파일, 압축 130KB) */
+/** 길 모양 표를 처음 쓸 때 한 번만 받는다(따로 떨어진 파일, 압축 130KB). 못 받았으면 잊어서 지도를 다시 열 때 다시 받는다.
+ *  import()가 아니라 fetch로 받는다 — import()가 못 받으면 vite:preloadError로 앱이 새로 열려(main.jsx) 일정 창에 쓰던 글이 사라진다 */
 export function loadRoutes() {
-  loading ||= import('./campus/route_paths.json').then((m) => m.default);
+  loading ||= fetch(ROUTES_URL)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .catch((e) => {
+      loading = null;
+      throw e;
+    });
   return loading;
 }
 
@@ -38,7 +45,7 @@ export function decodePolyline(text) {
   return out;
 }
 
-/** a → b 길 좌표. 표에는 한 방향만 있으니 거꾸로도 찾는다(TT Wizard engine.js routeLine). 없으면 null */
+/** a → b 길 좌표. 가는 방향 길을 먼저 찾고, 없으면 거꾸로 찾아 뒤집는다(TT Wizard engine.js routeLine). 둘 다 없으면 null */
 export function routeLine(routes, a, b) {
   if (!routes || !routes.paths) return null;
   const p = routes.paths[`${a}|${b}`];
@@ -53,31 +60,39 @@ const dayKey = (iso) => {
 };
 
 /**
- * 그날 들르는 캠퍼스 건물을 시간 순서로 → [{ building, label: '2·3', titles: [...] }].
+ * 그날 들르는 캠퍼스 건물을 시간 순서로 → [{ building, label: '2·3', titles: [...], cut }].
  * 장소를 모르거나 캠퍼스 밖인 일정은 뺀다. 같은 건물이 이어지면 핀 하나에 번호를 모은다(TT Wizard '2·3').
+ * 캠퍼스 밖 일정을 사이에 두면 다음 핀이 cut — 앞 핀에서 걸어오지 않았다(campus.js dayLegs처럼 거기서 끊는다). 장소 없는 일정은 그 자리.
  */
 export function dayStops(events, campus, dayOfIso) {
   const key = dayKey(dayOfIso);
   const list = events
     .filter((ev) => ev && ev.start && !isAllDay(ev) && !ev.all_day && dayKey(ev.start) === key)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
-    .map((ev) => ({ ev, building: parseBuilding(ev.place, campus) }))
-    .filter((x) => x.building);
+    .map((ev) => ({ ev, building: parseBuilding(ev.place, campus) }));
   const stops = [];
-  list.forEach((x, i) => {
+  let n = 0;
+  let cut = false;
+  for (const x of list) {
+    if (!x.building) {
+      if (String(x.ev.place || '').trim()) cut = true;
+      continue;
+    }
+    n += 1;
     const last = stops[stops.length - 1];
     if (last && last.building === x.building) {
-      last.numbers.push(i + 1);
+      last.numbers.push(n);
       last.titles.push(x.ev.title);
-    } else stops.push({ building: x.building, numbers: [i + 1], titles: [x.ev.title] });
-  });
-  return stops.map((s) => ({ building: s.building, label: s.numbers.join('·'), titles: s.titles }));
+    } else stops.push({ building: x.building, numbers: [n], titles: [x.ev.title], cut });
+    cut = false;
+  }
+  return stops.map((s) => ({ building: s.building, label: s.numbers.join('·'), titles: s.titles, cut: s.cut }));
 }
 
-/** 그날 걷는 분 합(이어지는 핀 사이, TT Wizard 표). 모르는 쌍은 뺀다 */
+/** 그날 걷는 분 합(이어지는 핀 사이, TT Wizard 표). 모르는 쌍 · 끊긴 사이(cut)는 뺀다 */
 export function dayWalk(stops, campus) {
   let sum = 0;
-  for (let i = 1; i < stops.length; i++) sum += campus.minutes(stops[i - 1].building, stops[i].building) || 0;
+  for (let i = 1; i < stops.length; i++) if (!stops[i].cut) sum += campus.minutes(stops[i - 1].building, stops[i].building) || 0;
   return Math.round(sum);
 }
 
@@ -108,13 +123,14 @@ export function fit(points, w, h, pad = 28) {
 }
 
 /**
- * 캔버스에 그린다. colors = { bg, dot, halo, line, pin, pinText }(CSS 변수에서 읽어 넘김)
+ * 캔버스에 그린다. colors = { bg, dot, halo, line, pin, pinText, label, font }(CSS 변수 · 글꼴에서 읽어 넘김)
  * 순서: 바탕색 → 캠퍼스 건물 점 → 길(흰 테두리 + 선) → 핀(번호)
  */
 export function drawDayMap(ctx, { w, h, stops, campus, routes, allPoints, colors, ratio = 1 }) {
   const pts = stops.map((s) => campus.point(s.building)).filter(Boolean);
   const legs = [];
   for (let i = 1; i < stops.length; i++) {
+    if (stops[i].cut) continue; // 사이에 캠퍼스 밖 일정 — 걸어오지 않았으니 잇지 않는다
     const line = routeLine(routes, stops[i - 1].building, stops[i].building);
     const a = campus.point(stops[i - 1].building);
     const b = campus.point(stops[i].building);
@@ -160,11 +176,14 @@ export function drawDayMap(ctx, { w, h, stops, campus, routes, allPoints, colors
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `700 12px ${colors.font || 'sans-serif'}`;
-  stops.forEach((s) => {
-    const p = campus.point(s.building);
+  // 같은 건물에 다시 가면(500동 → 43-1동 → 500동) 핀 하나에 번호를 모은다('1·3'). 따로 그리면 뒤 핀이 앞 핀을 가린다
+  const pins = new Map();
+  for (const s of stops) pins.set(s.building, pins.has(s.building) ? `${pins.get(s.building)}·${s.label}` : s.label);
+  pins.forEach((label, building) => {
+    const p = campus.point(building);
     if (!p) return;
     const [x, y] = xy(p.lat, p.lon);
-    const r = Math.max(11, ctx.measureText(s.label).width / 2 + 6);
+    const r = Math.max(11, ctx.measureText(label).width / 2 + 6);
     ctx.beginPath();
     ctx.arc(x, y, r + 2, 0, Math.PI * 2);
     ctx.fillStyle = colors.halo;
@@ -174,10 +193,10 @@ export function drawDayMap(ctx, { w, h, stops, campus, routes, allPoints, colors
     ctx.fillStyle = colors.pin;
     ctx.fill();
     ctx.fillStyle = colors.pinText;
-    ctx.fillText(s.label, x, y + 0.5);
+    ctx.fillText(label, x, y + 0.5);
     ctx.fillStyle = colors.label;
     ctx.font = `500 11px ${colors.font || 'sans-serif'}`;
-    ctx.fillText(buildingLabel(s.building), x, y + r + 9);
+    ctx.fillText(buildingLabel(building), x, y + r + 9);
     ctx.font = `700 12px ${colors.font || 'sans-serif'}`;
   });
 }

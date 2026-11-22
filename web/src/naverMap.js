@@ -21,10 +21,10 @@ const appQuery = (params) =>
     .map(([k, v]) => `${k}=${enc(v)}`)
     .join('&');
 
-// 건물 이름은 TT Wizard 자료 이름('제1공학관(301동)' 같은 것), 없으면 '301동'
+// 건물 이름은 TT Wizard 자료 이름('제1공학관(301동)' 같은 것), 없으면 '301동'. 정문은 자료 이름이 '정문 (출발/도착 후보)'(자료 안의 메모)라 따로
 const pointOf = (campus, id) => {
   const p = campus.point(id);
-  return p && { ...p, name: campus.name(id) || buildingLabel(id) };
+  return p && { ...p, name: id === 'GATE' ? '서울대학교 정문' : campus.name(id) || buildingLabel(id) };
 };
 
 /**
@@ -71,7 +71,7 @@ export function openNaver(link, nav = typeof navigator === 'undefined' ? {} : na
   // 안드로이드 앱(app/, Capacitor) 안: 앱 화면(WebView)은 intent·nmap 주소를 못 열 수 있어 웹 지도를 폰 브라우저 창(Browser 플러그인)으로
   const browser = typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Browser;
   if (browser) {
-    browser.open({ url: link.web });
+    browser.open({ url: link.web }).catch(() => window.open(link.web, '_blank', 'noopener')); // 플러그인이 못 열면 새 창으로(TtwSheet와 같게)
     return;
   }
   const ua = nav.userAgent || '';

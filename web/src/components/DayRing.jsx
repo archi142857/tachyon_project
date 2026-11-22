@@ -7,39 +7,16 @@
 // 색 구간을 누르면 onPick(key). 가운데 글자는 children으로 받는다.
 // 같은 내용이 옆의 타임라인·할 일 목록에 글자로 있어서 그림은 화면 읽기에서 뺀다(aria-hidden).
 import { WAKE, hm } from '../slots.js';
-import { tint, useParticles, useThemeName } from '../themeName.js';
+import { PARTICLE_THEMES, tint, useThemeName } from '../themeName.js';
 import { RINGS as ART } from './art/index.js';
+import { ringRuns } from './art/common.jsx';
 
 const MID = 84; // 누르는 띠의 가운데 반지름
 const FRAME = 114; // 바깥 테(사람 11-11 23:34 'B')
 
-// 붙어 보이는 구간 가르기(사람 11-13 "같은 모양이나 색깔로 연속된 일정이 표시되면 분간이 안 됨", 디자인 가이드 '11-13' ④).
-// 입자 사이가 22~36분이라 GAP(30)분보다 가까우면 이어져 보인다.
-//  - seps: 뒤 구간이 시작하는 분(디자인 `.ring line.sep` 바탕색 금). 모양·색이 같든 다르든. 앞 구간과 겹치면 앞 구간이 끝나는 분
-//    (겹친 곳 입자는 앞 구간 것이라 거기서 갈린다). 앞 구간 안에 다 들어간 구간은 건너뛴다.
-//  - alt: 같은 겉모양(● 수업 · □ 달력·메모 · ▲ 넣어 본 자리)끼리 붙어 있으면 번갈아 속을 뒤집어 그릴 구간 key(화면 몫, 소통판).
-const LOOK = { timetable: 'class', ics: 'mine', memo: 'mine', slot: 'slot' };
-const GAP = 30;
-function runs(list, onTouch) {
-  let last = null;
-  for (const c of [...list].sort((x, y) => x.from - y.from || x.to - y.to)) {
-    if (last && c.to <= last.to) continue;
-    if (last && c.from - last.to < GAP) onTouch(last, c);
-    last = c;
-  }
-}
-export function ringRuns(arcs) {
-  const seps = [];
-  runs(arcs, (p, c) => seps.push(Math.max(c.from, p.to)));
-  const alt = new Set();
-  for (const look of new Set(arcs.map((a) => LOOK[a.kind] || a.kind))) {
-    runs(
-      arcs.filter((a) => (LOOK[a.kind] || a.kind) === look),
-      (p, c) => !alt.has(p.key) && alt.add(c.key),
-    );
-  }
-  return { alt, seps };
-}
+// 붙어 보이는 구간 가르기(seps = `.ring line.sep` 바탕색 금, alt = 같은 겉모양끼리 번갈아 속을 뒤집을 key, 디자인 가이드 '11-13' ④).
+// 계산은 art/common.jsx(그림 고리와 한 벌 — 순환 import를 피해 거기 둠)
+export { ringRuns };
 
 // 하루 가운데 f(0~1) 지점, 반지름 rad인 곳의 좌표
 function point(rad, f) {
@@ -49,7 +26,7 @@ function point(rad, f) {
 
 // 하루 경계: 0시(맨 위)에만 진한 금(11-14 피드백 '12시 정각은 까만 선으로 경계'). 낮 12시(맨 아래) 금은 뺐다(사람 11-15 16:46 "12시 부분은 검은 막대 없애줘").
 // 모양은 .ring line.day-edge — 바탕이 어두운 테마는 먹 대신 그 테마의 가장 진한 글자색.
-export function DayEdges({ r0 = 60, r1 = 112 }) {
+function DayEdges({ r0 = 60, r1 = 112 }) {
   return <line className="day-edge" x1={point(r0, 0)[0]} y1={point(r0, 0)[1]} x2={point(r1, 0)[0]} y2={point(r1, 0)[1]} />;
 }
 
@@ -72,8 +49,13 @@ function arcPath({ from, to }) {
   return `M${point(MID, a)}A${MID} ${MID} 0 ${b - a > 0.5 ? 1 : 0} 1 ${point(MID, b)}`;
 }
 
-// 눈금과 3시간마다 시각 글자(지금 시각 글자와 겹치는 숫자는 뺀다)
-function Ticks({ now }) {
+// 하루 둘레 위 두 분 사이(0~720, 그림 고리 art/common.jsx gap과 같은 셈)
+const apart = (a, b) => Math.abs(((((a - b) % 1440) + 1440 + 720) % 1440) - 720);
+// 바깥 메모 점과 30분 안에 있는 시각 글자는 뺀다(점이 글자를 덮어 '2●4시'로 보였음 — 그림 고리 HourLabels와 같게)
+const nearLoose = (h, loose = []) => loose.some((m) => apart(h * 60, m) < 30);
+
+// 눈금과 3시간마다 시각 글자(지금 시각 글자 · 바깥 메모 점과 겹치는 숫자는 뺀다)
+function Ticks({ now, loose }) {
   return Array.from({ length: 24 }, (_, h) => {
     const [x1, y1] = point(109, h / 24);
     const [x2, y2] = point(111, h / 24);
@@ -82,7 +64,7 @@ function Ticks({ now }) {
     return (
       <g key={h}>
         <line x1={x1} y1={y1} x2={x2} y2={y2} />
-        {h % 3 === 0 && !nearNow && (
+        {h % 3 === 0 && !nearNow && !nearLoose(h, loose) && (
           <text x={tx} y={ty}>
             {h || 24}시
           </text>
@@ -95,9 +77,10 @@ function Ticks({ now }) {
 function ShapeRing({ arcs, nowMin, sel, onPick, loose, children }) {
   const now = nowMin / 1440;
   const { alt, seps } = ringRuns(arcs);
+  const on = arcs.some((a) => a.key === sel); // 고른 할 일을 끝내 띠가 없어지면 흐리게 두지 않는다
   return (
     <div className="ring-wrap">
-      <svg className={sel ? 'ring has-sel' : 'ring'} viewBox="-136 -136 272 272" aria-hidden="true">
+      <svg className={on ? 'ring has-sel' : 'ring'} viewBox="-136 -136 272 272" aria-hidden="true">
         {/* 바깥 테: 눈금 바깥 가는 선 하나(사람 11-11 23:34 'B'), 입자보다 먼저 */}
         <circle className="frame" r={FRAME} />
         <circle className="track" r={MID} />
@@ -111,7 +94,7 @@ function ShapeRing({ arcs, nowMin, sel, onPick, loose, children }) {
         {seps.map((m) => (
           <line key={`sep${m}`} className="sep" x1={point(60, m / 1440)[0]} y1={point(60, m / 1440)[1]} x2={point(108, m / 1440)[0]} y2={point(108, m / 1440)[1]} />
         ))}
-        <Ticks now={now} />
+        <Ticks now={now} loose={loose} />
         <DayEdges />
         {/* 지금 선: 같은 자리에 바탕색 테(now-halo)를 먼저 그어 어떤 띠·입자 위에서도 보이게 */}
         <line className="now-halo" x1={point(60, now)[0]} y1={point(60, now)[1]} x2={point(108, now)[0]} y2={point(108, now)[1]} />
@@ -176,7 +159,7 @@ function ParticleRing({ arcs, nowMin, sel, onPick, loose = [], children }) {
           return <line key={h} x1={x1} y1={y1} x2={x2} y2={y2} />;
         })}
         {[0, 3, 6, 9, 12, 15, 18, 21]
-          .filter((h) => Math.abs(h - nowMin / 60) > 0.8 && Math.abs(h + 24 - nowMin / 60) > 0.8)
+          .filter((h) => Math.abs(h - nowMin / 60) > 0.8 && Math.abs(h + 24 - nowMin / 60) > 0.8 && !nearLoose(h, loose))
           .map((h) => {
             const [x, y] = point(119, h / 24);
             return (
@@ -231,7 +214,7 @@ function ParticleRing({ arcs, nowMin, sel, onPick, loose = [], children }) {
 export default function DayRing(props) {
   const theme = useThemeName();
   const Art = ART.find((r) => r.name === theme)?.Ring;
-  const particles = useParticles();
+  const particles = PARTICLE_THEMES.has(theme);
   if (Art) return <Art {...props} />;
   return particles ? <ParticleRing {...props} /> : <ShapeRing {...props} />;
 }

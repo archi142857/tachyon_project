@@ -13,10 +13,10 @@
   --cal-sat: #2f62c8; --cal-sun: #d0362a; --ev-fill: 15%;
 }
 html[data-theme='입자 밤'] { --tint-0: #8f7bff; --tint-1: #35e0c0; --tint-2: #ff6fb5; --tint-3: #5aa2ff; --tint-4: #ffa04a; --cal-sat: #86aeff; --cal-sun: #ff8a8a; --ev-fill: 26%; }
-html[data-theme='입자 낮'] { --tint-0: #6a55e8; --tint-1: #0e9e84; --tint-2: #d9478f; --tint-3: #3b7be0; --tint-4: #dd7a1c; --ev-fill: 16%; }
+html[data-theme='입자 낮'] { --tint-0: #6a55e8; --tint-1: #0e9e84; --tint-2: #d9478f; --tint-3: #3b7be0; --tint-4: #dd7a1c; --cal-sun: #b3123c; --ev-fill: 16%; }
 html[data-theme='태양계'] { --tint-0: #f2c46b; --tint-1: #7fb0ff; --tint-2: #ff8a65; --tint-3: #8fd694; --tint-4: #c792ea; --cal-sat: #8fb4ff; --cal-sun: #ff8f7a; --ev-fill: 24%; }
 html[data-theme='오선지'] { --tint-0: #2e5a87; --tint-1: #8b2e2e; --tint-2: #a0671a; --tint-3: #4f6b3a; --tint-4: #5d4a7a; --cal-sat: #2e5a87; --cal-sun: #8b2e2e; --ev-fill: 14%; }
-html[data-theme='뉴모피즘'] { --tint-0: #a8452a; --tint-1: #3f6e8c; --tint-2: #b9822f; --tint-3: #6d8a3f; --tint-4: #7d5a9e; --cal-sat: #3f6e8c; --cal-sun: #a8452a; --ev-fill: 17%; }
+html[data-theme='뉴모피즘'] { --tint-0: #a8452a; --tint-1: #3f6e8c; --tint-2: #b9822f; --tint-3: #6d8a3f; --tint-4: #7d5a9e; --cal-sat: #38647f; --cal-sun: #a8452a; --ev-fill: 17%; }
 
 /* ── 틀 ── */
 html .cal.wk { --cal-hour-base: 52px; --axis: 34px; --cal-hline: color-mix(in srgb, var(--text) 12%, transparent); --cal-half: color-mix(in srgb, var(--text) 6%, transparent); }
@@ -63,7 +63,6 @@ html .cal.wk .cal-grid .ev {
   padding: 4px 6px 4px 8px; border: 0; border-radius: 6px;
   background: color-mix(in srgb, var(--tone) var(--ev-fill), var(--card));
   box-shadow: inset 3px 0 0 var(--tone);
-  backdrop-filter: none; filter: none;
   color: var(--text); font-size: 12.5px; line-height: var(--ev-lh); font-weight: 600; text-align: left;
 }
 html .cal.wk .cal-grid .ev::before, html .cal.wk .cal-grid .ev::after { display: none; }
@@ -86,12 +85,14 @@ html .cal.wk .cal-top .chip { container-type: inline-size; }
 @container (max-width: 90px) { html .cal.wk .cal-top .chip b { display: none; } }
 @media (min-width: 1024px) { html .cal.wk .cal-grid .ev { font-size: 13px; } html .cal.wk .cal-grid .ev .ev-m { font-size: 11.5px; } }
 /* 뜻 */
-html .cal.wk .cal-grid .ev.important { box-shadow: inset 5px 0 0 var(--tone), inset 0 0 0 1.5px var(--tone); }
-html .cal.wk .cal-grid .ev.important .ev-t::before { content: '★ '; color: var(--tone); }
+/* 중요: 별 · 테는 제 색을 글자 쪽으로 당겨 옅은 색 일정에서도 보이게, 별은 화면 읽기에서 뺀다(', 중요'를 따로 읽음) */
+html .cal.wk .cal-grid .ev.important { box-shadow: inset 5px 0 0 var(--tone), inset 0 0 0 1.5px color-mix(in srgb, var(--tone) 55%, var(--heading)); }
+html .cal.wk .cal-grid .ev.important .ev-t::before { content: '★ '; content: '★ ' / ''; color: color-mix(in srgb, var(--tone) 55%, var(--heading)); }
 html .cal.wk .cal-grid .ev.late-ev { box-shadow: inset 3px 0 0 var(--tone), inset 0 2px 0 var(--danger); }
 html .cal.wk .cal-grid .ev.past { opacity: 0.5; }
 html .cal.wk .cal-grid .ev.past:hover { opacity: 0.85; }
 html .cal.wk .cal-grid .ev:hover { z-index: 2; background: color-mix(in srgb, var(--tone) calc(var(--ev-fill) + 8%), var(--card)); }
+html[data-theme='태양계'] .cal.wk .cal-grid .ev:hover .ev-m { color: var(--text); } /* 진해진 바탕에서도 시각 · 장소 줄 4.5:1 */
 html .cal.wk .cal-grid .ev.selected { z-index: 3; outline: 2px solid var(--accent); outline-offset: 0; }
 html .cal.wk .cal-grid .ev .late-pill { top: 3px; right: 3px; }
 

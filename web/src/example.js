@@ -32,13 +32,21 @@ export function makeExample(now = new Date()) {
     ev(2, [10, 0], [11, 15], '미적분학', '26동', 'timetable'),
     ev(2, [13, 0], [14, 15], '일반화학', '500동', 'timetable'),
     ev(3, [9, 30], [10, 45], '유기화학', '500동', 'timetable'),
-    ev(3, [19, 0], [20, 0], '조별 과제 회의', '온라인', 'ics'),
+    ev(3, [20, 0], [21, 0], '조별 과제 회의', '온라인', 'google'), // 목요일 동선 예시(공학수학 ~19:30)와 겹치지 않게
     ev(4, [10, 0], [11, 15], '영어 글쓰기', '2동', 'timetable'),
     ev(4, [15, 0], [16, 0], '일반화학 퀴즈', '500동', 'timetable', 1),
     ev(5, [11, 0], [15, 0], '알바', null, 'memo'),
-    ev(6, [18, 0], [20, 0], '가족 저녁', null, 'ics'),
+    ev(6, [18, 0], [20, 0], '가족 저녁', null, 'google'),
+    // 다음 주 수업(시간표는 매주 같다) — 달력이 오늘부터 7일이라 주말에 열어도 다음 주가 비지 않게
+    ev(7, [10, 0], [11, 15], '미적분학', '26동', 'timetable'),
+    ev(7, [13, 0], [14, 15], '일반화학', '500동', 'timetable'),
+    ev(8, [9, 30], [10, 45], '유기화학', '500동', 'timetable'),
+    ev(8, [13, 0], [14, 50], '생명과학 실험', '500동', 'timetable'),
     ev(9, [10, 0], [11, 15], '미적분학', '26동', 'timetable'),
-    ev(11, [14, 0], [16, 0], '동아리 정기 모임', '학생회관', 'ics'),
+    ev(9, [13, 0], [14, 15], '일반화학', '500동', 'timetable'),
+    ev(10, [9, 30], [10, 45], '유기화학', '500동', 'timetable'),
+    ev(11, [10, 0], [11, 15], '영어 글쓰기', '2동', 'timetable'),
+    ev(11, [14, 0], [16, 0], '동아리 정기 모임', '학생회관', 'google'),
     // 수업 사이 동선(TT Wizard 걷는 시간)을 보이는 오후 세 수업 — 주간 달력이 오늘부터라 오늘(주말이면 다음 월요일)에 둔다.
     // 500동 → 43-1동은 걷기 7분·쉬는 시간 15분으로 괜찮고, 43-1동 → 301동은 걷기 17분인데 쉬는 시간 15분 → '2분 지각'
     ev(demoDay, [16, 30], [17, 20], '공학수학 실습', '500동', 'timetable'),
@@ -49,35 +57,37 @@ export function makeExample(now = new Date()) {
 
   return {
     user: { id: 0, email: 'example@example.com', name: '예시 사용자', dept: null, year: null, setup_done: false },
-    feeds: [{ kind: 'etl', set: false }, { kind: 'google', set: false }, { kind: 'apple', set: false }, { kind: 'naver', set: false }],
+    // 구글 캘린더 주소는 붙여 둔 것으로(위 'google' 일정 3개가 여기서 온 것)
+    feeds: [{ kind: 'etl', set: false }, { kind: 'google', set: true, hint: 'calendar.google.com/…예시', count: 3, error: null }, { kind: 'apple', set: false }, { kind: 'naver', set: false }],
     events,
+    // 마감은 오늘에서 며칠 뒤 — 어느 요일에 열어도 '마감 지남'으로 시작하지 않게
     tasks: [
-      { id: id(), title: '유기화학 문제풀이 3장', due: at(2, 23, 59), minutes: 120, ready: 1, done: 0, source: 'etl' },
-      { id: id(), title: '생명과학 실험 보고서', due: at(3, 18, 0), minutes: 180, ready: 0, done: 0, source: 'etl' },
-      { id: id(), title: '영어 에세이 초안', due: at(4, 23, 59), minutes: 120, ready: 1, done: 0, source: 'etl' },
-      { id: id(), title: '토론 글 올리기', due: at(6, 23, 59), minutes: 30, ready: 1, done: 0, source: 'etl' },
-      { id: id(), title: '미적분학 과제 5', due: at(9, 23, 59), minutes: 90, ready: 1, done: 0, source: 'etl' },
+      { id: id(), title: '유기화학 문제풀이 3장', due: at(todayWd + 1, 23, 59), minutes: 120, ready: 1, done: 0, source: 'etl' },
+      { id: id(), title: '생명과학 실험 보고서', due: at(todayWd + 2, 18, 0), minutes: 180, ready: 0, done: 0, source: 'etl' },
+      { id: id(), title: '영어 에세이 초안', due: at(todayWd + 3, 23, 59), minutes: 120, ready: 1, done: 0, source: 'etl' },
+      { id: id(), title: '토론 글 올리기', due: at(todayWd + 5, 23, 59), minutes: 30, ready: 1, done: 0, source: 'etl' },
+      { id: id(), title: '미적분학 과제 5', due: at(todayWd + 8, 23, 59), minutes: 90, ready: 1, done: 0, source: 'etl' },
     ],
     memos: [
       { id: id(), text: '토요일 알바 11시–3시', created_at: ago(20 * 60), handled: 1, event_id: alba.id },
       { id: id(), text: '과제 3장까지 풀기', created_at: ago(6 * 60), handled: 0, event_id: null },
       { id: id(), text: '동아리 회비 걷기 물어보기', created_at: ago(3 * 60), handled: 0, event_id: null },
     ],
-    // eTL 연결(9_etl) 예시: 강의자료·공지 목록. 주소는 모양만 eTL(로그인해야 열림)
+    // eTL 연결(9_etl) 예시: 강의자료·공지 목록. 지어낸 글이라 원문이 없어 주소는 eTL 첫 화면
     etl: {
       status: { connected: true, last_ok_at: ago(25), last_error: null, dead: false, counts: { notice: 3, file: 3 } },
       notices: [
-        { id: id(), course: '일반화학', title: '[중간고사 안내] 시험 시간·장소', url: 'https://myetl.snu.ac.kr/courses/0/discussion_topics/1', posted_at: ago(2 * 24 * 60), tag: 'exam' },
-        { id: id(), course: '유기화학', title: '다음 주 목요일 휴강·보강 안내', url: 'https://myetl.snu.ac.kr/courses/0/discussion_topics/2', posted_at: ago(4 * 24 * 60), tag: 'cancel' },
-        { id: id(), course: '미적분학', title: '과제 5 올렸습니다', url: 'https://myetl.snu.ac.kr/courses/0/discussion_topics/3', posted_at: ago(5 * 24 * 60), tag: 'none' },
+        { id: id(), course: '일반화학', title: '[중간고사 안내] 시험 시간·장소', url: 'https://myetl.snu.ac.kr/', posted_at: ago(2 * 24 * 60), tag: 'exam' },
+        { id: id(), course: '유기화학', title: '다음 주 목요일 휴강·보강 안내', url: 'https://myetl.snu.ac.kr/', posted_at: ago(4 * 24 * 60), tag: 'cancel' },
+        { id: id(), course: '미적분학', title: '과제 5 올렸습니다', url: 'https://myetl.snu.ac.kr/', posted_at: ago(5 * 24 * 60), tag: 'none' },
       ],
       files: [
-        { id: id(), course: '일반화학', title: '10주차 강의자료.pdf', url: 'https://myetl.snu.ac.kr/courses/0/files/1', posted_at: ago(26 * 60), tag: null },
-        { id: id(), course: '유기화학', title: '중간고사 범위 정리.pdf', url: 'https://myetl.snu.ac.kr/courses/0/files/2', posted_at: ago(3 * 24 * 60), tag: null },
-        { id: id(), course: '미적분학', title: '연습문제 5장.pdf', url: 'https://myetl.snu.ac.kr/courses/0/files/3', posted_at: ago(6 * 24 * 60), tag: null },
+        { id: id(), course: '일반화학', title: '10주차 강의자료.pdf', url: 'https://myetl.snu.ac.kr/', posted_at: ago(26 * 60), tag: null },
+        { id: id(), course: '유기화학', title: '중간고사 범위 정리.pdf', url: 'https://myetl.snu.ac.kr/', posted_at: ago(3 * 24 * 60), tag: null },
+        { id: id(), course: '미적분학', title: '연습문제 5장.pdf', url: 'https://myetl.snu.ac.kr/', posted_at: ago(6 * 24 * 60), tag: null },
       ],
     },
-    // 활동 모아보기(15_activities) 예시: 지어낸 행사 · 모집. 주소는 모양만 서울대 게시판
+    // 활동 모아보기(15_activities) 예시: 지어낸 행사 · 모집. 원문이 없어 주소는 SNU 캘린더 목록
     activities: exampleActivities(now),
   };
 }
@@ -88,8 +98,8 @@ function exampleActivities(now) {
     const p = kst(new Date(new Date(now).getTime() + n * 86400000));
     return ymd(p);
   };
-  const url = (n) => `https://www.snu.ac.kr/snunow/events?md=v&bbsidx=${n}`;
-  const a = (n, more) => ({ id: `e${n}`, src: 'SNU 캘린더', url: url(n), from: null, to: null, posted: null, tags: [], summary: null, apply_until: null, date: null, time: null, end_time: null, end_date: null, place: null, level: null, years: [], colleges: [], who: null, seen: toKstIso(now), ...more });
+  const url = 'https://www.snu.ac.kr/snunow/events'; // 실제 글 번호(bbsidx)를 붙이면 예시와 무관한 실제 글이 열린다
+  const a = (n, more) => ({ id: `e${n}`, src: 'SNU 캘린더', url, from: null, to: null, posted: null, tags: [], summary: null, apply_until: null, date: null, time: null, end_time: null, end_date: null, place: null, level: null, years: [], colleges: [], who: null, seen: toKstIso(now), ...more });
   return [
     a(1, { title: '[경력개발센터] 예시바이오 현직자 특강 참여자 모집', kind: '특강·세미나', tags: ['바이오', '취업', '현직자'], summary: '바이오 기업 연구직 현직자가 들려주는 직무 이야기', apply_until: day(2), date: day(4), time: '19:00', end_time: '20:30', place: '예시관 101호', level: '전체', who: '학부 · 대학원생 누구나', from: day(-3), to: day(2) }),
     a(2, { title: '예시 생활관 학부생 멘토 모집 공고', kind: '모집·프로그램', tags: ['멘토', '생활관', '리더십'], summary: '신입생과 함께 생활하며 돕는 학부생 멘토 모집', apply_until: `${day(5)}T13:00`, level: '학부', years: [2, 3, 4], who: '학부 2학년 이상, 평점 2.4 이상', from: day(-1), to: day(5) }),
@@ -130,19 +140,25 @@ export function examplePopup(text, now = new Date()) {
   }
 
   let time = '?';
-  if ((m = rest.match(/(오전|오후)?\s?(\d{1,2})\s?시\s?(반|(\d{1,2})\s?분)?/))) {
-    let hour = Number(m[2]);
+  let endTime = null; // '11시–3시' · '14:00~16:00'처럼 끝을 쓰면 그 시각
+  // 오후 · 저녁 · 밤은 12를 더하고 오전 · 아침 · 새벽은 그대로, 때 말이 없으면 1~8시는 오후('3시 스터디'는 보통 오후 3시, 서버 to24와 같게)
+  const hour24 = (period, h) => ((/오후|저녁|밤/.test(period) && h < 12) || (!period && h >= 1 && h <= 8) ? h + 12 : h);
+  if ((m = rest.match(/(오전|오후|아침|새벽|저녁|밤)?\s?(\d{1,2})\s?시(?![간작험])\s?(반|(\d{1,2})\s?분)?(?:\s?[~–-]\s?(\d{1,2})\s?시(?![간작험]))?/))) { // 2시간 · 3시작 · 1시험은 시각이 아니다(서버와 같게)
+    const hour = hour24(m[1], Number(m[2]));
     const minute = m[3] === '반' ? 30 : Number(m[4] || 0);
-    if (m[1] === '오후' && hour < 12) hour += 12;
-    else if (!m[1] && hour >= 1 && hour <= 7) hour += 12; // '3시 스터디'는 보통 오후 3시
     time = `${two(hour)}:${two(minute)}`;
+    const endHour = m[5] ? hour24(m[1], Number(m[5])) : 0;
+    if (endHour > hour && endHour < 24) endTime = `${two(endHour)}:00`;
     rest = rest.replace(m[0], ' ');
-  } else if ((m = rest.match(/(\d{1,2}):(\d{2})/))) {
+  } else if ((m = rest.match(/(\d{1,2}):(\d{2})(?:\s?[~–-]\s?(\d{1,2}):(\d{2}))?/))) {
     time = `${two(Number(m[1]))}:${m[2]}`;
+    if (m[3] && `${two(Number(m[3]))}:${m[4]}` > time) endTime = `${two(Number(m[3]))}:${m[4]}`;
     rest = rest.replace(m[0], ' ');
   }
   if (offset === null && time === '?') return looksLikeTodo(text) ? taskPopup(tidyTask(text), '?', '?') : null;
-  const due = ymd(kst(fromKst(today.y, today.m, today.d + (offset ?? 0))));
+  // 날짜 없이 시각만 쓰면 아직 안 지났을 때 오늘, 지났으면 내일(서버 findWhen과 같게)
+  const late = offset === null && time <= `${two(today.h)}:${two(today.min)}`;
+  const due = ymd(kst(fromKst(today.y, today.m, today.d + (offset ?? (late ? 1 : 0)))));
   if (/까지|마감|제출/.test(rest)) return taskPopup(tidyTask(rest), due, time);
 
   let place = '?';
@@ -157,10 +173,10 @@ export function examplePopup(text, now = new Date()) {
     rest = ` ${m[1]} `;
   }
   // 서버(AI b5fe7db)처럼 적지 않았는데 채운 칸을 guessed로: 날짜를 안 쓰면 오늘, 끝을 안 쓰면 시작 + 1시간
-  const end = time === '?' ? '?' : plusHourText(time) || '?';
-  const guessed = [offset === null && 'date', end !== '?' && 'end_time'].filter(Boolean);
+  const end = endTime || (time === '?' ? '?' : plusHourText(time) || '?');
+  const guessed = [offset === null && 'date', !endTime && end !== '?' && 'end_time'].filter(Boolean);
   return {
-    title: rest.replace(/\s+/g, ' ').trim() || '?',
+    title: tidyTask(rest) || '?',
     date: due,
     time,
     end_time: end,
@@ -174,22 +190,24 @@ export function examplePopup(text, now = new Date()) {
 const PAST = /(었|았|였|했)(다|음|어)/;
 const TODO_END = /(?:기|할\s*것|할것|해야\s*(?:함|됨|돼|해|지|할\s*듯)?|하자|제출|신청|예약|연락|전화|구매|결제|준비|정리|확인|복습|예습|공부|등록|납부|반납|수정|출력|인쇄)$/;
 const looksLikeTodo = (text) => !PAST.test(text) && TODO_END.test(text.trim().replace(/[\s.!~,;:]+$/, ''));
-// 할 일 이름: 앞뒤 빈칸과 맨 앞 '까지'만 뗀다(쓴 말 그대로)
-const tidyTask = (text) => text.replace(/\s+/g, ' ').trim().replace(/^까지\s*/, '');
+// 할 일 · 일정 이름: 앞뒤 빈칸과, 날짜 · 시각을 뗀 자리에 남은 맨 앞 · 맨 끝 조사만 뗀다('3시에 스터디' → '스터디', 나머지는 쓴 말 그대로. 서버 tidy와 같게)
+const PARTICLE = '(?:에서|에는|에|까지|부터|쯤|경|으로|로)';
+const tidyTask = (text) => text.replace(/\s+/g, ' ').trim().replace(new RegExp(`^${PARTICLE}(?=\\s|$)\\s*`), '').replace(new RegExp(`\\s${PARTICLE}$`), '');
 
 // 지금 정리 예시(11-13): 서버(AI) 대신 규칙으로 — 아직 안 다룬 메모는 할 일 같으면 할 일, 아니면 '그냥 메모'. 걸리는 시간 모르는 할 일은 1시간 어림
+const TIDY_MAX = 40; // 한 번에 보는 메모 · 할 일 수(서버 4_night.js MAX_MEMOS · MAX_TASKS와 같게)
 export function exampleTidy(ex, now = new Date()) {
   const memos = ex.memos
     .filter((m) => !m.handled && !m.event_id && !m.task_id)
-    .slice(0, 40)
+    .slice(0, TIDY_MAX)
     .map((m) => {
-      const p = examplePopup(m.text, now);
-      const task = p?.kind === 'task' || (!p && looksLikeTodo(m.text));
+      const p = examplePopup(m.text, now); // null = 할 일도 일정도 아님(할 일 같은지는 examplePopup이 이미 looksLikeTodo로 봄)
+      const task = p?.kind === 'task';
       if (!task) return { id: m.id, text: m.text, task: false, answered: true };
-      const due = p && p.date !== '?' ? (p.time && p.time !== '?' ? `${p.date}T${p.time}:00+09:00` : p.date) : null;
-      return { id: m.id, text: m.text, task: true, title: p ? p.title : tidyTask(m.text), due, minutes: p?.minutes ?? 60, ready: 'now', answered: true };
+      const due = p.date !== '?' ? (p.time && p.time !== '?' ? `${p.date}T${p.time}:00+09:00` : p.date) : null;
+      return { id: m.id, text: m.text, task: true, title: p.title, due, minutes: p.minutes ?? 60, ready: 'now', answered: true };
     });
-  const tasks = ex.tasks.filter((t) => !t.done && t.minutes == null).slice(0, 40).map((t) => ({ id: t.id, title: t.title, due: t.due, minutes: 60, ready: 'now' }));
+  const tasks = ex.tasks.filter((t) => !t.done && t.minutes == null).slice(0, TIDY_MAX).map((t) => ({ id: t.id, title: t.title, due: t.due, minutes: 60, ready: 'now' }));
   const n = memos.filter((m) => m.task).length;
   const parts = [n && `할 일 ${n}개`, memos.length - n && `그냥 메모 ${memos.length - n}개`].filter(Boolean).join(' · ');
   const summary = memos.length || tasks.length ? [memos.length && `메모 ${memos.length}개 → ${parts}`, tasks.length && `걸리는 시간 ${tasks.length}개 어림`].filter(Boolean).join(' · ') : '정리할 메모가 없어요';
@@ -198,11 +216,15 @@ export function exampleTidy(ex, now = new Date()) {
 
 export function applyExampleTidy(ex, plan) {
   let made = 0;
+  let notes = 0;
   for (const [i, m] of (plan.memos ?? []).entries()) {
     const memo = ex.memos.find((x) => x.id === m.id);
     if (!memo || memo.handled) continue;
     memo.handled = 1;
-    if (!m.task) continue;
+    if (!m.task) {
+      notes += 1;
+      continue;
+    }
     const id = Date.now() + i;
     const due = m.due && m.due.length === 10 ? `${m.due}T23:59:00+09:00` : m.due || null;
     ex.tasks.push({ id, title: m.title, due, minutes: m.minutes ?? null, ready: m.ready === 'after' ? 0 : 1, done: 0, source: 'memo' });
@@ -212,8 +234,12 @@ export function applyExampleTidy(ex, plan) {
   let timed = 0;
   for (const t of plan.tasks ?? []) {
     const task = ex.tasks.find((x) => x.id === t.id);
-    if (task && task.minutes == null && t.minutes) (task.minutes = t.minutes), (timed += 1);
+    if (task && task.minutes == null && t.minutes) {
+      task.minutes = t.minutes;
+      timed += 1;
+    }
   }
-  const summary = [made && `할 일 ${made}개를 넣었어요`, timed && `걸리는 시간 ${timed}개를 채웠어요`].filter(Boolean).join(' · ') || '정리했어요';
+  // 서버 4_night.js doneSummaryOf와 같은 차례 · 글
+  const summary = [made && `할 일 ${made}개를 넣었어요`, notes && `메모 ${notes}개는 메모로 뒀어요`, timed && `걸리는 시간 ${timed}개를 채웠어요`].filter(Boolean).join(' · ') || '새로 넣은 것은 없어요';
   return { ok: true, applied: { memos: (plan.memos ?? []).length, tasks: made, minutes: timed }, summary };
 }

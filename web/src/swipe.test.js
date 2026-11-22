@@ -21,7 +21,7 @@ describe('useSwipe', () => {
   it('여러 날 끌면 가까운 날, 끝을 넘지 않게', () => {
     expect(at(1260, 0)).toBe(1300);
     expect(at(1240, 2)).toBe(1200); // 많이 끌었으면 튕겨도 가까운 날(한 화면씩 아님)
-    expect(swipeTarget({ base: 100, left: 0, v: -1, w: 100, max: 5000 })).toBe(0);
-    expect(swipeTarget({ base: 4900, left: 5000, v: 1, w: 100, max: 5000 })).toBe(5000);
+    expect(swipeTarget({ base: 0, left: 0, v: -1, w: 100, max: 5000 })).toBe(0); // 안 자르면 -100
+    expect(swipeTarget({ base: 4900, left: 4920, v: 1, w: 100, max: 4950 })).toBe(4950); // 안 자르면 5000
   });
 });

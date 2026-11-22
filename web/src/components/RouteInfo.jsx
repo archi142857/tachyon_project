@@ -1,7 +1,7 @@
 // 일정 창 안의 '장소 · 동선' 칸.
 //   - 장소를 네이버 지도(앱·웹)로 열기
 //   - 같은 날 앞·뒤 일정이 캠퍼스 건물이면 걷는 시간·쉬는 시간(TT Wizard 자료, 말투도 TT Wizard), 모자라면 'N분 지각', '길 보기'(네이버 지도 도보 길찾기)
-//   - 그날 캠퍼스 건물 두 곳 넘게 들르면 '하루 동선' 지도(TT Wizard 요일 동선 지도를 작게, DayRouteMap)
+//   - 그날 캠퍼스 건물 두 곳 이상 들르면 '하루 동선' 지도(TT Wizard 요일 동선 지도를 작게, DayRouteMap)
 import { useState } from 'react';
 import { CAMPUS_CREDIT, arriveText, departText, lateOf, parseBuilding } from '../campus.js';
 import { appName, openNaver, placeLink, walkLink } from '../naverMap.js';
@@ -54,7 +54,7 @@ export default function RouteInfo({ event, leg, campus, events }) {
             {late > 0 && <b className="late"> · {late}분 지각</b>}
           </span>
           {arriveWalk && (
-            <MapLink link={arriveWalk} label="앞 일정에서 오는 길 네이버 지도에서 보기">
+            <MapLink link={arriveWalk} label="길 보기: 앞 일정에서 오는 길(네이버 지도)">
               길 보기
             </MapLink>
           )}
@@ -67,7 +67,7 @@ export default function RouteInfo({ event, leg, campus, events }) {
             {lateOf(depart) > 0 && <b className="late"> · {lateOf(depart)}분 지각</b>}
           </span>
           {departWalk && (
-            <MapLink link={departWalk} label="다음 일정으로 가는 길 네이버 지도에서 보기">
+            <MapLink link={departWalk} label="길 보기: 다음 일정으로 가는 길(네이버 지도)">
               길 보기
             </MapLink>
           )}
@@ -82,7 +82,7 @@ export default function RouteInfo({ event, leg, campus, events }) {
         </div>
       )}
       {showMap && <DayRouteMap events={events} campus={campus} dayOf={event.start} />}
-      {(arrive || depart) && <p className="hint">{CAMPUS_CREDIT}</p>}
+      {(arrive || depart || stops.length >= 2) && <p className="hint">{CAMPUS_CREDIT}</p>}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 // 작은 메모 창 팝업(11-19 사람 "다른 창을 보고 있을 때도 위로 팝업으로 … 타키온 창을 보고 있으면 그냥 저대로"):
 // 창 키우기는 브라우저가 손 누름 바로 뒤에만 허락한다(Document PiP resizeTo/resizeBy — 아니면 NotAllowedError).
-// 키우면 true, 못 키우면 false(→ 팝업은 Tachyon 창, 작은 창엔 '여기서 고르기'), 닫으면 키우기 전 크기로.
+// 키우면 true, 못 키우면 false(→ 팝업은 Tachyon 창, 작은 창엔 '창 띄우기'), 닫으면 키우기 전 크기로.
 import { describe, expect, it } from 'vitest';
-import { POPUP_SIZE, activeWindow, centerOf, fitCenter, fitFloat, growFloat, shrinkFloat } from './components/MemoFloat.jsx';
+import { POPUP_SIZE, activeWindow, centerOf, copyAttrs, fitCenter, fitFloat, growFloat, shrinkFloat } from './components/MemoFloat.jsx';
 
 // 가짜 작은 창: 제목 줄 32px, allow = 손 누름 뒤인지
 function fakeWin({ allow = true, w = 420, h = 150, avail = 1000 } = {}) {
@@ -51,7 +51,7 @@ describe('작은 창 키우기 · 되돌리기', () => {
 
   it('창 높이를 글에 딱 맞춤(11-20 "밑에 여백 안 남게"): 길면 키우되 화면 높이 - 40까지, 짧으면 줄이되 160까지', () => {
     const win = fakeWin({ w: 470, h: 560 });
-    fitFloat(win, 300);
+    expect(fitFloat(win, 300)).toBe(332); // 맞춘 높이(fitCenter가 씀)
     expect(win.calls.at(-1)).toEqual([470, 332]);
     fitFloat(win, 800);
     expect(win.calls.at(-1)).toEqual([470, 832]);
@@ -63,7 +63,7 @@ describe('작은 창 키우기 · 되돌리기', () => {
     fitFloat(win, 128 + 2); // 이미 맞으면(4px 안) 그대로
     expect(win.calls.length).toBe(n);
     win.allow = false;
-    expect(() => fitFloat(win, 2000)).not.toThrow();
+    expect(fitFloat(win, 2000)).toBeNull(); // 못 바꾸면 던지지 않고 null — fitCenter는 가운데 옮기기를 건너뛴다
   });
 });
 
@@ -88,5 +88,28 @@ describe('가운데 새 창(11-20 사람 "새로운 창으로 가운데에 띄�
     fitCenter(win, 300);
     expect(win.calls.at(-1)).toEqual([476, 332]);
     expect(moved.at(-1)).toEqual([722, 354]);
+  });
+});
+
+describe('작은 창 테마 따라가기', () => {
+  // 가짜 <html>: 속성만
+  const fakeHtml = (attrs) => {
+    const map = new Map(Object.entries(attrs));
+    return {
+      map,
+      get attributes() {
+        return [...map].map(([name, value]) => ({ name, value }));
+      },
+      hasAttribute: (name) => map.has(name),
+      setAttribute: (name, value) => map.set(name, value),
+      removeAttribute: (name) => map.delete(name),
+    };
+  };
+  it('기본(바우하우스)으로 바꾸면 작은 창 data-theme도 빠지고, 본 창 data-idle은 옮기지 않는다', () => {
+    const small = fakeHtml({ lang: 'ko', 'data-theme': '태양계' });
+    copyAttrs(fakeHtml({ lang: 'ko', 'data-idle': '' }), small);
+    expect(Object.fromEntries(small.map)).toEqual({ lang: 'ko' });
+    copyAttrs(fakeHtml({ lang: 'ko', 'data-theme': '오선지' }), small);
+    expect(Object.fromEntries(small.map)).toEqual({ lang: 'ko', 'data-theme': '오선지' });
   });
 });

@@ -1,12 +1,12 @@
 // 날마다 밀도(11-11 사람: "그 날마다 밀도 고리 만들고 주간 밀도가 일정하게 유지하는 기능이 시각적으로 보이도록").
-// 밀도 = 그날 깨어 있는 시간(7시~24시) 가운데 일정 + 할 일에 쓰는 몫.
+// 밀도 = 그날 깨어 있는 시간(일어나는 시각~24시, 날마다 awake 분) 가운데 일정 + 할 일에 쓰는 몫.
 // 할 일의 걸리는 시간은 오늘부터 마감 전 날들에 고르게 나눈다(물 채우기: 가장 덜 찬 날부터 15분씩, 그날 빈 시간까지만).
-// 견주어 보이려고 '마감 날에 몰아서 할 때'(naive)도 같이 센다. 화면에서만 셈하고 저장하지 않는다.
+// '마감 날에 몰아서 할 때'(naive)도 같이 세어 두지만 아직 화면에 안 보인다. 화면에서만 셈하고 저장하지 않는다.
 import { endOf, isAllDay } from './layout.js';
 import { WAKE } from './slots.js';
-import { addDays, dayStart, dayStartKst, minuteOfDay } from './time.js';
+import { addDays, dayStart, dayStartKst, isDateOnly, minuteOfDay } from './time.js';
 
-export const AWAKE = (24 - WAKE) * 60; // 깨어 있는 분(1020)
+export const AWAKE = (24 - WAKE) * 60; // 깨어 있는 분(1020). 불러올 때 한 번 센 값이라 고리는 날마다의 awake로 나눈다(나 창에서 일어나는 시각을 바꿔도 맞게)
 export const PLAN_DAYS = 42; // 오늘부터 6주까지 나눈다
 export const GUESS_MIN = 60; // 걸리는 시간을 아직 모르는 할 일(밤 정리가 채우기 전)은 1시간으로 센다
 const STEP = 15;
@@ -19,14 +19,19 @@ export const dateKey = (date) => {
 
 // 서버 셈(GET /api/briefing/plan) → planDensity와 같은 날 모양. 할 일 몫 = 편한 몫(task_min) + 빠듯(extra_min),
 // 넘침 = over_min, 몰아서 할 때 = cram_min. items의 task_id는 지금 할 일 목록에서 찾고, 없는 것(끝낸 것 등)은 뺀다.
-export function fromServerPlan(res, tasks = []) {
+// 받은 뒤 자정이 지나면(다시 받기 전 · 받기 실패) 지난날은 빼고 오늘을 now로 정한다.
+// 한 바퀴 = 서버가 센 깨어 있는 분(awake.minutes, 없으면 서버 규칙 7시~24시 = 1020)
+export function fromServerPlan(res, tasks = [], now = new Date()) {
   const byId = new Map(tasks.map((t) => [t.id, t]));
-  return (res?.days || []).map((d, i) => {
+  const todayKey = dateKey(now);
+  const awake = res?.awake?.minutes || 1020;
+  return (res?.days || []).filter((d) => d.date >= todayKey).map((d) => {
     const date = dayStartKst(d.date);
     return {
       date,
       key: d.date,
-      today: i === 0,
+      today: d.date === todayKey,
+      awake,
       eventMin: d.event_min || 0,
       room: d.room_min || 0,
       taskMin: (d.task_min || 0) + (d.extra_min || 0),
@@ -60,28 +65,34 @@ export function busyMinutes(events, day, fromMin = WAKE * 60) {
   return Math.round(total / 60000);
 }
 
+// 날짜만 마감('2026-11-30')은 그날 23:59로 읽는다(서버 4_night lastDay · dueMs와 같게)
+const dueIso = (due) => (isDateOnly(due) ? `${due}T23:59:00+09:00` : due);
+
 // 할 일을 몇째 날(오늘 = 0)까지 할 수 있나: 정오 전 마감이면 전날까지, 지났으면 오늘, 마감 없으면 2주
 function lastIndex(task, today, now) {
   if (!task.due) return 13;
-  if (Date.parse(task.due) <= now.getTime()) return 0;
-  const i = Math.round((dayStart(task.due) - today) / DAY);
-  return minuteOfDay(task.due) < 12 * 60 ? Math.max(0, i - 1) : i;
+  const due = dueIso(task.due);
+  if (Date.parse(due) <= now.getTime()) return 0;
+  const i = Math.round((dayStart(due) - today) / DAY);
+  return minuteOfDay(due) < 12 * 60 ? Math.max(0, i - 1) : i;
 }
 
 // 오늘부터 days일의 밀도. events = 그 기간 일정, tasks = 끝나지 않은 할 일(due·minutes)
-// → [{ date, key, eventMin, taskMin, room, over, naiveTaskMin, items: [{ task, min }], today }]
+// → [{ date, key, awake, eventMin, taskMin, room, over, naiveTaskMin, items: [{ task, min }], today }]
 export function planDensity({ events, tasks, now = new Date(), days = PLAN_DAYS }) {
   const nowDate = new Date(now);
   const today = dayStart(nowDate);
   const list = Array.from({ length: days }, (_, i) => {
     const date = addDays(today, i);
     const startMin = i === 0 ? Math.max(WAKE * 60, minuteOfDay(nowDate)) : WAKE * 60;
+    const busy = busyMinutes(events, date);
     return {
       date,
       key: dateKey(date),
       today: i === 0,
-      eventMin: busyMinutes(events, date),
-      room: Math.max(0, 1440 - startMin - busyMinutes(events, date, startMin)), // 할 일에 쓸 수 있는 빈 분
+      awake: (24 - WAKE) * 60,
+      eventMin: busy,
+      room: Math.max(0, 1440 - startMin - (i === 0 ? busyMinutes(events, date, startMin) : busy)), // 할 일에 쓸 수 있는 빈 분
       taskMin: 0,
       naiveTaskMin: 0,
       over: 0,
@@ -90,11 +101,9 @@ export function planDensity({ events, tasks, now = new Date(), days = PLAN_DAYS 
   });
   const open = tasks
     .filter((t) => !t.done)
-    .map((t) => ({ task: t, minutes: t.minutes > 0 ? t.minutes : GUESS_MIN, guess: !(t.minutes > 0) }))
-    .sort((a, b) => (a.task.due ? Date.parse(a.task.due) : Infinity) - (b.task.due ? Date.parse(b.task.due) : Infinity));
-  let guessed = 0;
-  for (const { task, minutes, guess } of open) {
-    if (guess) guessed += 1;
+    .map((t) => ({ task: t, minutes: t.minutes > 0 ? t.minutes : GUESS_MIN }))
+    .sort((a, b) => (a.task.due ? Date.parse(dueIso(a.task.due)) : Infinity) - (b.task.due ? Date.parse(dueIso(b.task.due)) : Infinity));
+  for (const { task, minutes } of open) {
     const hi = Math.min(days - 1, lastIndex(task, today, nowDate));
     if (hi < 0) continue;
     list[hi].naiveTaskMin += minutes; // 몰아서 할 때
@@ -118,30 +127,12 @@ export function planDensity({ events, tasks, now = new Date(), days = PLAN_DAYS 
     }
     for (const [d, min] of got) d.items.push({ task, min });
   }
-  list.guessed = guessed;
   return list;
 }
 
 // 일정만 아는 날(지난날, 또는 6주 밖). past = 지난날이면 고리를 옅게
 export function eventOnlyDay(events, date, past = true) {
-  return { date, key: dateKey(date), eventMin: busyMinutes(events, date), taskMin: 0, naiveTaskMin: 0, room: 0, over: 0, items: [], past };
-}
-
-export const loadOf = (d) => (d.eventMin + d.taskMin + d.over) / AWAKE; // 0~1(넘으면 1보다 큼)
-const used = (d) => d.eventMin + d.taskMin + d.over;
-const usedNaive = (d) => d.eventMin + d.naiveTaskMin;
-
-// 여러 날이 얼마나 고른가: 하루 평균(분), 가장 많은 날 − 가장 적은 날(분), 몰아서 할 때의 차이
-export function evenness(dayList) {
-  if (!dayList.length) return { avg: 0, spread: 0, naiveSpread: 0 };
-  const a = dayList.map(used);
-  const n = dayList.map(usedNaive);
-  return {
-    avg: Math.round(a.reduce((x, y) => x + y, 0) / a.length),
-    spread: Math.max(...a) - Math.min(...a),
-    naiveSpread: Math.max(...n) - Math.min(...n),
-    max: Math.max(...a),
-  };
+  return { date, key: dateKey(date), awake: (24 - WAKE) * 60, eventMin: busyMinutes(events, date), taskMin: 0, naiveTaskMin: 0, room: 0, over: 0, items: [], past };
 }
 
 // 240 → '4시간', 90 → '1.5시간', 40 → '40분'

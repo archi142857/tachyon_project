@@ -1,8 +1,9 @@
-import { StrictMode } from 'react';
+import { Component, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import Logo from './components/Logo.jsx';
 import { reportError } from './api.js';
-// 글꼴은 앱 안에 싣는다(바깥 글꼴 주소를 부르지 않음). 둘 다 SIL OFL 1.1 — docs/tachyon/디자인/디자인_가이드.md '글꼴'
+// 본문 · 바우하우스 글꼴은 앱 안에 싣는다(입자 테마의 Inter · Noto Sans KR만 Google Fonts에서 — themes.js loadFonts). 아래 둘 다 SIL OFL 1.1 — docs/tachyon/디자인/디자인_가이드.md '글꼴'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'; // 본문 Pretendard: 화면에 나온 글자 조각만 받는다
 import '@fontsource-variable/jost'; // 바우하우스 제목·날짜·숫자 Jost(라틴 글자만, 한글은 Pretendard로 이어짐)
 import './styles.css';
@@ -12,7 +13,7 @@ import './shape.css'; // ③ 모양 층(디자인 components.css 셋째 묶음) 
 import './request1113.css'; // 11-13 요청 층(디자인 components.css 넷째 묶음: 겹쳐 보기 · 위젯 · 일정 끌기 · 고리 금) — shape.css 다음에
 import './feedback1113.css'; // 11-13 피드백 열다섯의 디자인 몫(정면 창 · 마감 자 · 추천 · 길잡이 · 메모 칸 · 로그인) — request1113.css 다음에
 import './actions1113.css'; // 11-13 결정의 9판 기능(할 일 바로 다루기 · 집중 막대 · 정함/추천 줄 · 나) — feedback1113.css 다음에
-import './nine.css'; // 입자 테마 = 시연 9판 모양 그대로(바우하우스는 건드리지 않음) — 맨 끝에
+import './nine.css'; // 입자 테마 = 시연 9판 모양 그대로(바우하우스는 건드리지 않음) — actions1113.css 다음, looks 앞에
 // 그림 테마 글꼴(components/art/fonts.js)은 그 테마를 입힐 때만 받는다(11-21, themes.js applyTheme)
 import './looks/태양계.css'; // 그림 테마 셋의 모양 층(11-19 테마마다 새로) — nine.css 다음에
 import './looks/오선지.css';
@@ -30,13 +31,24 @@ import { applyText } from './prefs.js';
 
 // 지난번에 고른 테마를 첫 화면이 그려지기 전에 입힌다(메뉴 → 테마). 여기서는 기억하지 않는다(고를 때만 적음).
 applyTheme(currentTheme(), undefined, { save: false });
-applyText(); // '나'에서 고른 글자 크기
+applyText(); // '내 설정'에서 고른 글자 크기
 
-// 새 판이 올라간 뒤 옛 화면이 없어진 조각을 찾으면 한 번 새로 연다(11-21)
-window.addEventListener('vite:preloadError', () => window.location.reload());
-// 창이 뒤로 가 있는 동안은 계속 도는 꾸밈 움직임을 멈춘다(polish1121.css html[data-idle])
-window.addEventListener('blur', () => (document.documentElement.dataset.idle = ''));
-window.addEventListener('focus', () => delete document.documentElement.dataset.idle);
+// 새 판이 올라간 뒤 옛 화면이 없어진 조각을 찾으면 한 번 새로 연다(11-21). 오류는 막지 않는다(preventDefault) — 막으면 import가
+// undefined로 끝나 아래 오류 경계가 화면 전체를 바꾸고 가짜 오류를 보고한다. 부른 쪽(창)이 새 화면이 뜰 때까지 '불러오지 못했어요'를 보인다.
+// 끊겼을 때 · 메모 칸에 쓰던 글이 있을 때 · 다시 연 지 10초 안이면 새로 열지 않는다 — 부른 쪽이 [다시 불러오기]로 안내한다(쓰던 글 · 되풀이 새로 고침 막기)
+window.addEventListener('vite:preloadError', () => {
+  if (document.getElementById('memo-input')?.value.trim()) return;
+  try {
+    if (!navigator.onLine || Date.now() - Number(sessionStorage.getItem('tachyon_reload_at') || 0) < 10000) return;
+    sessionStorage.setItem('tachyon_reload_at', String(Date.now()));
+  } catch {
+    return; // 적어 둘 수 없으면 되풀이를 막을 수 없어 새로 열지 않는다
+  }
+  window.location.reload();
+});
+// 창이 안 보이는 동안(다른 탭 · 내린 창)은 계속 도는 꾸밈 움직임을 멈춘다(polish1121.css html[data-idle]). 초점만 옮긴 때(작은 메모 창 · 옆 창)는
+// 멈추지 않는다 — 그사이 본 창에 뜬 팝업 · 스낵바의 등장 움직임이 첫 장면(투명)에 멈추지 않게
+document.addEventListener('visibilitychange', () => (document.hidden ? (document.documentElement.dataset.idle = '') : delete document.documentElement.dataset.idle));
 
 // 화면 오류 자동 보고(서버 6_feedback → GitHub 이슈). 한 번 열었을 때 같은 메시지는 한 번만, 다 합쳐 5개까지.
 // 보내다 실패하면 다시 보내지 않는다(렌더마다 나는 오류가 요청을 쏟지 않게).
@@ -56,13 +68,38 @@ window.addEventListener('error', (e) => report(e.message, e.error?.stack));
 window.addEventListener('unhandledrejection', (e) => report(e.reason?.message || String(e.reason), e.reason?.stack));
 
 // 홈 화면에 추가한 앱이 빠르게 열리도록 화면 파일만 저장해 둔다(public/sw.js).
-// 개발 서버와, 나중에 Capacitor로 감싼 앱 안에서는 쓰지 않는다.
+// 개발 서버와 Capacitor 안드로이드 앱(app/) 안에서는 쓰지 않는다.
 if ('serviceWorker' in navigator && import.meta.env.PROD && !window.Capacitor?.isNativePlatform?.()) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
 
+// 그리다 난 오류 하나에 화면 전체가 하얗게 되지 않게: 까닭 한 줄 + 다시 불러오기(Dashboard LoadFailed와 같은 말). 자동 보고는 여기서 보낸다
+class Boundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(err) {
+    report(err?.message || String(err), err?.stack);
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="boot">
+        <Logo height={30} />
+        <p role="alert">화면을 불러오지 못했어요. {navigator.onLine ? '' : '인터넷을 확인한 뒤 '}다시 불러와 주세요</p>
+        <button type="button" className="btn" onClick={() => window.location.reload()}>
+          다시 불러오기
+        </button>
+      </div>
+    );
+  }
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <Boundary>
+      <App />
+    </Boundary>
   </StrictMode>,
 );

@@ -6,57 +6,74 @@
 // 서버가 준 popup { title, date, time, end_time, place }의 모르는 칸('?')은 그대로 '?'로 보인다(앱 프롬프트 규칙).
 // 이름이나 날짜를 모르면 '저장' 대신 고치기 칸부터 연다(서버는 이름·날짜가 없으면 받지 않는다).
 // popup.from = 시각·장소를 가져온 내 일정 이름(알려 준다), popup.free = 빈 시간을 고른 시간대 말(알려 준다, popup.usual이면 메모가 아니라 AI가 고른 '보통 하는 때' — 11-15), popup.change = 옮길 일정(저장하면 그 일정은 달력에서 빠진다. 끌 수 있다).
-// popup.repeat = 매주 되풀이 메모({ until: 학기 끝 }). 켜 둔 채 저장하면 그날까지 주마다 넣는다. 끌 수 있다.
+// popup.repeat = 매주 되풀이 메모({ until: 학기 끝, term: false면 학기 끝이 아니라 6주 뒤 }). 켜 둔 채 저장하면 그날까지 주마다 넣는다. 끌 수 있다.
 // popup.prep = 일정 전에 끝낼 할 일([{ title, minutes }], 11-14 '여행 전 항공권·숙박은 여행까지 할 일'). 켜 둔 채 저장하면 마감 = 일정 시작인 할 일로. 끌 수 있다.
 // popup.together = 주 달력의 다 같이 빈 시간 띠에서 잡은 모임이면 그 그룹 이름(11-13). 내 달력에만 넣는다고 알려 준다.
-// 리마인드(11-16 사람 "팝업에서 바로 리마인드 할지 말지"): 일정·할 일 모두 맨 아래 '리마인드' — 기본 꺼짐, 켜면 저장 때 remind(몇 분 전)를 같이 보낸다(RemindRow).
+// 리마인드(11-16 사람 "팝업에서 바로 리마인드 할지 말지"): 일정·할 일 모두 맨 아래 '리마인드' — 기본 꺼짐(옮길 일정에 걸어 둔 알림은 그 값), 켜면 저장 때 remind(몇 분 전)를 같이 보낸다(RemindRow).
 // popup.guessed = 사람이 안 썼는데 서버가 채운 칸 이름(AI b5fe7db: date · time · end_time · place) → 그 칸만 추천처럼 점선(사람 피드백 5, 모양은 디자인이 정하면 맞춘다).
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLift } from '../lift.js';
 import { dayEvents, daySlots, hm } from '../slots.js';
 import { minutesLabel, planLabel } from '../tasks.js';
-import { WEEKDAYS, dayStartKst, daysUntil, isDateOnly, kst, minuteOfDay, plusHourText, timeInput } from '../time.js';
+import { WEEKDAYS, dayStartKst, daysUntil, isDateOnly, kst, minuteOfDay, plusHourText, timeInput, toKstIso } from '../time.js';
 import EventForm, { formToPopup, popupToForm } from './EventForm.jsx';
 import RemindRow from './RemindRow.jsx';
 
+// '2026-11-11' → '11월 11일 (수)'
+function dayText(ymd) {
+  const [, m, d] = ymd.split('-').map(Number);
+  return `${m}월 ${d}일 (${WEEKDAYS[kst(dayStartKst(ymd)).wd]})`;
+}
+
+// 모르는 날짜 · 시각의 '?'는 이름 · 장소처럼 흐리게(show)
 function timeText(p) {
-  if (p.date === '?' || !p.date) return '?';
-  const [, m, d] = p.date.split('-').map(Number);
-  const wd = WEEKDAYS[kst(dayStartKst(p.date)).wd];
-  if (p.time === '?' || !p.time) return `${m}월 ${d}일 (${wd}) ?`;
+  if (p.date === '?' || !p.date) return show('?');
+  if (p.time === '?' || !p.time) return <>{dayText(p.date)} {show('?')}</>;
   // 끝을 모르면 1시간(11-13, 저장할 때도 서버가 +1시간). 끝 날짜가 다르면 그 날짜도(11-15 밤을 넘는 일정)
   const end = p.end_time === '?' || !p.end_time ? plusHourText(p.time, true) || '?' : p.end_time;
-  if (!p.end_date || p.end_date <= p.date) return `${m}월 ${d}일 (${wd}) ${p.time} ~ ${end}`;
-  const [, em, ed] = p.end_date.split('-').map(Number);
-  return `${m}월 ${d}일 (${wd}) ${p.time} ~ ${em}월 ${ed}일 (${WEEKDAYS[kst(dayStartKst(p.end_date)).wd]}) ${end}`;
+  if (!p.end_date || p.end_date <= p.date) return `${dayText(p.date)} ${p.time} ~ ${end}`;
+  return `${dayText(p.date)} ${p.time} ~ ${dayText(p.end_date)} ${end}`;
 }
 
 // 옮길 일정의 옛 날짜: "11월 11일 (수) 09:30"
 function whenText(start) {
-  const date = start.slice(0, 10);
-  const [, m, d] = date.split('-').map(Number);
-  return `${m}월 ${d}일 (${WEEKDAYS[kst(dayStartKst(date)).wd]})${isDateOnly(start) ? '' : ` ${timeInput(start)}`}`;
+  return `${dayText(start.slice(0, 10))}${isDateOnly(start) ? '' : ` ${timeInput(start)}`}`;
 }
 
 const show = (v) => (v && v !== '?' ? v : <span className="unknown">?</span>);
 
+// 고치기 칸이 열리면(처음부터 · '고치기'를 눌러) 첫 칸에 초점 — 누른 '고치기'가 사라져 초점이 body로 떨어지거나,
+// 막힌 '넣기' · '저장'의 autoFocus가 안 먹어 초점이 뒤에 남지 않게. ref라 작은 창 · 가운데 창 팝업도 그 창의 칸으로 간다
+function useEditFocus(editing, onEditing) {
+  const box = useRef(null);
+  useEffect(() => {
+    if (editing) box.current?.querySelector('input')?.focus();
+    onEditing?.(editing); // 처음 값도 알린다(MemoPopup onEditing)
+  }, [editing]);
+  return box;
+}
+
 // 할 일 마감 글: '11월 13일 (금) 23:59까지' · 시각을 모르면 '11월 13일 (금)까지' · 없으면 '없음'
 function dueText(p) {
   if (!p.date || p.date === '?') return '없음';
-  const [, m, d] = p.date.split('-').map(Number);
-  const wd = WEEKDAYS[kst(dayStartKst(p.date)).wd];
-  return `${m}월 ${d}일 (${wd})${p.time && p.time !== '?' ? ` ${p.time}` : ''}까지`;
+  return `${dayText(p.date)}${p.time && p.time !== '?' ? ` ${p.time}` : ''}까지`;
 }
 
-// 할 일마다 '예상 1시간 · 추천 14:00–15:00'. 오늘 화면처럼 열린 할 일 6개 뒤에 이어서 넣어 본다.
+// 할 일마다 '예상 1시간 · 추천 14:00–15:00'. 오늘 화면에 보이는 할 일(plan.tasks, 6개까지) 뒤에 이어서 넣어 본다 — 오늘 화면(TodayView)과 같은 셈:
+// 오늘 정한 자리(plan.fixed, '이 시간에 넣기')는 비키고, 정한 것 · 다른 날 하기로 한 것(plan.plans)은 자리를 잡지 않는다.
 // 메모에 하기로 한 날·때를 썼으면(popup.plan = when, 11-15 사람 "월요일 오전에 … 추천 시간대가 오전이 아닌 것 같은데")
 // 그날의 일정을 비켜 그때(when.from~to)에서 먼저: '추천 내일 9:00–9:15'. 그날이 오늘이 아니면 열린 할 일은 앞에 두지 않는다
 export function planText(items, plan, when) {
   const day = when ? dayStartKst(when.date) : plan?.today;
   const today = !when || (plan && daysUntil(day, plan.now) === 0);
-  const shown = plan && today ? plan.tasks.slice(0, 6) : [];
-  const window = when && when.from != null ? [when.from, when.to] : undefined;
-  const slots = plan ? daySlots([...shown, ...items.map((t) => ({ minutes: t.minutes, ready: 1, window }))], dayEvents(plan.events, day), today ? minuteOfDay(plan.now) : 0).slice(shown.length) : [];
+  const { fixed = {}, plans = {} } = plan ?? {};
+  const todayKey = plan ? toKstIso(plan.now).slice(0, 10) : '';
+  const later = (t) => plans[t.id]?.date > todayKey; // 다른 날 하기로 한 것
+  const windowOf = (t) => (plans[t.id]?.date === todayKey && plans[t.id].from != null ? [plans[t.id].from, plans[t.id].to] : undefined);
+  const shown = plan && today ? plan.tasks.slice(0, 6).map((t) => (fixed[t.id] || later(t) ? { ...t, minutes: 0 } : { ...t, window: windowOf(t) })) : [];
+  const busy = plan ? [...dayEvents(plan.events, day), ...(today ? Object.values(fixed) : [])] : [];
+  const span = when && when.from != null ? [when.from, when.to] : undefined;
+  const slots = plan ? daySlots([...shown, ...items.map((t) => ({ minutes: t.minutes, ready: 1, window: span }))], busy, today ? minuteOfDay(plan.now) : 0).slice(shown.length) : [];
   const name = when && !today ? `${planLabel({ date: when.date }, plan?.now)} ` : '';
   return items.map((t, i) => {
     const time = t.minutes ? `예상 ${minutesLabel(t.minutes).replace('약 ', '')}` : '예상 시간 ?';
@@ -65,8 +82,9 @@ export function planText(items, plan, when) {
   });
 }
 
-function TaskPopup({ popup, plan, busy, onSave, onCancel }) {
+function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing }) {
   const [editing, setEditing] = useState(popup.title === '?');
+  const box = useEditFocus(editing, onEditing);
   const [lifted, onFocus] = useLift(); // 폰: 글자판 뜨는 칸에 초점이 가면 위로(날짜 · 시각 칸은 그대로, lift.js)
   const [form, setForm] = useState(() => ({
     titles: [popup.title === '?' ? '' : popup.title, ...(popup.also ?? []).map((t) => t.title)],
@@ -84,8 +102,8 @@ function TaskPopup({ popup, plan, busy, onSave, onCancel }) {
     return { kind: 'task', title: first?.title || '?', minutes: first?.minutes ?? null, also, date: f.date || '?', time: f.date && f.time ? f.time : '?', remind };
   };
   return (
-    <div className={lifted ? 'popup front lifted' : 'popup front'} onFocus={onFocus} role="dialog" aria-modal="true" aria-label="할 일로 넣을까요?">
-      <p className="popup-title">{editing ? '고쳐서 할 일로' : items.length > 1 ? `할 일 ${items.length}개로 넣을까요?` : '할 일로 넣을까요?'}</p>
+    <div ref={box} className={lifted ? 'popup front lifted' : 'popup front'} onFocus={onFocus} role="dialog" aria-modal="true" aria-labelledby="memo-popup-title">
+      <p className="popup-title" id="memo-popup-title">{editing ? '고쳐서 할 일로' : items.length > 1 ? `할 일 ${items.length}개로 넣을까요?` : '할 일로 넣을까요?'}</p>
       {editing ? (
         <div className="form-grid">
           {form.titles.map((title, i) => (
@@ -116,11 +134,18 @@ function TaskPopup({ popup, plan, busy, onSave, onCancel }) {
               </dd>
             </div>
           ))}
-          <dt>마감</dt>
-          <dd className="num">{dueText(popup)}</dd>
+          <div className="popup-task">
+            <dt>마감</dt>
+            <dd className="num">{dueText(popup)}</dd>
+          </div>
         </dl>
       )}
       <RemindRow value={remind} onChange={setRemind} task noDue={editing ? !form.date : !popup.date || popup.date === '?'} />
+      {error && (
+        <p className="error" role="alert" style={{ marginTop: 6 }}>
+          {error}
+        </p>
+      )}
       <div className="popup-actions">
         <button
           type="button"
@@ -132,7 +157,7 @@ function TaskPopup({ popup, plan, busy, onSave, onCancel }) {
           넣기
         </button>
         {!editing && (
-          <button type="button" className="btn-text" onClick={() => setEditing(true)}>
+          <button type="button" className="btn-text" disabled={busy} onClick={() => setEditing(true)}>
             고치기
           </button>
         )}
@@ -144,13 +169,17 @@ function TaskPopup({ popup, plan, busy, onSave, onCancel }) {
   );
 }
 
-export default function MemoPopup({ popup, plan, busy, onSave, onCancel }) {
-  if (popup.kind === 'task') return <TaskPopup popup={popup} plan={plan} busy={busy} onSave={onSave} onCancel={onCancel} />;
-  return <EventPopup popup={popup} busy={busy} onSave={onSave} onCancel={onCancel} />;
+// error = 이 메모의 저장 실패 글(Dashboard, 없으면 null) — 작은 창 · 가운데 창엔 스낵바가 없어 팝업 안에 보인다
+// onEditing(on) = 고치기 칸이 열렸는지(Dashboard: 그동안은 막을 눌러도 닫지 않는다 — 고친 값을 잃지 않게)
+export default function MemoPopup({ popup, plan, busy, error = null, onSave, onCancel, onEditing }) {
+  if (popup.kind === 'task') return <TaskPopup popup={popup} plan={plan} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} />;
+  return <EventPopup popup={popup} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} />;
 }
 
-function EventPopup({ popup, busy, onSave, onCancel }) {
-  const [editing, setEditing] = useState(false);
+function EventPopup({ popup, busy, error, onSave, onCancel, onEditing }) {
+  const canSaveAsIs = popup.title !== '?' && popup.date !== '?';
+  const [editing, setEditing] = useState(!canSaveAsIs); // 이름이나 날짜를 모르면 고치기 칸부터(머리 주석 · TaskPopup과 같게)
+  const box = useEditFocus(editing, onEditing);
   const [lifted, onFocus] = useLift(); // 폰: 글자판 뜨는 칸에 초점이 가면 위로(날짜 · 시각 칸은 그대로, lift.js)
   const [form, setForm] = useState(() => popupToForm(popup));
   const [move, setMove] = useState(Boolean(popup.change));
@@ -158,16 +187,15 @@ function EventPopup({ popup, busy, onSave, onCancel }) {
   const [weekly, setWeekly] = useState(Boolean(popup.repeat));
   const prep = Array.isArray(popup.prep) ? popup.prep : [];
   const [withPrep, setWithPrep] = useState(prep.length > 0);
-  const [remind, setRemind] = useState(null);
+  const [remind, setRemind] = useState(popup.change?.remind ?? null); // 옮길 일정에 걸어 둔 알림은 따라온다(서버가 change.remind를 주면)
   const plus = (f) => ({ ...(withPrep ? { ...f, prep } : f), remind });
-  const canSaveAsIs = popup.title !== '?' && popup.date !== '?';
   const formReady = form.title.trim() && form.date;
   const guess = new Set(Array.isArray(popup.guessed) ? popup.guessed : []);
-  const fields = ({ title, date, time, end_time, place }) => ({ title, date, time, end_time, place });
+  const fields = ({ title, date, time, end_time, end_date, place }) => ({ title, date, time, end_time, end_date, place });
 
   return (
-    <div className={lifted ? 'popup front lifted' : 'popup front'} onFocus={onFocus} role="dialog" aria-modal="true" aria-label="일정으로 저장할까요?">
-      <p className="popup-title">{editing ? '고쳐서 저장' : '이대로 저장할까요?'}</p>
+    <div ref={box} className={lifted ? 'popup front lifted' : 'popup front'} onFocus={onFocus} role="dialog" aria-modal="true" aria-labelledby="memo-popup-title">
+      <p className="popup-title" id="memo-popup-title">{editing ? '고쳐서 저장' : '이대로 저장할까요?'}</p>
       {editing ? (
         <EventForm form={form} onChange={setForm} idPrefix="popup" />
       ) : (
@@ -183,7 +211,7 @@ function EventPopup({ popup, busy, onSave, onCancel }) {
           {guess.size > 0 && !popup.free && !popup.from && <p className="hint" style={{ marginTop: 6 }}>점선 칸은 적지 않아서 채워 본 거예요. 다르면 고치기를 눌러요.</p>}
           {popup.time === '?' && popup.date !== '?' && <p className="hint" style={{ marginTop: 6 }}>시각을 모르면 하루 종일 일정으로 넣어요.</p>}
           {popup.free && <p className="hint" style={{ marginTop: 6 }}>{popup.usual ? `보통 ${popup.free}에 하는 일이라 ${popup.free}의` : `‘${popup.free}’에서`} 비어 있는 시간으로 골랐어요. 바꾸려면 고치기를 눌러요.</p>}
-          {popup.together && <p className="hint" style={{ marginTop: 6 }}>‘{popup.together}’ 모두가 비어 있는 시간이에요. 내 달력에 넣어요 — 멤버에게는 따로 알려 주세요.</p>}
+          {popup.together && <p className="hint" style={{ marginTop: 6 }}>‘{popup.together}’ 다 같이 빈 시간이에요. 내 달력에 넣어요 — 멤버에게는 따로 알려 주세요.</p>}
           {popup.from && <p className="hint" style={{ marginTop: 6 }}>시간은 내 일정 ‘{popup.from}’에서 가져왔어요.</p>}
         </>
       )}
@@ -191,7 +219,7 @@ function EventPopup({ popup, busy, onSave, onCancel }) {
         <label className="hint popup-move">
           <input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} />
           <span>
-            ‘{popup.change.title}’({whenText(popup.change.start)})을 이 날짜로 옮겨요. 끄면 새 일정으로 넣어요.
+            ‘{popup.change.title}’({whenText(popup.change.start)}) 일정을 이 날짜로 옮겨요. 끄면 새 일정으로 넣어요.
           </span>
         </label>
       )}
@@ -199,7 +227,7 @@ function EventPopup({ popup, busy, onSave, onCancel }) {
         <label className="hint popup-move">
           <input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} />
           <span>
-            매주 같은 요일·시간으로 {Number(popup.repeat.until.slice(5, 7))}월 {Number(popup.repeat.until.slice(8))}일(학기 끝)까지 넣어요. 끄면 이날 하루만 넣어요.
+            매주 같은 요일·시간으로 {Number(popup.repeat.until.slice(5, 7))}월 {Number(popup.repeat.until.slice(8))}일{popup.repeat.term === false ? '' : '(학기 끝)'}까지 넣어요. 끄면 이날 하루만 넣어요.
           </span>
         </label>
       )}
@@ -212,22 +240,23 @@ function EventPopup({ popup, busy, onSave, onCancel }) {
         </label>
       )}
       <RemindRow value={remind} onChange={setRemind} allDay={editing ? !form.start : !popup.time || popup.time === '?'} />
+      {error && (
+        <p className="error" role="alert" style={{ marginTop: 6 }}>
+          {error}
+        </p>
+      )}
       <div className="popup-actions">
         <button
           type="button"
           className="btn"
           autoFocus
           disabled={busy || (editing && !formReady)}
-          onClick={() => {
-            if (editing) onSave(plus(formToPopup(form)), changeId, weekly);
-            else if (canSaveAsIs) onSave(plus(fields(popup)), changeId, weekly);
-            else setEditing(true);
-          }}
+          onClick={() => onSave(plus(editing ? formToPopup(form) : fields(popup)), changeId, weekly)}
         >
           저장
         </button>
         {!editing && (
-          <button type="button" className="btn-text" onClick={() => setEditing(true)}>
+          <button type="button" className="btn-text" disabled={busy} onClick={() => setEditing(true)}>
             고치기
           </button>
         )}

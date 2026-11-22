@@ -35,13 +35,13 @@ dialog.sheet .field .seg button { min-height: 40px; font-size: 14px; }
 /* 달력(사람 피드백 17 · 결정 '달력에서 넣기' · '주간 달력'): 큰 주 | 월 단추, + 일정 · + 할 일, 날짜 숫자를 감싸는 밀도 고리 */
 .cal-controls .segmented button { min-width: 56px; min-height: 40px; font-size: 15px; font-weight: 700; }
 .cal-add { white-space: nowrap; }
-.cal-days .cal-day { display: block; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: var(--r-btn); }
-.cal-days .cal-day:hover .dn { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.cal-days .cal-day { min-width: 0; font: inherit; } /* 나머지 모양은 calendar1120.css */
+html:not([data-theme]) .cal-days .cal-day:hover .dn { box-shadow: inset 0 0 0 1px var(--line-strong); } /* 바우하우스만 — 다섯 테마는 제 hover(polish1121 ②) */
 .cal-days .dn-ring { position: relative; display: grid; place-items: center; width: 36px; height: 36px; margin: 2px auto 0; }
 .cal-days .dn-ring .dring, .cal-days .dn-ring .dring-empty { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; }
 .cal-days .dn-ring .dring circle { stroke-width: 3.5; }
 .cal-days .dn-ring .dring.over .track { stroke-width: 4.5; }
-.cal-days .dn-ring .dn { position: relative; width: 22px; height: 22px; border-radius: 50%; font-size: 13px; }
+.cal-days .dn-ring .dn { position: relative; border-radius: 50%; }
 /* 폰: 주 | 월을 첫 줄 맨 앞에, 같이 · + 일정 · + 할 일은 다음 줄로 */
 @media (max-width: 899.98px) {
   .subbar:has(.cal-controls) > .date, .subbar:has(.cal-controls) > .grow { display: none; }
@@ -51,7 +51,6 @@ dialog.sheet .field .seg button { min-height: 40px; font-size: 14px; }
 
 /* 하루 고리 바깥 점 = 정리 안 된 메모(피드백 16 · 결정 '하루 고리'): 고리는 보기만, 정리는 밑 글 단추로 */
 .ring .loose circle { fill: var(--text2); stroke: var(--card); stroke-width: 1.5; }
-.ring.particles .loose circle { fill: var(--heading); filter: drop-shadow(0 0 3px var(--accent)); }
 .ring-card { position: relative; }
 .ring-card > .loose-btn { position: absolute; top: 8px; left: 8px; z-index: 1; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .key-loose { width: 7px; height: 7px; border-radius: 50%; background: var(--text2); flex: none; }
@@ -69,5 +68,5 @@ dialog.sheet .field .seg button { min-height: 40px; font-size: 14px; }
 dialog.sheet .menu-list button .inbox-sub { margin-top: 2px; }
 
 /* 오늘 일정의 한 시간 이하 칸: 장소를 이름 옆 한 줄로(둘째 줄이 잘리던 것, 컨셉 11-13 01:29) */
-.day .ev.short { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day .ev.short { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* block: 뒤 층의 flex(feedback1114)면 장소가 다음 줄로 가고 …도 안 된다 */
 .day .ev.short .place { display: inline; margin-left: 6px; opacity: 0.8; }

@@ -2,7 +2,7 @@
 // 글자 크기(11-14 피드백 "폰트 크게, 근데 레이아웃 안 깨지게"): 화면 전체를 같은 비율로 키운다(CSS zoom) — 글자만 키우면 칸이 넘친다.
 // 일어나는 시각 = 하루 고리의 잠 구간과 '넣어 본 자리'가 시작하는 시각(slots.js WAKE), 집중 길이 = 할 일 집중 타이머, 첫 화면 = 앱을 열 때 쪽.
 const KEY = 'tachyon_prefs';
-export const PREF_DEFAULT = { wake: 7, focus: 25, first: 'today', text: 1 };
+const PREF_DEFAULT = { wake: 7, focus: 25, first: 'today', text: 1 };
 export const WAKES = [5, 6, 7, 8, 9, 10];
 export const FOCUSES = [15, 25, 50];
 export const TEXTS = [

@@ -25,13 +25,15 @@ html[data-theme='태양계'] :is(.side-nav, .tabs) .count { background: transpar
 /* ── 머리 줄: 별 표 + 가는 함렛 날짜, 단추는 금빛 테 알약 */
 html[data-theme='태양계'] .shell .topbar { border-bottom: 0; }
 html[data-theme='태양계'] :is(.shell .topbar, .subbar) .date { font-size: 23px; font-weight: 300; letter-spacing: 0.03em; color: var(--heading); text-shadow: 0 0 18px rgb(255 190 80 / 0.35); }
-html[data-theme='태양계'] .shell .topbar .date::before { content: '✦'; margin-right: 12px; font-size: 13px; color: var(--gold); vertical-align: 3px; text-shadow: 0 0 10px #ffcf5a; }
+html[data-theme='태양계'] .shell .topbar .date::before { content: '✦'; content: '✦' / ''; margin-right: 12px; font-size: 13px; color: var(--gold); vertical-align: 3px; text-shadow: 0 0 10px #ffcf5a; }
 html[data-theme='태양계'] .btn-text { color: var(--gold); letter-spacing: 0.03em; }
+html[data-theme='태양계'] .btn-text.quiet { color: var(--text2); }
+html[data-theme='태양계'] .btn-text.danger { color: var(--danger); }
 html[data-theme='태양계'] .btn-text:hover { background: rgb(242 196 107 / 0.1); }
 html[data-theme='태양계'] .icon-btn { color: var(--gold); border-radius: 50%; }
 html[data-theme='태양계'] .icon-btn:hover { background: rgb(242 196 107 / 0.1); }
-html[data-theme='태양계'] .segmented { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); border-radius: 999px; }
-html[data-theme='태양계'] .segmented button { border-radius: 999px; color: var(--text2); }
+html[data-theme='태양계'] .segmented { background: transparent; box-shadow: inset 0 0 0 1px var(--hair); }
+html[data-theme='태양계'] .segmented button { color: var(--text2); }
 html[data-theme='태양계'] .segmented button[aria-pressed='true'] { background: rgb(242 196 107 / 0.16); color: var(--gold-hi); border-color: transparent; box-shadow: inset 0 0 0 1px rgb(242 196 107 / 0.55), 0 0 14px rgb(255 190 80 / 0.25); }
 html[data-theme='태양계'] .btn:not(:disabled) { box-shadow: 0 0 20px rgb(255 170 50 / 0.35); }
 html[data-theme='태양계'] .tabs { border-bottom: 1px solid var(--hair-dim); }
@@ -39,13 +41,15 @@ html[data-theme='태양계'] .tabs button[aria-current='page'] { color: var(--go
 
 /* ── 칸: 별이 비치는 얇은 계기판, 네 모서리에 금빛 눈금 */
 html[data-theme='태양계'] .card {
-  border: 1px solid var(--hair-dim); border-radius: 2px; background-origin: border-box; box-shadow: 0 24px 60px rgb(0 0 0 / 0.35); /* 11-19 렉: 뒤 흐림(backdrop-filter)을 뺌 — 별이 반짝일 때마다 칸 전체를 매 장면 다시 흐렸다. 대신 판을 조금 더 짙게 */
+  border: 1px solid var(--hair-dim); box-shadow: 0 24px 60px rgb(0 0 0 / 0.35); /* 11-19 렉: 뒤 흐림(backdrop-filter)을 뺌 — 별이 반짝일 때마다 칸 전체를 매 장면 다시 흐렸다. 대신 판을 조금 더 짙게 */
   background:
     var(--tick) top left / 14px 1px no-repeat, var(--tick) top left / 1px 14px no-repeat, var(--tick) top right / 14px 1px no-repeat, var(--tick) top right / 1px 14px no-repeat,
     var(--tick) bottom left / 14px 1px no-repeat, var(--tick) bottom left / 1px 14px no-repeat, var(--tick) bottom right / 14px 1px no-repeat, var(--tick) bottom right / 1px 14px no-repeat,
     var(--plate);
+  background-origin: border-box; /* 눈금이 테 위 모서리에(background 뒤에 둬야 살아남는다) */
 }
 html[data-theme='태양계'] .card-title { display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; letter-spacing: 0.22em; white-space: nowrap; color: var(--gold); text-shadow: 0 0 12px rgb(255 190 80 / 0.35); }
+html[data-theme='태양계'] .t-panel .card-title { white-space: normal; } /* 같이 화면 제목 = 사람이 지은 모임 · 약속 이름이라 길면 줄을 바꾼다 */
 html[data-theme='태양계'] .card-title::before { content: ''; flex: none; width: 6px; height: 6px; margin-right: 12px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px #070b1c, 0 0 0 4px rgb(242 196 107 / 0.5), 0 0 10px rgb(255 190 80 / 0.7); }
 html[data-theme='태양계'] .tasks-head .btn-text { padding: 0 8px; white-space: nowrap; }
 html[data-theme='태양계'] .tasks-head { margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--hair-dim); }
@@ -90,13 +94,13 @@ html[data-theme='태양계'] .memo-log .bubble { background: linear-gradient(135
 html[data-theme='태양계'] .memo-log .bubble.on { border-color: var(--gold); box-shadow: 0 0 14px rgb(255 190 80 / 0.35); }
 
 /* ── 적기 칸: 관제실 알약, 보내기 = 해 */
-html[data-theme='태양계'] .composer form { padding-left: 8px; background: linear-gradient(90deg, rgb(10 16 40 / 0.88), rgb(14 20 50 / 0.78)); border: 1px solid var(--hair); border-radius: 999px; box-shadow: 0 0 0 5px rgb(242 196 107 / 0.04), 0 12px 40px rgb(0 0 0 / 0.5), 0 0 30px rgb(255 170 50 / 0.1); }
+html[data-theme='태양계'] .composer form { padding-left: 8px; background: linear-gradient(90deg, rgb(10 16 40 / 0.88), rgb(14 20 50 / 0.78)); border: 1px solid var(--hair); box-shadow: 0 0 0 5px rgb(242 196 107 / 0.04), 0 12px 40px rgb(0 0 0 / 0.5), 0 0 30px rgb(255 170 50 / 0.1); }
 html[data-theme='태양계'] .composer form:focus-within { border-color: rgb(242 196 107 / 0.6); box-shadow: 0 0 0 5px rgb(242 196 107 / 0.07), 0 12px 40px rgb(0 0 0 / 0.5), 0 0 36px rgb(255 170 50 / 0.22); }
 html[data-theme='태양계'] .composer .send { width: 40px; height: 40px; margin-right: 4px; border-radius: 50%; }
-html[data-theme='태양계'] .composer .send:not(:disabled) { background: var(--sun); color: #2a1600; box-shadow: 0 0 18px rgb(255 180 60 / 0.6); }
+html[data-theme='태양계'] :is(.composer, .float-memo) .send:not(:disabled) { background: var(--sun); color: var(--on-accent); box-shadow: 0 0 18px rgb(255 180 60 / 0.6); }
 
 /* ── 고리 밑 표시(행성 모양) */
-html[data-theme='태양계'] .key-dot { background: radial-gradient(circle at 35% 30%, #f8dcae, #c98b4c 50%, #2c1608); }
-html[data-theme='태양계'] .key-sq { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #cfe4ff, #3d74d9 50%, #08173a); box-shadow: none; }
-html[data-theme='태양계'] .key-tri { clip-path: none; width: 10px; border-radius: 50%; background: none; box-shadow: inset -4px 2px 0 0 #e3e8f4; }
-html[data-theme='태양계'] .key-tri::after { display: none; }
+html[data-theme='태양계'] .key-face { width: 10px; height: 10px; border-radius: 50%; }
+html[data-theme='태양계'] .key-face.timetable { background: radial-gradient(circle at 35% 30%, #f8dcae, #c98b4c 50%, #2c1608); }
+html[data-theme='태양계'] .key-face.ics { background: radial-gradient(circle at 35% 30%, #cfe4ff, #3d74d9 50%, #08173a); }
+html[data-theme='태양계'] .key-face.slot { background: none; box-shadow: inset -4px 2px 0 0 #e3e8f4; }

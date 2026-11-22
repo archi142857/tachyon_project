@@ -1,4 +1,4 @@
-// 할 일 표시 도우미. 진짜 순서(여유 적은 순)와 몰린 주 경고는 서버(AI 세션 4_night.js, /api/briefing/rank)가 준다.
+// 할 일 표시 도우미. 진짜 순서(여유 적은 순)와 몰린 주 경고는 서버가 준다(GET /api/tasks — 7_items.js가 4_night.js rankTasks · crowdedWarning을 씀).
 // 여기 topThree·dueThisWeek는 예시 모드에서만 쓰는 1단계 규칙(마감 가까운 순, 이번 주 마감 수)이다.
 import { addDays, dayStartKst, daysUntil, shortDate } from './time.js';
 
@@ -7,7 +7,6 @@ export const CROWDED = 4; // 한 주에 마감이 이만큼 이상이면 '몰림
 export function topThree(tasks, n = 3) {
   return tasks
     .filter((t) => !t.done)
-    .slice()
     .sort((a, b) => (a.due ? Date.parse(a.due) : Infinity) - (b.due ? Date.parse(b.due) : Infinity))
     .slice(0, n);
 }

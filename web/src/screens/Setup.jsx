@@ -9,84 +9,187 @@
 // 저장하지 못한 칸(saved: false)은 주소를 남겨 두고 까닭을 칸 아래에 그대로 보인다.
 // 원터치(11-20 사람 "달력 연동 · eTL 토큰 원터치로"): 주소 칸 위에 eTL 로그인으로 연결(EtlSheet — 토큰 + eTL 캘린더 주소)과
 // 구글 캘린더 연결(CalendarSheet GoogleSync — 구글 동의만). 아래 주소 칸은 그 밖의 캘린더 · 직접 넣을 때.
-import { useEffect, useState } from 'react';
-import { collectFeeds, getFeeds, markSetupSkipped, saveFeeds, saveProfile } from '../api.js';
-import { inApp, syncDevice } from '../native.js';
+import { useEffect, useRef, useState } from 'react';
+import { collectFeeds, gcalBackText, getFeeds, markSetupSkipped, saveFeeds, saveProfile } from '../api.js';
+import { BACK, GCAL_BACK, deviceLinked, inApp, stopDevice, syncDevice } from '../native.js';
 import DeleteAccount from '../components/DeleteAccount.jsx';
+import FeedbackSheet from '../components/FeedbackSheet.jsx';
 import TopBar from '../components/TopBar.jsx';
 import DeptPicker from '../components/DeptPicker.jsx';
 import NaverFeed from '../components/NaverFeed.jsx';
-import EtlSheet from '../components/EtlSheet.jsx';
+import EtlSheet, { oneTouchKind } from '../components/EtlSheet.jsx';
 import { GoogleSync } from '../components/CalendarSheet.jsx';
 import { FEEDS, detectFeed, entryOf, entryYears, feedResult, gradeOf, normalizeIcs, resultLine, unsavedErrors } from '../setup.js';
 
 const EMPTY = { etl: '', google: '', apple: '' };
 
-export default function Setup({ user, example, again, onDone, onDeleted }) {
+export default function Setup({ user, example, again, onDone, onDeleted, onLogout }) {
   const [dept, setDept] = useState(user.dept || '');
   const [entry, setEntry] = useState(entryOf(user.year)); // 학번(입학 연도)
-  const [step, setStep] = useState(again ? 'all' : 'me'); // 처음: 'me'(학과·학번) → 'feeds'(캘린더). 다시 열면 'all'
+  // 구글 동의 화면에서 돌아옴(/?gcal=…, GoogleSync가 페이지를 옮긴다): 첫 설정이면 캘린더 장을 다시 열고 결과를 한 줄로
+  const [gcal, setGcal] = useState(() => (again ? null : new URLSearchParams(window.location.search).get('gcal')));
+  const [gcalTurn, setGcalTurn] = useState(0); // 앱에서 구글 연결을 마치고 돌아올 때마다 하나씩 — 구글 칸(GoogleSync)을 새로 그려 연결 상태를 다시 읽게
+  const [step, setStep] = useState(again ? 'all' : gcal ? 'feeds' : 'me'); // 처음: 'me'(학과·학번) → 'feeds'(캘린더). 다시 열면 'all'
   const [profileSaved, setProfileSaved] = useState(false);
   const [urls, setUrls] = useState(EMPTY);
-  const [feeds, setFeeds] = useState([]);
+  const [feeds, setFeeds] = useState(null); // 연결 상태(GET /api/feeds). null = 받기 전 · 못 받음 → 칸 대신 한 줄
+  const [feedsError, setFeedsError] = useState(null);
   const [errors, setErrors] = useState({});
   const [lines, setLines] = useState({}); // 방금 저장·다시 받기 한 칸의 결과 한 줄
-  const [checked, setChecked] = useState(false); // 저장해서 받아 본 결과를 보이는 중
-  const [busy, setBusy] = useState(false);
+  // 하는 일: 'me'(학과·학번 저장) · 'paste' · 'save' · 'collect' · 'leave'(끝내는 중) · 'logout'(다른 계정으로) · 끊는 칸(etl …). 그 단추에만 '…하는 중', 다른 단추는 막는다
+  const [busy, setBusy] = useState(null);
+  const [feedback, setFeedback] = useState(false); // 의견 보내기 창
+  const [sent, setSent] = useState(null); // 의견 보내기 결과 한 줄
   const [editing, setEditing] = useState({}); // 연결된 캘린더의 '주소 바꾸기'를 누른 칸
   const [howOpen, setHowOpen] = useState({}); // 칸마다 '찾는 법'을 펼쳤는지
-  const feedOf = (kind) => feeds.find((f) => f.kind === kind);
+  const [naverTyped, setNaverTyped] = useState(false); // 네이버 칸에 쳐 두고 아직 '연결'을 안 누름(NaverFeed onTyped)
+  const [sure, setSure] = useState(null); // '한 번 더 누르면 끊어요'를 띄운 칸(네이버 · 구글 캘린더 연결 끊기와 같게)
+  const feedOf = (kind) => feeds?.find((f) => f.kind === kind);
 
+  // 연결 상태 받기(처음 열 때 · '다시 불러오기' · eTL 로그인 창을 닫은 뒤) → 받은 목록. 못 받으면 빈 칸 대신 까닭을 보인다
+  // (빈 칸이면 연결한 캘린더가 끊긴 것처럼 보인다). 그사이 저장 · 붙여넣기로 받은 새 목록은 덮지 않는다
+  function loadFeeds() {
+    const before = feeds;
+    setFeedsError(null);
+    return getFeeds().then(
+      (list) => {
+        setFeeds((now) => (now === before ? list : now));
+        return list;
+      },
+      (err) => {
+        setFeeds((now) => (now === before ? null : now));
+        setFeedsError(err.message || '연결 상태를 불러오지 못했어요. 잠시 후 다시 시도해 주세요');
+      },
+    );
+  }
   useEffect(() => {
-    getFeeds()
-      .then(setFeeds)
-      .catch(() => {});
+    loadFeeds();
   }, []);
 
-  const typed = FEEDS.some((f) => urls[f.key].trim());
+  // eTL 로그인 창을 닫은 뒤: 연결 상태를 다시 읽고, eTL 캘린더가 그 창에서 새로 연결됐으면 eTL 칸에 남은 옛 주소 · 오류 · 결과 줄을 지운다
+  // (안 지우면 연결됐는데도 실패한 주소 칸이 남고, 아래 '저장'이 그 주소를 다시 보낸다)
+  function afterEtl() {
+    const had = feedOf('etl')?.set;
+    loadFeeds().then((list) => {
+      if (had || !list?.find((f) => f.kind === 'etl')?.set) return;
+      setUrls((u) => ({ ...u, etl: '' }));
+      setErrors((e) => ({ ...e, etl: undefined }));
+      setLines((l) => ({ ...l, etl: undefined }));
+      setEditing((x) => ({ ...x, etl: false }));
+    });
+  }
+
+  // 구글에서 돌아온 표시(?gcal=)는 한 번 읽었으면 주소에서 뺀다(Dashboard.jsx와 같이)
+  useEffect(() => {
+    if (!gcal) return;
+    const params = new URLSearchParams(window.location.search);
+    params.delete('gcal');
+    window.history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
+  }, [gcal]);
+
+  // 앱: 폰 브라우저에서 구글 연결을 마치고 돌아오면(native.js GCAL_BACK) 화면을 새로 열지 않고 이 자리에서 결과를 보인다
+  // (새로 열면 쳐 둔 주소가 사라지고, 학과를 저장했거나 메뉴에서 연 화면은 대시보드로 가 버린다)
+  useEffect(() => {
+    const onGcal = (e) => {
+      e.preventDefault();
+      setGcal(e.detail);
+      setGcalTurn((n) => n + 1);
+    };
+    window.addEventListener(GCAL_BACK, onGcal);
+    return () => window.removeEventListener(GCAL_BACK, onGcal);
+  }, []);
+
+  // 웹: 첫 설정 캘린더 장에 있는 동안 적어 둔다 — 구글 동의 화면에서 돌아오면(/?gcal=) 학과를 저장했어도 App이 대시보드 대신
+  // 이 장을 다시 연다(App.jsx load가 읽고 지운다). 장을 떠나면 지운다(페이지를 옮길 때는 남는다)
+  useEffect(() => {
+    if (again || step !== 'feeds') return;
+    try {
+      sessionStorage.setItem('tachyon.setup-resume', '1');
+    } catch {
+      /* 저장이 막힌 브라우저면 지금처럼 대시보드로 */
+    }
+    return () => {
+      try {
+        sessionStorage.removeItem('tachyon.setup-resume');
+      } catch {
+        /* 위와 같음 */
+      }
+    };
+  }, [again, step]);
+
+  // 누른 단추가 사라지는 동작 뒤에는 초점을 옮긴다(그대로 두면 문서 맨 앞으로 떨어진다).
+  // 장이 바뀌면 그 장 제목으로, '주소 바꾸기' · '그대로 두기' · '연결 끊기' 뒤에는 그 칸 · 단추로(focusTo에 id를 적어 둔다)
+  const focusTo = useRef(null);
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (lastStep.current !== step) focusTo.current = step === 'me' ? 'setup-me' : 'setup-feeds';
+    lastStep.current = step;
+    if (focusTo.current) document.getElementById(focusTo.current)?.focus();
+    focusTo.current = null;
+  });
+
+  // 안드로이드 뒤로 단추(native.js listenBack — 열린 창은 먼저 닫힘): 첫 설정 둘째 장은 '이전'과 같게, 첫 장이면 앱을 내린다.
+  // 메뉴에서 다시 연 화면(again)의 '닫기'는 App.jsx가 받는다
+  useEffect(() => {
+    if (again || step !== 'feeds') return;
+    const onBack = (e) => {
+      e.preventDefault();
+      setErrors({}); // '이전'과 같이: 캘린더 장의 실패 글이 학과·학번 장에 뜨지 않게
+      setStep('me');
+    };
+    window.addEventListener(BACK, onBack);
+    return () => window.removeEventListener(BACK, onBack);
+  }, [again, step]);
+
+  const typed = naverTyped || FEEDS.some((f) => urls[f.key].trim());
   const failed = FEEDS.some((f) => errors[f.key]) || Object.values(lines).some((l) => l && !l.ok);
 
   // 서버 결과 → 칸마다 한 줄. 저장 못 한 칸은 오류로, 그 칸의 주소는 그대로 둔다.
   // raw(붙인 주소)를 주면 저장된 칸은 비우고 저장 못 한 칸만 남긴다. 다시 받기에서는 칸을 건드리지 않는다.
   function showResults(results, raw) {
     const bad = unsavedErrors(results);
-    setErrors(bad);
+    // 결과가 온 칸의 오류만 바꾼다(다른 칸 · 학과에 띄운 오류는 그대로). 지난 붙여넣기 · 저장 실패 글은 지운다
+    setErrors((e) => ({ ...e, paste: undefined, form: undefined, ...Object.fromEntries(results.map((r) => [r.kind, bad[r.kind]])) }));
     setLines((old) => {
-      const next = { ...old };
-      for (const r of results) next[r.kind] = r.kind in bad ? null : resultLine(r);
-      return next;
+      const out = { ...old };
+      for (const r of results) out[r.kind] = r.kind in bad ? null : resultLine(r);
+      return out;
     });
     if (raw) {
       // 결과가 온 칸만 건드린다(붙여넣기로 한 칸만 연결할 때 다른 칸에 쓰던 주소가 지워지지 않게)
       setUrls((old) => ({ ...old, ...Object.fromEntries(results.map((r) => [r.kind, r.kind in bad ? raw[r.kind] || '' : ''])) }));
       setEditing((old) => ({ ...old, ...Object.fromEntries(results.filter((r) => !(r.kind in bad)).map((r) => [r.kind, false])) }));
     }
-    setChecked(true);
   }
 
-  // 복사한 주소 붙여넣기: 클립보드 → 어느 캘린더인지 알아냄 → 바로 저장하고 받아 본다. 붙인 글은 화면·기록에 남기지 않는다.
+  // 복사한 주소 붙여넣기: 클립보드 → 어느 캘린더인지 알아냄 → 바로 저장하고 받아 본다.
+  // 저장된 칸은 비우고, 저장 못 한 칸에만 붙인 주소를 남겨 고치게 한다(기록에는 남기지 않는다).
   async function paste() {
     let text;
     try {
       text = await navigator.clipboard.readText();
     } catch {
-      setErrors({ paste: '이 브라우저는 복사한 것을 바로 읽지 못해요. 아래 칸을 길게 눌러 붙여 넣고 ‘저장’을 눌러 주세요' });
+      setErrors((e) => ({ ...e, paste: '복사한 주소를 바로 읽지 못했어요. 아래 맞는 캘린더 칸에 직접 붙여 넣고 ‘저장’을 눌러 주세요' }));
       return;
     }
     const kind = detectFeed(text);
     if (!kind) {
-      setErrors({ paste: '복사한 것이 캘린더 주소가 아니에요. eTL·구글·애플 캘린더에서 주소를 복사한 뒤 다시 눌러 주세요' });
+      // 어느 캘린더인지는 알겠는데 주소 종류만 틀리면(구글 공개 주소 · http 주소 등) 그 칸의 까닭을 그대로 보인다
+      const host = /^\s*[a-z]+:\/\/([^/?#\s]+)/i.exec(text)?.[1] || '';
+      const near = host.endsWith('google.com') ? 'google' : host.endsWith('icloud.com') ? 'apple' : host.endsWith('snu.ac.kr') ? 'etl' : null;
+      setErrors((e) => ({ ...e, paste: (near && normalizeIcs(near, text).error) || '복사한 것이 캘린더 주소가 아니에요. eTL·구글·애플 캘린더에서 주소를 복사한 뒤 다시 눌러 주세요' }));
       return;
     }
-    setBusy(true);
+    setBusy('paste');
     try {
-      const { results, feeds: next } = await saveFeeds({ [kind]: normalizeIcs(kind, text).url });
-      setFeeds(next);
+      const { results, feeds: list } = await saveFeeds({ [kind]: normalizeIcs(kind, text).url });
+      setFeeds(list);
       showResults(results, { [kind]: text.trim() });
     } catch (err) {
-      setErrors({ form: err.message || '저장하지 못했어요. 잠시 후 다시 시도해 주세요' });
+      // 누른 단추 바로 밑에(카드 맨 아래 오류 자리는 폰에서 화면 밖이다)
+      setErrors((e) => ({ ...e, paste: err.message || '연결하지 못했어요. 잠시 후 다시 시도해 주세요' }));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -100,24 +203,28 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
     }
     const profile = step === 'all' ? checkProfile() : { wants: false };
     if (profile.error) errs.profile = profile.error;
+    // 네이버는 칸 안 '연결'로만 연결된다 — 쳐 둔 채 여기서 끝내면 말없이 사라지니 멈춘다
+    if (naverTyped) errs.form = '네이버 캘린더는 아직 연결되지 않았어요. 네이버 칸의 ‘연결’을 눌러 주세요';
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
-    setBusy(true);
+    setBusy(Object.keys(clean).length ? 'save' : 'me');
     try {
-      if (profile.wants) await saveProfile({ dept: dept.trim(), year: gradeOf(entry) });
+      // 메뉴에서 다시 열면 넣어 둔 학과·학번이 채워져 있다 — 안 바꿨으면 다시 보내지 않는다
+      const changed = dept.trim() !== (user.dept || '') || entry !== entryOf(user.year);
+      if (profile.wants && changed) await saveProfile({ dept: dept.trim(), year: gradeOf(entry) });
       else if (!again && !profileSaved) markSetupSkipped(user.id);
       if (!Object.keys(clean).length) {
         onDone();
         return;
       }
-      const { results, feeds: next } = await saveFeeds(clean);
-      setFeeds(next);
+      const { results, feeds: list } = await saveFeeds(clean);
+      setFeeds(list);
       showResults(results, urls);
     } catch (err) {
       setErrors({ form: err.message || '저장하지 못했어요. 잠시 후 다시 시도해 주세요' });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -140,7 +247,7 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
       setStep('feeds');
       return;
     }
-    setBusy(true);
+    setBusy('me');
     try {
       await saveProfile({ dept: dept.trim(), year: gradeOf(entry) });
       setProfileSaved(true);
@@ -148,54 +255,79 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
     } catch (err) {
       setErrors({ form: err.message || '저장하지 못했어요. 잠시 후 다시 시도해 주세요' });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function collect() {
-    setBusy(true);
+    setBusy('collect');
     try {
-      const { results, feeds: next } = await collectFeeds();
-      setFeeds(next);
+      const { results, feeds: list } = await collectFeeds();
+      setFeeds(list);
       showResults(results);
     } catch (err) {
-      setErrors({ form: err.message || '다시 받지 못했어요. 잠시 후 다시 시도해 주세요' });
+      setErrors((e) => ({ ...e, form: err.message || '다시 받지 못했어요. 잠시 후 다시 시도해 주세요' }));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
+  // 끊으면 서버가 그 캘린더에서 온 일정을, eTL이면 과제 할 일(끝낸 표시 포함)도 지운다 — eTL 토큰을 연결했으면 과제는 토큰 쪽이 맡아 남는다
+  // (worker/2_collect_ics.js removeFeedStatements). 첫 누름은 이 글을 칸 아래에 보이고, 한 번 더 누르면 끊는다
+  const goneText = (feed) =>
+    feed.key === 'etl' ? 'eTL에서 온 일정은 달력에서 빠져요. eTL 토큰을 연결하지 않았다면 과제도 할 일에서 빠지고 끝낸 표시도 지워져요.' : `${feed.label}에서 온 일정은 달력에서 빠져요.`;
   async function remove(kind) {
-    if (!window.confirm('이 캘린더 연결을 끊을까요? 다시 연결하려면 주소를 다시 복사해야 해요.')) return;
+    if (sure !== kind) {
+      setSure(kind);
+      return;
+    }
+    setSure(null);
+    setBusy(kind);
     try {
-      const { feeds: next } = await saveFeeds({ [kind]: null });
-      setFeeds(next);
+      const { feeds: list } = await saveFeeds({ [kind]: null });
+      focusTo.current = `feed-${kind}`; // 누른 '연결 끊기'가 사라지니 비워진 그 칸으로
+      setFeeds(list);
       setLines((l) => ({ ...l, [kind]: null }));
       setErrors((e) => ({ ...e, [kind]: undefined }));
     } catch (err) {
-      setErrors({ [kind]: err.message || '연결을 끊지 못했어요. 잠시 후 다시 시도해 주세요' });
+      // 실패는 연결됨 칸 안의 한 줄로(칸 오류로 넣으면 아직 연결된 칸이 빈 주소 칸으로 바뀌어 끊긴 것처럼 보인다)
+      setLines((l) => ({ ...l, [kind]: { ok: false, text: err.message || '연결을 끊지 못했어요. 잠시 후 다시 시도해 주세요' } }));
+    } finally {
+      setBusy(null);
     }
   }
 
-  function skip() {
+  // 끝내기(다음 · 건너뛰기 · 나중에 하기 · 닫기). 첫 설정에서 학과·학번을 안 넣었으면 건너뛴 것으로 적어 둔다 —
+  // 안 적으면 App이 첫 설정을 다시 열어 눌러도 그대로다. 첫 설정은 서버에 한 번 더 묻는 동안 단추를 막는다(못 넘어가면 다시 풀린다)
+  function finish() {
     if (!again && !profileSaved) markSetupSkipped(user.id);
-    onDone();
+    setBusy('leave');
+    Promise.resolve(onDone()).finally(() => setBusy(null));
   }
 
-  // 아래 버튼. 첫 설정: 저장 전 [건너뛰기][저장] → 받아 본 뒤 [다음](못 읽은 칸이 있으면 [그대로 두고 넘어가기]도)
+  // 다른 계정으로: 로그아웃하고 로그인 화면으로(App.jsx logout — 서버에 닿지 못하면 오류를 던져 이 화면에 남는다). 오류 글은 대시보드 메뉴 로그아웃과 같게
+  function switchAccount() {
+    setBusy('logout');
+    onLogout()
+      .catch((err) => setErrors({ account: err?.offline || err?.status === 503 ? err.message : '로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요' }))
+      .finally(() => setBusy(null));
+  }
+
+  // 아래 버튼. 첫 설정: 주소를 쳐 두었으면 [건너뛰기][저장], 아니면 [다음] 하나. 못 읽은 칸이 있으면 끝내기 이름이 [나중에 하기]
   // 메뉴에서 다시 열면 늘 [닫기][저장]
-  const saveButton = { label: busy ? '받아 보는 중…' : '저장', onClick: save };
-  const primary = again || typed || !checked ? saveButton : { label: '다음', onClick: onDone };
-  const secondary = again ? { label: '닫기', onClick: onDone } : !checked ? { label: '건너뛰기', onClick: skip } : failed ? { label: '나중에 하기', onClick: onDone } : null;
-  const anySaved = feeds.some((f) => f.set);
+  const saveButton = { label: busy === 'save' ? '받아 보는 중…' : busy === 'me' ? '저장하는 중…' : '저장', onClick: save };
+  const finishButton = { label: busy === 'leave' ? '여는 중…' : failed ? '나중에 하기' : typed ? '건너뛰기' : '다음', onClick: finish };
+  const primary = again || typed ? saveButton : finishButton;
+  const secondary = again ? { label: '닫기', onClick: finish } : typed ? finishButton : null;
+  const anySaved = feeds?.some((f) => f.set);
 
   const profileCard = (
     <section className="card" aria-labelledby="setup-me">
-      <h2 id="setup-me">학과·학번</h2>
-      {step === 'me' && <p className="setup-intro">어느 학과, 몇 학번인지 골라 주세요. 나중에 메뉴의 ‘캘린더 연결·학과’에서 바꿀 수 있어요.</p>}
+      <h2 id="setup-me" tabIndex={-1}>학과·학번</h2>
+      {step === 'me' && <p className="setup-intro">어느 학과, 몇 학번인지 골라 주세요. 나중에 메뉴의 ‘캘린더 가져오기 · 학과’에서 바꿀 수 있어요.</p>}
       <div className="field">
         <span>학과</span>
-        <DeptPicker value={dept} onChange={setDept} invalid={Boolean(errors.profile) && !dept.trim()} />
+        <DeptPicker value={dept} onChange={setDept} invalid={Boolean(errors.profile) && !dept.trim()} describedBy={errors.profile ? 'setup-profile-err' : undefined} />
       </div>
       <label className="field">
         <span>학번</span>
@@ -203,6 +335,7 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
           className="input"
           value={entry ?? ''}
           aria-invalid={errors.profile && !entry ? 'true' : undefined}
+          aria-describedby={errors.profile ? 'setup-profile-err' : undefined}
           onChange={(e) => setEntry(e.target.value ? Number(e.target.value) : null)}
         >
           <option value="">학번 고르기</option>
@@ -213,22 +346,63 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
           ))}
         </select>
       </label>
-      {errors.profile && <p className="error">{errors.profile}</p>}
+      {errors.profile && (
+        <p className="error" role="alert" id="setup-profile-err">
+          {errors.profile}
+        </p>
+      )}
     </section>
   );
 
-  // 처음 첫 장: 학과·학번만
+  // 의견 보내기(대시보드 메뉴와 같은 창): 첫 설정에서 막혀도 알릴 수 있게
+  const feedbackPart = (
+    <>
+      <button
+        type="button"
+        className="btn-text quiet"
+        style={{ justifySelf: 'start' }}
+        onClick={() => {
+          setSent(null);
+          setFeedback(true);
+        }}
+      >
+        의견 보내기
+      </button>
+      {sent && (
+        <p className="hint" role="status">
+          {sent}
+        </p>
+      )}
+      {feedback && <FeedbackSheet screen={again ? '캘린더 가져오기 · 학과' : `첫 설정 · ${step === 'me' ? '학과·학번' : '캘린더 연결'}`} onClose={() => setFeedback(false)} onSent={setSent} />}
+    </>
+  );
+
+  // 처음 첫 장: 학과·학번만. 맨 위에 들어온 구글 계정 — 학교 계정이 아니면 여기서 바로 바꾼다
   if (step === 'me')
     return (
       <>
         <TopBar example={example} />
         <main className="setup">
+          {!example && user.email && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 8px' }}>
+              <p className="hint">{user.email}로 로그인했어요</p>
+              <button type="button" className="btn-text quiet" disabled={busy !== null} onClick={switchAccount}>
+                {busy === 'logout' ? '로그아웃하는 중…' : '다른 계정으로'}
+              </button>
+            </div>
+          )}
+          {errors.account && (
+            <p className="error" role="alert">
+              {errors.account}
+            </p>
+          )}
           {profileCard}
-          {errors.form && <p className="error">{errors.form}</p>}
+          {errors.form && <p className="error" role="alert">{errors.form}</p>}
           <div className="actions">
             <button
               type="button"
               className="btn-text quiet"
+              disabled={busy !== null}
               onClick={() => {
                 setErrors({});
                 setStep('feeds');
@@ -236,10 +410,11 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
             >
               건너뛰기
             </button>
-            <button type="button" className="btn" disabled={busy} onClick={next}>
-              {busy ? '저장하는 중…' : '다음'}
+            <button type="button" className="btn" disabled={busy !== null} onClick={next}>
+              {busy === 'me' ? '저장하는 중…' : '다음'}
             </button>
           </div>
+          {feedbackPart}
         </main>
       </>
     );
@@ -252,28 +427,47 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
 
         <section className="card" aria-labelledby="setup-feeds">
           <div className="feeds-head">
-            <h2 id="setup-feeds">캘린더 연결</h2>
+            <h2 id="setup-feeds" tabIndex={-1}>캘린더 연결</h2>
             <span className="feeds-sub">쓰는 캘린더만 연결하면 돼요</span>
           </div>
-          {!example && <OneTouch onFeeds={setFeeds} />}
+          {gcal && (
+            <p className="hint" role="status">
+              {gcalBackText(gcal)}
+            </p>
+          )}
+          {!example && <OneTouch key={gcalTurn} onReload={afterEtl} />}
           {inApp() && !example && <PhoneCalendar />}
-          <button type="button" className="btn-line" disabled={busy} onClick={paste} aria-describedby="feeds-paste-how">
-            복사한 주소 붙여넣기
+          <button type="button" className="btn-line" disabled={busy !== null} onClick={paste} aria-describedby="feeds-paste-how">
+            {busy === 'paste' ? '연결하는 중…' : '복사한 주소 붙여넣기'}
           </button>
           <p className="hint" id="feeds-paste-how">
             주소를 복사해 두고 누르면 어느 캘린더인지 알아서 연결해요
           </p>
-          {errors.paste && <p className="error">{errors.paste}</p>}
-          {FEEDS.map((feed) => {
+          {errors.paste && <p className="error" role="alert">{errors.paste}</p>}
+          {!feeds &&
+            (feedsError ? (
+              <>
+                <p className="error" role="alert">
+                  {feedsError}
+                </p>
+                <button type="button" className="btn-text" style={{ justifySelf: 'start' }} onClick={loadFeeds}>
+                  다시 불러오기
+                </button>
+              </>
+            ) : (
+              <p className="hint">연결 상태를 불러오는 중…</p>
+            ))}
+          {feeds && FEEDS.map((feed) => {
             const saved = feedOf(feed.key);
             const line = lines[feed.key] !== undefined ? lines[feed.key] : feedResult(saved);
             // 이미 연결한 캘린더: 빈칸을 보이지 않는다(다시 넣어야 하는 것처럼 보여서). '주소 바꾸기'를 눌러야 칸이 열린다.
             if (saved?.set && !editing[feed.key] && !errors[feed.key])
               return (
-                <div className="feed" key={feed.key}>
+                <div className="feed" key={feed.key} role="group" aria-label={feed.label}>
                   <div className="feed-saved">
                     <span className="name">{feed.label}</span>
-                    <span className="tag ok">연결됨</span>
+                    {/* 더 이상 안 열리는 주소(stopped)는 대시보드처럼 '끊김' · '다시 붙이기' */}
+                    <span className={saved.stopped ? 'tag warn' : 'tag ok'}>{saved.stopped ? '끊김' : '연결됨'}</span>
                     <span className="addr">{saved.hint}</span>
                   </div>
                   {line && (
@@ -281,18 +475,33 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
                       {line.text}
                     </p>
                   )}
+                  {sure === feed.key && (
+                    <p className="hint" role="status">
+                      끊으면 {goneText(feed)} 다시 연결하려면 주소를 다시 복사해야 해요.
+                    </p>
+                  )}
                   <div className="feed-acts">
-                    <button type="button" className="btn-text quiet" onClick={() => setEditing({ ...editing, [feed.key]: true })}>
-                      주소 바꾸기
+                    <button
+                      type="button"
+                      id={`feed-${feed.key}-change`}
+                      className="btn-text quiet"
+                      disabled={busy !== null}
+                      onClick={() => {
+                        focusTo.current = `feed-${feed.key}`;
+                        setSure(null);
+                        setEditing({ ...editing, [feed.key]: true });
+                      }}
+                    >
+                      {saved.stopped ? '다시 붙이기' : '주소 바꾸기'}
                     </button>
-                    <button type="button" className="btn-text quiet" onClick={() => remove(feed.key)}>
-                      연결 끊기
+                    <button type="button" className="btn-text quiet" disabled={busy !== null} onClick={() => remove(feed.key)}>
+                      {busy === feed.key ? '끊는 중…' : sure === feed.key ? '한 번 더 누르면 끊어요' : '연결 끊기'}
                     </button>
                   </div>
                 </div>
               );
             return (
-              <div className="feed" key={feed.key}>
+              <div className="feed" key={feed.key} role="group" aria-label={feed.label}>
                 <div className="feed-head">
                   <label className="feed-name" htmlFor={`feed-${feed.key}`}>
                     {feed.label}
@@ -309,34 +518,48 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
                   autoComplete="off"
                   autoCapitalize="off"
                   spellCheck="false"
-                  placeholder={saved?.set ? `저장됨 · ${saved.hint}` : 'https:// 주소 붙여넣기'}
+                  placeholder={saved?.set ? `${saved.stopped ? '끊김' : '연결됨'} · ${saved.hint}` : 'https:// 주소 붙여넣기'}
                   value={urls[feed.key]}
+                  readOnly={busy !== null}
+                  enterKeyHint="done"
                   onChange={(e) => setUrls({ ...urls, [feed.key]: e.target.value })}
-                  aria-describedby={howOpen[feed.key] ? `feed-${feed.key}-how` : undefined}
+                  onKeyDown={(e) => {
+                    // Enter(폰 키보드의 완료 키) = 아래 '저장'. 빈칸이면 하지 않는다(첫 설정을 끝내 버리지 않게)
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing && busy === null && urls[feed.key].trim()) save();
+                  }}
+                  aria-describedby={[howOpen[feed.key] && `feed-${feed.key}-how`, errors[feed.key] && `feed-${feed.key}-err`].filter(Boolean).join(' ') || undefined}
                   aria-invalid={errors[feed.key] ? 'true' : undefined}
                 />
                 <div className="how-panel" id={`feed-${feed.key}-how`} hidden={!howOpen[feed.key]}>
                   <ol>
-                    {feed.steps.map((step) => (
-                      <li key={step}>{step}</li>
+                    {feed.steps.map((text) => (
+                      <li key={text}>{text}</li>
                     ))}
                   </ol>
                   {feed.open && (
-                    <a className="feed-open" href={feed.open} target="_blank" rel="noreferrer">
+                    <a className="feed-open" href={feed.open} target="_blank" rel="noreferrer" aria-label="주소 있는 곳 열기(새 창)">
                       주소 있는 곳 열기 ↗
                     </a>
                   )}
                 </div>
-                {errors[feed.key] && <p className="error">{errors[feed.key]}</p>}
+                {errors[feed.key] && (
+                  <p className="error" role="alert" id={`feed-${feed.key}-err`}>
+                    {errors[feed.key]}
+                  </p>
+                )}
                 {!errors[feed.key] && line && (
                   <p className={line.ok ? 'hint' : 'error'} role="status">
                     {line.text}
                   </p>
                 )}
                 {saved?.set && (
-                  <button type="button" className="btn-text quiet" style={{ justifySelf: 'start', height: 36, padding: '0 4px' }} onClick={() => {
+                  <button type="button" className="btn-text quiet" style={{ justifySelf: 'start' }} disabled={busy !== null} onClick={() => {
+                      // 연결됨 보기로 돌아간다: 이 칸에 띄운 오류 · 결과 줄도 지운다(오류가 남으면 칸이 안 닫힌다)
+                      focusTo.current = `feed-${feed.key}-change`;
                       setEditing({ ...editing, [feed.key]: false });
                       setUrls({ ...urls, [feed.key]: '' });
+                      setErrors({ ...errors, [feed.key]: undefined });
+                      setLines({ ...lines, [feed.key]: undefined });
                     }}
                   >
                     그대로 두기
@@ -345,31 +568,42 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
               </div>
             );
           })}
-          <NaverFeed saved={feedOf('naver')} line={lines.naver !== undefined ? lines.naver : feedResult(feedOf('naver'))} disabled={busy} onFeeds={setFeeds} />
+          {/* 네이버 칸의 연결 · 끊기 결과도 다시 받기 결과와 한 곳(lines)에 — 칸 안에 따로 들면 다시 받기 결과를 가린다 */}
+          {feeds && <NaverFeed saved={feedOf('naver')} line={lines.naver !== undefined ? lines.naver : feedResult(feedOf('naver'))} onLine={(l) => setLines((o) => ({ ...o, naver: l }))} disabled={busy !== null} onFeeds={setFeeds} onTyped={setNaverTyped} />}
           {anySaved && (
-            <button type="button" className="btn-text" style={{ justifySelf: 'start' }} disabled={busy} onClick={collect}>
-              지금 다시 받기
+            <button type="button" className="btn-text" style={{ justifySelf: 'start' }} disabled={busy !== null} onClick={collect}>
+              {busy === 'collect' ? '받는 중…' : '지금 다시 받기'}
             </button>
           )}
           <p className="feeds-note">이 주소를 아는 사람은 누구나 그 일정을 볼 수 있어요. 다른 사람에게 보여 주지 마세요.</p>
         </section>
 
-        {errors.form && <p className="error">{errors.form}</p>}
+        {errors.form && <p className="error" role="alert">{errors.form}</p>}
         <div className="actions">
           {step === 'feeds' && (
-            <button type="button" className="btn-text quiet" style={{ marginRight: 'auto' }} onClick={() => setStep('me')}>
+            <button
+              type="button"
+              className="btn-text quiet"
+              style={{ marginRight: 'auto' }}
+              disabled={busy !== null}
+              onClick={() => {
+                setErrors({}); // 캘린더 장의 저장 실패 글이 학과·학번 장에 뜨지 않게
+                setStep('me');
+              }}
+            >
               이전
             </button>
           )}
           {secondary && (
-            <button type="button" className="btn-text quiet" onClick={secondary.onClick}>
+            <button type="button" className="btn-text quiet" disabled={busy !== null} onClick={secondary.onClick}>
               {secondary.label}
             </button>
           )}
-          <button type="button" className="btn" disabled={busy} onClick={primary.onClick}>
+          <button type="button" className="btn" disabled={busy !== null} onClick={primary.onClick}>
             {primary.label}
           </button>
         </div>
+        {feedbackPart}
         {again && onDeleted && (
           <section className="card" aria-labelledby="delete-account">
             <DeleteAccount example={example} heading onDeleted={onDeleted} />
@@ -380,23 +614,24 @@ export default function Setup({ user, example, again, onDone, onDeleted }) {
   );
 }
 
-// eTL은 로그인만(창이 닫히면 주소 칸 상태를 다시 읽음), 구글은 구글 동의만
-function OneTouch({ onFeeds }) {
+// eTL은 로그인만(창이 닫히면 연결 상태를 다시 읽음 — onReload), 구글은 구글 동의만.
+// eTL을 한 번에 잇는 것은 앱(로그인 창) · PC(북마크)뿐 — 폰 웹 · 옛 앱은 창에서 토큰을 직접 넣는다(EtlSheet oneTouchKind)
+function OneTouch({ onReload }) {
   const [etl, setEtl] = useState(false);
+  const kind = oneTouchKind();
   return (
     <>
       <button type="button" className="btn" onClick={() => setEtl(true)}>
-        eTL 로그인으로 연결
+        {kind === 'app' ? 'eTL 로그인으로 연결' : 'eTL 연결'}
       </button>
-      <p className="hint">eTL 캘린더과 과제 · 공지 · 강의자료를 주소 복사 없이 한 번에 가져와요.</p>
+      <p className="hint">{kind === 'app' || kind === 'pc' ? 'eTL 캘린더와 과제 · 공지 · 강의자료 목록을 주소 복사 없이 한 번에 가져와요.' : 'eTL에서 토큰을 만들어 붙여 넣으면 eTL 캘린더와 과제 · 공지 · 강의자료 목록을 가져와요.'}</p>
       <GoogleSync app={inApp()} />
       {etl && (
         <EtlSheet
+          autoLogin={kind === 'app'}
           onClose={() => {
             setEtl(false);
-            getFeeds()
-              .then(onFeeds)
-              .catch(() => {});
+            onReload();
           }}
         />
       )}
@@ -406,22 +641,62 @@ function OneTouch({ onFeeds }) {
 
 // 앱에서만: 폰에 들어 있는 캘린더(구글·삼성 등)를 주소 없이 한 번에 잇는다
 function PhoneCalendar() {
-  const [line, setLine] = useState(null);
+  const [busy, setBusy] = useState(false); // 읽는 동안 또 누르면 권한 묻기 · 서버 올리기가 겹쳐 돈다
+  const [line, setLine] = useState(null); // 결과 한 줄 { ok, text }
+  const [linked, setLinked] = useState(deviceLinked); // 지금 계정이 이 폰 캘린더를 가져오는 중 — 그때만 '연결 끊기'
+  const [sure, setSure] = useState(false); // '한 번 더 누르면 끊어요'(네이버 · 구글 캘린더 연결 끊기와 같게)
   async function connect() {
-    setLine('읽는 중…');
+    setBusy(true);
+    setSure(false);
+    setLine({ ok: true, text: '읽는 중…' });
     try {
       const got = await syncDevice(true);
-      setLine(got ? `폰 캘린더 일정 ${got.count}개를 넣었어요${got.same ? ` (다른 캘린더와 같은 ${got.same}개는 뺌)` : ''}. 앱을 열 때마다 새로 맞춰요` : '캘린더 권한이 꺼져 있어요. 폰 설정 > 앱 > Tachyon > 권한에서 캘린더를 켜 주세요');
+      setLine(
+        got
+          ? {
+              ok: true,
+              // cut: 기간 안 일정이 너무 많아 서버가 이른 것부터 3000개만 넣고 못 넣은 수(넘칠 때만, worker/2_collect_ics.js saveDeviceEvents)
+              text: `폰 캘린더 일정 ${got.count}개를 넣었어요${got.same ? ` (다른 캘린더와 같은 ${got.same}개는 뺐어요)` : ''}.${got.cut ? ` 일정이 너무 많아 먼 날 일정 ${got.cut}개는 넣지 못했어요. 폰 캘린더 앱에서 쓰지 않는 캘린더를 꺼 주세요.` : ''} 앱을 열 때마다 새로 맞춰요`,
+            }
+          : { ok: false, text: '캘린더 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 권한에서 캘린더를 허용해 주세요' },
+      );
     } catch (err) {
-      setLine(err.message || '폰 캘린더를 읽지 못했어요');
+      // 서버 · 인터넷 글(api.js)은 그대로, 폰 캘린더 플러그인 글(영어일 수 있음)은 보이지 않는다
+      setLine({ ok: false, text: (err.status || err.offline) && err.message ? err.message : '폰 캘린더를 읽지 못했어요. 잠시 후 다시 눌러 주세요' });
+    } finally {
+      setBusy(false);
+      setLinked(deviceLinked()); // 보내다 멈춰도 이어진 것으로 적혔으면(다음에 열 때 다시 보냄) 끊기를 보인다
+    }
+  }
+  // 끊기: 더 가져오지 않고, 가져온 폰 일정을 서버에서 뺀다(native.js stopDevice). '폰 캘린더 연결'을 다시 누르면 다시 이어진다
+  async function stop() {
+    if (!sure) return setSure(true);
+    setBusy(true);
+    setLine({ ok: true, text: '끊는 중…' });
+    try {
+      await stopDevice();
+      setLinked(false);
+      setLine({ ok: true, text: '폰 캘린더에서 가져온 일정을 달력에서 뺐어요. 다시 연결하기 전에는 가져오지 않아요' });
+    } catch (err) {
+      setLine({ ok: false, text: (err.status || err.offline) && err.message ? err.message : '폰 캘린더를 끊지 못했어요. 잠시 후 다시 눌러 주세요' });
+    } finally {
+      setBusy(false);
+      setSure(false);
     }
   }
   return (
     <>
-      <button type="button" className="btn-line" onClick={connect}>
+      <button type="button" className="btn-line" disabled={busy} onClick={connect}>
         폰 캘린더 연결
       </button>
-      <p className="hint">{line || '이 폰의 캘린더 앱에 있는 일정을 주소 없이 바로 가져와요.'}</p>
+      <p className={line?.ok === false ? 'error' : 'hint'} role="status">
+        {line?.text || '이 폰의 캘린더 앱에 있는 일정을 주소 없이 바로 가져와요.'}
+      </p>
+      {linked && (
+        <button type="button" className="btn-text quiet" style={{ justifySelf: 'start' }} disabled={busy} onClick={stop}>
+          {sure ? '한 번 더 누르면 끊어요' : '연결 끊기'}
+        </button>
+      )}
     </>
   );
 }

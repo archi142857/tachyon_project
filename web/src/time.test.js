@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dateInput, dayIndex, dayLabel, dayStart, dayStartKst, dueLabel, fromKst, hhmm, isDateOnly, isoFromInputs, kst, minuteOfDay, popupTime, timeInput, toKstIso, weekStart, weekTitle } from './time.js';
+import { addDays, dateInput, dayIndex, dayLabel, dayStart, dayStartKst, daysUntil, deadlineLabel, deadlineShort, fromKst, hhmm, isDateOnly, isoFromInputs, kst, minuteOfDay, monthGrid, plusHourText, popupTime, sameDay, shiftMonth, timeInput, toKstIso, weekStart, weekTitle } from './time.js';
 
 // 예시 시각: 2026-11-09(월) 16:55 한국 시간
 const now = fromKst(2026, 11, 9, 16, 55);
@@ -45,17 +45,23 @@ describe('time', () => {
     expect(minuteOfDay(fromKst(2026, 11, 10, 15, 30))).toBe(930);
   });
 
-  it('마감 글', () => {
-    expect(dueLabel(fromKst(2026, 11, 11, 23, 59), now)).toBe('수 23:59');
-    expect(dueLabel(fromKst(2026, 11, 20, 23, 59), now)).toBe('11월 20일');
-    expect(dueLabel(fromKst(2026, 11, 8, 23, 59), now)).toBe('마감 지남');
-    expect(dueLabel(null, now)).toBe('마감 ?');
-  });
-
-  it('팝업 시간 칸: 끝을 모르면 ?', () => {
+  it('팝업 시간 칸: 끝을 모르면 1시간(11-13)', () => {
     expect(popupTime(fromKst(2026, 11, 10, 15).toISOString(), null)).toBe('11월 10일 (화) 15:00 ~ 16:00'); // 끝 없으면 1시간(11-13)
     expect(popupTime(fromKst(2026, 11, 10, 15).toISOString(), fromKst(2026, 11, 10, 17).toISOString())).toBe('11월 10일 (화) 15:00 ~ 17:00');
+    expect(popupTime(fromKst(2026, 11, 25, 23).toISOString(), fromKst(2026, 11, 26, 0).toISOString())).toBe('11월 25일 (수) 23:00 ~ 24:00'); // 자정에 끝나면 주간 달력처럼 24:00
+    expect(popupTime(fromKst(2026, 11, 25, 23).toISOString(), null)).toBe('11월 25일 (수) 23:00 ~ 24:00');
     expect(popupTime(null, null)).toBe('?');
+  });
+
+  it('한 시간 뒤 글 · 남은 날 수 · 같은 날 · 하루 제목(한국 0시 경계)', () => {
+    expect(plusHourText('9:30')).toBe('10:30');
+    expect(plusHourText('23:30')).toBeNull();
+    expect(plusHourText('23:30', true)).toBe('00:30');
+    expect(plusHourText('9시')).toBeNull();
+    expect(daysUntil(fromKst(2026, 11, 23, 0, 1), fromKst(2026, 11, 22, 23, 59))).toBe(1); // UTC로는 같은 날
+    expect(sameDay(fromKst(2026, 11, 22, 23, 59), fromKst(2026, 11, 23, 0, 0))).toBe(false); // UTC로는 같은 날
+    expect(sameDay('2026-11-22T00:30:00+09:00', '2026-11-22T23:30:00+09:00')).toBe(true); // UTC로는 다른 날
+    expect(weekTitle(fromKst(2026, 11, 22), 1)).toBe('11월 22일 일요일');
   });
 
   it('입력칸 값과 ISO 사이', () => {
@@ -78,5 +84,36 @@ describe('time', () => {
     expect(dayLabel(fromKst(2026, 11, 9, 8), now)).toBe('오늘');
     expect(dayLabel(fromKst(2026, 11, 8, 23), now)).toBe('어제');
     expect(dayLabel(fromKst(2026, 11, 7, 12), now)).toBe('11월 7일 (토)');
+  });
+});
+
+describe('마감 글', () => {
+  const now = fromKst(2026, 11, 11, 8, 0); // 수요일 08:00
+  const at = (d, h, m = 0) => toKstIso(fromKst(2026, 11, d, h, m));
+  it('날짜와 시각을 늘 함께', () => {
+    expect(deadlineLabel(null, now)).toBe('마감 ?');
+    expect(deadlineLabel(at(11, 23, 59), now)).toBe('마감 오늘 23:59 · 15시간 59분 남음');
+    expect(deadlineLabel(at(11, 23, 59), fromKst(2026, 11, 11, 23, 14))).toBe('마감 오늘 23:59 · 45분 남음'); // 한 시간 안은 분만
+    expect(deadlineLabel(at(11, 23, 59), fromKst(2026, 11, 11, 20, 59))).toBe('마감 오늘 23:59 · 3시간 남음'); // 딱 떨어지면 분 없이
+    expect(deadlineLabel(at(12, 23, 59), now)).toBe('마감 내일 11/12(목) 23:59');
+    expect(deadlineLabel(at(14, 18, 0), now)).toBe('마감 11/14(토) 18:00 · D-3');
+    expect(deadlineLabel(at(9, 23, 59), now)).toBe('마감 지남 · 11/9(월) 23:59');
+    expect(deadlineShort(at(11, 23, 59), now)).toBe('23:59');
+    expect(deadlineShort(at(13, 9, 0), now)).toBe('금 9:00');
+    expect(deadlineShort(at(25, 23, 59), now)).toBe('11/25 23:59');
+    expect(deadlineShort(at(10, 9, 0), now)).toBe('지남');
+    // 날짜만 마감은 그날 23:59(예전엔 한국 9:00으로 읽혀 오전 중에 '지남')
+    expect(deadlineLabel('2026-11-11', fromKst(2026, 11, 11, 10, 0))).toBe('마감 오늘 23:59 · 13시간 59분 남음');
+    expect(deadlineShort('2026-11-11', fromKst(2026, 11, 11, 10, 0))).toBe('23:59');
+  });
+});
+
+describe('월 달력', () => {
+  it('1일이 든 주 월요일부터 42칸, 달 옮기기', () => {
+    const grid = monthGrid(2026, 11);
+    expect(grid).toHaveLength(42);
+    expect(kst(grid[0])).toMatchObject({ m: 10, d: 26, wd: 0 }); // 2026-11-01은 일요일
+    expect(shiftMonth({ y: 2026, m: 12 }, 1)).toEqual({ y: 2027, m: 1 });
+    expect(shiftMonth({ y: 2026, m: 1 }, -1)).toEqual({ y: 2025, m: 12 });
   });
 });
