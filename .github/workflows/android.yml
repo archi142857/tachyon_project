@@ -4,11 +4,17 @@ name: 안드로이드 앱
 on:
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/android.yml']
+    # 글(README 등 .md)만 바뀌면 돌지 않는다: 새 APK는 서명이 달라 지우고 다시 깔아야 해서
+    paths: ['app/**', '!app/**/*.md', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
   contents: write # Releases에 APK 올리기
+
+# 짧은 사이에 두 번 올리면 앞 실행을 멈춘다: 늦게 끝난 옛 APK가 시험판의 새 APK를 덮지 않게
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   apk:
@@ -18,6 +24,8 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false # 쓰기 토큰을 .git/config에 남기지 않는다(npm install · Gradle이 읽지 못하게). 6단계는 GH_TOKEN으로 따로
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -69,5 +77,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view 앱-시험판 >/dev/null 2>&1 || gh release create 앱-시험판 --prerelease --title "안드로이드 앱 (시험판)" --notes "설치법: app/README.md"
+          notes='이미 깔린 Tachyon이 있으면 먼저 지운 뒤 tachyon.apk를 깔아 주세요(시험판은 만들 때마다 서명이 달라 덮어 깔리지 않아요. 지우면 로그인을 다시 해요). 자세히: app/README.md'
+          gh release view 앱-시험판 >/dev/null 2>&1 || gh release create 앱-시험판 --prerelease --title "안드로이드 앱 (시험판)" --notes "$notes"
+          gh release edit 앱-시험판 --notes "$notes" # 안내 글을 고치면 이미 있는 시험판에도 맞춘다
           gh release upload 앱-시험판 "$RUNNER_TEMP/tachyon.apk" --clobber

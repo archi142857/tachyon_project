@@ -10,6 +10,7 @@ on:
     paths:
       - 'worker/**'
       - 'web/**'
+      - 'data/offerings/**' # 수강편람: 서버 묶음에 들어간다(worker/9_etl.js)
       - 'wrangler.toml'
       - 'package.json'
       - 'package-lock.json'
@@ -19,6 +20,7 @@ on:
     paths:
       - 'worker/**'
       - 'web/**'
+      - 'data/offerings/**'
       - 'wrangler.toml'
       - 'package.json'
       - 'package-lock.json'

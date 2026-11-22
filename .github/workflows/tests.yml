@@ -1,8 +1,34 @@
 name: 테스트
 
+# 앞 출품작(졸업요건·시간표 GPT) pytest — 그 파일이 바뀔 때만 돈다. Tachyon(web/·worker/) 시험은 server.yml.
 on:
   pull_request:
+    paths:
+      - 'planner/**'
+      - 'gpt/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'integrations/**'
+      - 'demo/**'
+      - 'data/**'
+      - 'pyproject.toml'
+      - 'requirements-dev.txt'
+      - 'LICENSE'
+      - '.github/workflows/tests.yml'
   push:
+    paths:
+      - 'planner/**'
+      - 'gpt/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'integrations/**'
+      - 'demo/**'
+      - 'data/**'
+      - 'pyproject.toml'
+      - 'requirements-dev.txt'
+      - 'LICENSE'
+      - '.github/workflows/tests.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -432,7 +432,7 @@ dialog .snackbar { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
    놓으면 옮기고 스낵바 '옮겼어요 · 되돌리기'. 가져온 달력(eTL 등) 일정은 지금처럼 '사본'으로 옮겨진다(서버 규칙). */
 .cal-grid .ev.lifting { opacity: 0.35; }
 .cal-grid .ev-ghost { position: absolute; left: 2px; right: 2px; z-index: 3; border: 2px dashed var(--accent); border-radius: var(--r-chip); background: color-mix(in srgb, var(--card) 72%, transparent); pointer-events: none; }
-.cal-grid .ev-ghost .when { position: absolute; left: -2px; bottom: 100%; margin-bottom: 3px; padding: 1px 6px; border-radius: var(--r-chip); background: var(--accent); color: var(--on-accent); font-size: 12px; line-height: 18px; font-weight: 700; white-space: nowrap; }
+.cal-grid .ev-ghost .when { position: absolute; left: -2px; bottom: 100%; margin-bottom: 3px; padding: 1px 6px; border-radius: var(--r-chip); background: var(--accent); color: var(--on-accent); font-size: 12px; line-height: 18px; font-weight: 700; white-space: normal; overflow-wrap: normal; } /* 좁은 칸에선 '–' 뒤에서 두 줄로(한 줄이면 칸 밖으로 나가 잘렸다) */
 
 /* ── ④ 하루 고리에서 붙은 일정 가르기(사람 "같은 모양이나 색깔로 연속된 일정이 … 분간이 안 됨") ──
    규칙: 일정 두 개 사이가 30분보다 짧으면(바깥 고리 점 하나 ≈ 22분이라 그보다 좁으면 붙어 보인다) 뒤 일정 시작 각도에
