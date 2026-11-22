@@ -7,5 +7,5 @@
     <color name="widget_text">#141414</color>      <!-- text -->
     <color name="widget_text2">#45423D</color>     <!-- text2 -->
     <color name="widget_text3">#625E57</color>     <!-- text3 -->
-    <color name="widget_past">#9A968F</color>      <!-- 끝난 일정(흐리게) -->
+    <color name="widget_past">#77736C</color>      <!-- 끝난 일정(흐리게, 바탕과 대비 4.72:1 — 4.5:1 아래로 내리지 않기) -->
 </resources>

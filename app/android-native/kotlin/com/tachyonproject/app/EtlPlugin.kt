@@ -5,7 +5,8 @@
 //      → 로그인 전이면 { wait: true }(다음 쪽에서 다시), 끝나면 액세스 토큰 · 캘린더 주소를 TachyonEtl.done(JSON)으로 돌려준다.
 //   3. 받은 것을 그대로 resolve하고 창을 닫는다. 화면이 서버에 토큰을 넣는다(PUT /api/etl). ✕ · 뒤로로 닫으면 reject("closed").
 // script를 화면이 주므로 eTL 쪽 사정이 바뀌어도 APK를 다시 만들지 않고 사이트만 고치면 된다.
-// done()은 지금 쪽이 eTL일 때만 받는다(로그인 중 거치는 다른 사이트가 부르면 무시).
+// done()은 지금 쪽이 https eTL일 때만 받는다(로그인 중 거치는 다른 사이트가 부르면 무시).
+// ponytail: 쪽 안 iframe(다른 사이트)이 부른 것까지 가리려면 WebViewCompat.addWebMessageListener(androidx.webkit 의존성)
 // 등록은 MainActivity.onCreate에서 super 전에 registerPlugin.
 package com.tachyonproject.app
 
@@ -20,6 +21,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -39,8 +41,22 @@ class EtlPlugin : Plugin() {
     fun open(call: PluginCall) {
         val script = call.getString("script") ?: return call.reject("script가 없어요")
         val url = call.getString("url") ?: "https://$ETL_HOST/"
-        if (Uri.parse(url).host != ETL_HOST) return call.reject("eTL 주소만 열어요")
+        val u = Uri.parse(url)
+        if (u.scheme != "https" || u.host != ETL_HOST) return call.reject("eTL 주소만 열어요")
         activity.runOnUiThread { EtlWindow(activity, url, script, call).show() }
+    }
+
+    /** 로그아웃 · 계정 지우기 뒤에 화면이 부른다: eTL 창이 받아 둔 서울대 로그인 쿠키를 지운다(같은 폰의 다음 계정이 앞사람 eTL로 연결되지 않게).
+     *  쿠키는 앱 전체가 같이 써서 Tachyon 로그인 쿠키도 같이 지워진다 — 로그인을 이어 갈 때(예시 끝내기)는 부르지 않는다 */
+    @PluginMethod
+    fun clear(call: PluginCall) {
+        activity.runOnUiThread {
+            val cookies = CookieManager.getInstance()
+            cookies.removeAllCookies {
+                cookies.flush()
+                call.resolve()
+            }
+        }
     }
 }
 
@@ -80,6 +96,7 @@ private class EtlWindow(val activity: Activity, val start: String, val script: S
         web.settings.domStorageEnabled = true
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true) // 서울대 로그인이 여러 주소를 거친다
         web.addJavascriptInterface(Bridge(), "TachyonEtl")
+        web.webChromeClient = WebChromeClient() // 쪽의 alert · confirm을 띄운다(없으면 말없이 버려져 로그인 오류 글이 안 보인다)
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 running = false
@@ -119,7 +136,8 @@ private class EtlWindow(val activity: Activity, val start: String, val script: S
         @JavascriptInterface
         fun done(json: String) {
             activity.runOnUiThread {
-                if (finished || Uri.parse(web.url ?: "").host != ETL_HOST) return@runOnUiThread
+                val u = Uri.parse(web.url ?: "")
+                if (finished || u.scheme != "https" || u.host != ETL_HOST) return@runOnUiThread
                 val r = try {
                     JSObject(json)
                 } catch (e: Exception) {

@@ -39,6 +39,8 @@ class TasksWidgetService : RemoteViewsService() {
             v.setViewVisibility(R.id.widget_row_meta, if (due.isEmpty()) View.GONE else View.VISIBLE)
             v.setOnClickFillInIntent(R.id.widget_row, Intent())
             v.setOnClickFillInIntent(R.id.widget_row_check, Intent().putExtra(TasksWidget.EXTRA_TASK_ID, t.optLong("id")))
+            // TalkBack이 동그라미를 줄마다 '<제목> 끝내기'로 읽게(화면 TasksCard와 같게)
+            v.setContentDescription(R.id.widget_row_check, c.getString(R.string.widget_check_named, t.optString("title")))
             return v
         }
 

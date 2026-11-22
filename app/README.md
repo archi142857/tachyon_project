@@ -1,14 +1,17 @@
 # Tachyon 안드로이드 앱
 
 배포된 사이트(`capacitor.config.json`의 `server.url`)를 그대로 띄우는 껍데기다. 화면을 고치면 앱도 바로 바뀌고, 앱을 다시 만들 필요가 없다.
-앱이라서 되는 것은 셋이다.
+앱이라서 되는 것:
 
 | 기능 | 화면 쪽 | 서버 쪽 |
 |---|---|---|
 | 폰 캘린더 읽기(주소 없이) | `web/src/native.js` `syncDevice` | `worker/2_collect_ics.js` `POST /api/feeds/device` |
+| 폰 캘린더에 쓰기(켜면 폰 안 'Tachyon' 캘린더를 서버 목록과 맞춤) | `web/src/native.js` `pushToDevice` | `GET /api/calendar/items` |
 | 구글 로그인(폰 브라우저로 나갔다가 `tachyon://login`으로 돌아옴) | `web/src/native.js` `appLogin` | `worker/1_login.js` 앱 로그인 |
-| eTL 원터치(11-20): 앱 안 창에서 서울대 로그인만 → 토큰 · eTL 달력 주소를 eTL 쪽에서 만들어 옴(`EtlPlugin.kt`, 돌릴 글은 화면이 줌) | `web/src/etlToken.js` `grab` · `native.js` `etlLogin` | `PUT /api/etl`(토큰 → 달력 주소도) |
+| eTL 원터치(11-20): 앱 안 창에서 서울대 로그인만 → 토큰 · eTL 캘린더 주소를 eTL 쪽에서 만들어 옴(`EtlPlugin.kt`, 돌릴 글은 화면이 줌) | `web/src/etlToken.js` `grab` · `native.js` `etlLogin` | `PUT /api/etl`(토큰 → 캘린더 주소도) |
 | 구글 캘린더 연동(11-20, 폰 브라우저로 나갔다가 `tachyon://gcal`로 돌아옴) | `web/src/native.js` `gcalInApp` | `worker/12_gcal.js` `POST /api/gcal/app` |
+| 알림(아침 브리핑 · 리마인드 · 마감 임박, 서버 푸시 없이 폰이 띄움) | `web/src/native.js` `planReminders` | `GET /api/reminders` |
+| 강의자료 폰 저장(11-19, `Download/Tachyon 강의자료/<과목>/`) | `web/src/saveFiles.js` → `TachyonWidget.download()` | `GET /api/etl/files/:id` |
 | 홈 화면 위젯(할 일 · 오늘 일정, 아래 칸) | `web/src/api.js` `widgetsChanged` | 있던 `/api/tasks` · `/api/events` 그대로 |
 
 ## 만들기
@@ -28,20 +31,20 @@ APK는 그 실행의 Artifacts에 올라가고, main에서 돈 것만 Releases�
 
 화면은 여전히 웹(React)이고, Kotlin은 위젯과 그 다리만 맡는다. 새 라이브러리 없이 안드로이드 기본 부품만 쓴다.
 
-- **할 일**: 끝나지 않은 할 일 8개(여유 적은 순)와 마감 말('오늘 18:00' · '내일' · '3일 남음'). 오른쪽 동그라미를 누르면 끝내고 목록에서 빠진다.
+- **할 일**: 끝나지 않은 할 일 8개(여유 적은 순)와 마감 말('오늘 18:00' · '내일' · '3일 남음'). 오른쪽 동그라미를 누르면 끝내고 목록에서 빠진다(그 할 일의 폰 알림 — 리마인드 · 마감 임박 · 미룬 것 — 도 지운다).
 - **오늘 일정**: 한국 시간 오늘. 종일 먼저, 그다음 시각 순, 끝난 것은 흐리게.
-- 줄이나 머리를 누르면 앱이 열린다. 앱에서 로그인한 쿠키를 그대로 쓴다 → 로그인 전이면 '앱을 열어 로그인해 주세요', 인터넷이 없으면 마지막 목록 + 'HH:MM에 받음'.
-- 다시 받는 때: 30분마다(안드로이드가 정함) · 새로고침 단추 · 앱을 나갈 때 · 화면에서 할 일·일정을 바꾼 뒤 1.5초(`TachyonWidget.refresh()`).
+- 줄이나 머리를 누르면 앱이 열린다. 앱에서 로그인한 쿠키를 그대로 쓴다 → 로그인 전이면 '로그인이 필요해요. 앱을 열어 로그인해 주세요', 인터넷이 없으면 마지막 목록 + 'HH:MM에 받음'(오늘 받은 게 아니면 '11/21 23:10에 받음'), 한 번도 못 받았으면 '불러오지 못했어요. 새로고침을 눌러 주세요'.
+- 다시 받는 때(홈 화면에 놓인 위젯만): 30분마다(안드로이드가 정함) · 새로고침 단추 · 앱을 나갈 때 · 화면에서 할 일·일정을 바꾼 뒤 1.5초(`TachyonWidget.refresh()`).
 
 | 파일 | 하는 일 |
 |---|---|
 | `apply.py` | 생성된 프로젝트에 아래를 붙임: Kotlin 복사(생성된 `MainActivity.java` 지움) · `res/` 복사 · manifest 조각 넣기 · Gradle에 Kotlin 켜기. 두 번 돌려도 같음 |
-| `kotlin/.../MainActivity.kt` | 앱 시작(위젯 다리 등록, 앱을 나갈 때 위젯 갱신) |
+| `kotlin/.../MainActivity.kt` | 앱 시작(위젯 다리 · eTL 원터치 창 등록, 앱을 나갈 때 위젯 갱신) |
 | `widget/TachyonApi.kt` · `WidgetStore.kt` · `WidgetRefresh.kt` | 서버에서 받기 · 마지막 결과 저장 · 받아서 두 위젯 다시 그리기 |
 | `widget/TasksWidget*.kt` · `TodayWidget*.kt` | 위젯 두 개(틀 + 목록 줄) |
 | `widget/WidgetTapActivity.kt` | 줄·체크 누름을 받는 보이지 않는 창(안드로이드 14부터 뒤에서 앱 열기가 막혀서) |
-| `widget/WidgetPlugin.kt` | 화면 → 위젯 다리(`TachyonWidget.refresh()`) |
-| `EtlPlugin.kt` | eTL 원터치 창(`TachyonEtl.open({ url, script })`): 앱 안 WebView에 eTL → 로그인하면 eTL 쪽에서 script를 돌려 `TachyonEtl.done(JSON)`으로 받고 닫힘 |
+| `widget/WidgetPlugin.kt` | 화면 → 앱 다리: 위젯 새로 받기(`TachyonWidget.refresh()`) · 강의자료 폰 저장(`download({ api, to })` → `Download/<to>`) |
+| `EtlPlugin.kt` | eTL 원터치 창(`TachyonEtl.open({ url, script })`): 앱 안 WebView에 eTL → 로그인하면 eTL 쪽에서 script를 돌려 `TachyonEtl.done(JSON)`으로 받고 닫힘. 로그아웃 · 계정 지우기 뒤 `TachyonEtl.clear()` = 쿠키(서울대 로그인 포함)를 모두 지움 |
 | `res/` · `AndroidManifest-application.xml` | 위젯 모양(밝은·어두운 카드) · 등록 |
 
 이 노트북에서 만들어 보기(JDK 21 + Android SDK. 위젯만 볼 때는 2·3단계를 빼도 된다):

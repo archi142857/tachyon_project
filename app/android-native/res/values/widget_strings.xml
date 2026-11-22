@@ -11,12 +11,16 @@
     <string name="widget_today_empty">오늘 일정이 없어요</string>
     <string name="widget_weekdays">일월화수목금토</string>
     <string name="widget_all_day">종일</string>
+    <string name="widget_event_ended">끝남, %1$s %2$s</string>
 
-    <string name="widget_login">앱을 열어 로그인해 주세요</string>
+    <string name="widget_login">로그인이 필요해요. 앱을 열어 로그인해 주세요</string>
+    <string name="widget_loading">불러오는 중…</string>
     <string name="widget_saved_at">%1$s에 받음</string>
-    <string name="widget_offline">아직 받지 못했어요</string>
+    <string name="widget_offline">불러오지 못했어요. 새로고침을 눌러 주세요</string>
     <string name="widget_refresh">새로고침</string>
     <string name="widget_check">끝내기</string>
+    <string name="widget_check_named">%1$s 끝내기</string>
+    <string name="widget_check_failed">끝내지 못했어요. 잠시 후 다시 눌러 주세요</string>
 
     <string name="widget_due_past">지남</string>
     <string name="widget_due_today">오늘</string>

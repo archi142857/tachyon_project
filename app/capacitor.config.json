@@ -3,6 +3,13 @@
   "appName": "Tachyon",
   "webDir": "www",
   "server": {
-    "url": "https://tachyon.tachyon-project.workers.dev"
+    "url": "https://tachyon.tachyon-project.workers.dev",
+    "errorPath": "index.html"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_tachyon",
+      "iconColor": "#FF5545"
+    }
   }
 }

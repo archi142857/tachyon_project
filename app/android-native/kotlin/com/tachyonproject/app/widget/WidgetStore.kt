@@ -12,7 +12,7 @@ object WidgetStore {
     const val EVENTS = "events"
 
     const val OK = "ok"
-    const val LOGIN = "login" // 로그인 안 됨 → 목록도 비운다(로그아웃 뒤 남의 눈에 안 보이게)
+    const val LOGIN = "login" // 로그인 안 됨 → 목록 · 받은 시각도 비운다(로그아웃 뒤 남의 눈에 안 보이게)
     const val OFFLINE = "offline" // 못 받음 → 마지막 목록을 그대로 둔다
 
     private fun prefs(c: Context) = c.getSharedPreferences("tachyon_widget", Context.MODE_PRIVATE)
@@ -26,10 +26,10 @@ object WidgetStore {
             .apply()
     }
 
-    /** 받기 실패 상태만 남긴다. login이면 목록을 비운다 */
+    /** 받기 실패 상태만 남긴다. login이면 목록 · 받은 시각을 비운다(다시 로그인한 뒤 앞 계정의 'HH:MM에 받음'이 남지 않게) */
     fun setStatus(c: Context, kind: String, status: String) {
         val edit = prefs(c).edit().putString("${kind}_status", status)
-        if (status == LOGIN) edit.putString(kind, "[]")
+        if (status == LOGIN) edit.putString(kind, "[]").remove("${kind}_at")
         edit.apply()
     }
 

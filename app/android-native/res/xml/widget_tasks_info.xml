@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 할 일 위젯 정보: 기본 3×2칸, 가로·세로로 늘리기, 30분마다 onUpdate -->
+<!-- 할 일 위젯 정보: 기본 3×2칸, 가로·세로로 늘리기(가로는 180dp 아래로 못 줄임: 더 좁으면 제목 칸이 0이 된다), 30분마다 onUpdate -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_tasks_desc"
     android:initialLayout="@layout/widget_tasks"
     android:previewLayout="@layout/widget_tasks"
     android:minWidth="180dp"
     android:minHeight="110dp"
-    android:minResizeWidth="110dp"
+    android:minResizeWidth="180dp"
     android:minResizeHeight="110dp"
     android:targetCellWidth="3"
     android:targetCellHeight="2"

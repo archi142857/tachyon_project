@@ -7,5 +7,5 @@
     <color name="widget_text">#F3F2EE</color>
     <color name="widget_text2">#C9C5BD</color>
     <color name="widget_text3">#A19D95</color>
-    <color name="widget_past">#6F6B64</color>
+    <color name="widget_past">#8A867F</color>      <!-- 끝난 일정(흐리게, 바탕과 대비 4.85:1) -->
 </resources>

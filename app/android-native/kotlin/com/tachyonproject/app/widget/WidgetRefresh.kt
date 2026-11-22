@@ -3,9 +3,11 @@
 // 흐름: start/check → 일꾼 스레드 하나(차례대로, 메인 스레드 아님)
 //         → TachyonApi로 받기 → WidgetStore에 저장(실패면 상태만: login / offline)
 //         → redraw: 두 위젯 머리를 다시 그리고 notifyAppWidgetViewDataChanged → 목록 공장이 저장된 것을 다시 읽음.
-// 할 일 체크: 저장된 목록에서 바로 빼서 그리고 → PATCH { done: true } → 실패하면 되돌림 → 다시 받기.
+// 할 일 체크: 저장된 목록에서 바로 빼서 그리고 → PATCH { done: true }(되면 그 할 일 폰 알림도 지움) → 실패하면 되돌리고 토스트 → 다시 받기.
 package com.tachyonproject.app.widget
 
+import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -13,8 +15,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.RemoteViews
+import android.widget.Toast
+import com.capacitorjs.plugins.localnotifications.NotificationStorage
+import com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher
 import com.tachyonproject.app.MainActivity
 import com.tachyonproject.app.R
 import org.json.JSONArray
@@ -50,9 +57,11 @@ object WidgetRefresh {
                 fresh.forEach {
                     // 받기 시작하면 줄에서 뺀다: 그 뒤에 온 요청(화면이 방금 바꿈)은 새로 받는다
                     synchronized(waiting) { waiting.remove(it) }
-                    fetch(c, it)
+                    if (placed(c, it)) fetch(c, it) // 홈 화면에 놓인 위젯만 받는다(놓으면 onUpdate가 다시 부른다)
                 }
                 redraw(c)
+            } catch (e: Exception) {
+                // 일꾼 스레드에서 던지면 앱이 죽는다. 다음 받기 때 바로잡힌다
             } finally {
                 done?.invoke()
             }
@@ -69,8 +78,11 @@ object WidgetRefresh {
                 redraw(c)
                 try {
                     TachyonApi.patch(c, "/api/tasks/$taskId", JSONObject().put("done", true))
+                    cancelNotify(c, taskId)
                 } catch (e: Exception) {
                     WidgetStore.setList(c, WidgetStore.TASKS, before) // 못 끝냈으면 다시 보이게
+                    // 줄이 왜 다시 나타났는지 말한다(누름을 받는 WidgetTapActivity는 화면이 없다)
+                    Handler(Looper.getMainLooper()).post { Toast.makeText(c, R.string.widget_check_failed, Toast.LENGTH_SHORT).show() }
                 }
                 fetch(c, WidgetStore.TASKS)
                 redraw(c)
@@ -85,7 +97,8 @@ object WidgetRefresh {
             val list = if (kind == WidgetStore.TASKS) {
                 TachyonApi.get(c, "/api/tasks?limit=8").getJSONArray("tasks")
             } else {
-                TachyonApi.get(c, "/api/events?from=${kstDate()}&to=${kstDate(1)}").getJSONArray("events")
+                // 내일치까지 받아 둔다: 자정 뒤 받기가 실패해도 '오늘' 일정이 남게(오늘 칸은 TodayWidgetService가 거른다)
+                TachyonApi.get(c, "/api/events?from=${kstDate()}&to=${kstDate(2)}").getJSONArray("events")
             }
             WidgetStore.save(c, kind, list)
         } catch (e: TachyonApi.NotLoggedIn) {
@@ -104,9 +117,35 @@ object WidgetRefresh {
         return out
     }
 
+    /** 끝낸 할 일의 폰 알림을 지운다: 리마인드 · 마감 임박(10001 + 2·id) · 미룬 것(-(10001 + 2·id)) — 번호는 web/src/native.js와 같다.
+     *  화면은 앱을 열 때에야 다시 잡아서, 위젯으로만 끝내면 그 전에 울린다. 잡은 LocalNotifications 플러그인의 cancel처럼
+     *  예약(요청 코드 = 알림 번호, 깃발도 플러그인과 같게 31부터 MUTABLE) · 저장(폰을 다시 켜면 되살리는 목록)을 지우고, 떠 있는 것도 내린다 */
+    private fun cancelNotify(c: Context, taskId: Long) {
+        try {
+            val n = (10001 + 2 * taskId).toInt()
+            for (id in intArrayOf(n, -n)) {
+                val alarm = PendingIntent.getBroadcast(c, id, Intent(c, TimedNotificationPublisher::class.java), PendingIntent.FLAG_NO_CREATE or MUTABLE)
+                if (alarm != null) {
+                    c.getSystemService(AlarmManager::class.java)?.cancel(alarm)
+                    alarm.cancel()
+                }
+                NotificationStorage(c).deleteNotification(id.toString())
+                c.getSystemService(NotificationManager::class.java)?.cancel(id)
+            }
+        } catch (e: Exception) {
+            // 플러그인 속을 따라 한 것이라 어긋나도 끝내기는 그대로 둔다(앱을 열면 다시 잡으며 바로잡힌다)
+        }
+    }
+
+    /** 홈 화면에 이 종류의 위젯이 하나라도 놓였나 */
+    private fun placed(c: Context, kind: String): Boolean {
+        val provider = if (kind == WidgetStore.TASKS) TasksWidget::class.java else TodayWidget::class.java
+        return AppWidgetManager.getInstance(c)?.getAppWidgetIds(ComponentName(c, provider))?.isNotEmpty() == true
+    }
+
     /** 홈 화면에 놓인 두 위젯을 모두 다시 그린다 */
     fun redraw(c: Context) {
-        val m = AppWidgetManager.getInstance(c)
+        val m = AppWidgetManager.getInstance(c) ?: return // 위젯 기능이 없는 기기
         val tasks = m.getAppWidgetIds(ComponentName(c, TasksWidget::class.java))
         TasksWidget.draw(c, m, tasks)
         m.notifyAppWidgetViewDataChanged(tasks, R.id.widget_list)
@@ -132,8 +171,18 @@ object WidgetRefresh {
         val line = statusLine(c, kind)
         v.setTextViewText(R.id.widget_status, line)
         v.setViewVisibility(R.id.widget_status, if (line.isEmpty()) View.GONE else View.VISIBLE)
-        val loggedOut = WidgetStore.status(c, kind) == WidgetStore.LOGIN
-        v.setTextViewText(R.id.widget_empty, c.getString(if (loggedOut) R.string.widget_login else emptyText))
+        // 비었을 때 본문: 못 받은 것을 '없어요'로 말하지 않게
+        val status = WidgetStore.status(c, kind)
+        val at = WidgetStore.savedAt(c, kind)
+        val body = when {
+            status == WidgetStore.LOGIN -> R.string.widget_login
+            status == "" -> R.string.widget_loading // 처음 받기 전
+            status == WidgetStore.OFFLINE && at == 0L -> R.string.widget_offline // 한 번도 못 받음
+            // 일정은 받은 날 · 다음 날 것만 받아 둔다(fetch): 그 전에 받은 것이면 오늘 일정을 모른다
+            status == WidgetStore.OFFLINE && kind == WidgetStore.EVENTS && at < kstMillis(kstDate(-1)) -> R.string.widget_offline
+            else -> emptyText
+        }
+        v.setTextViewText(R.id.widget_empty, c.getString(body))
 
         val adapter = Intent(c, service).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
         adapter.data = Uri.parse(adapter.toUri(Intent.URI_INTENT_SCHEME)) // 위젯마다 다른 공장
@@ -155,10 +204,13 @@ object WidgetRefresh {
     private fun openApp(c: Context): PendingIntent =
         PendingIntent.getActivity(c, 0, openAppIntent(c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** 못 받았을 때만 한 줄: 'HH:MM에 받음'(저장된 목록을 보여 주는 중) 또는 '아직 받지 못했어요' */
+    /** 못 받았을 때만 한 줄: 'HH:MM에 받음'(저장된 목록을 보여 주는 중, 오늘 받은 게 아니면 '11/21 23:10에 받음').
+     *  한 번도 못 받았으면 본문이 말하니 비움 */
     private fun statusLine(c: Context, kind: String): String {
         if (WidgetStore.status(c, kind) != WidgetStore.OFFLINE) return ""
         val at = WidgetStore.savedAt(c, kind)
-        return if (at > 0) c.getString(R.string.widget_saved_at, kstClock(at)) else c.getString(R.string.widget_offline)
+        if (at <= 0) return ""
+        val time = if (at < kstMillis(kstDate())) "${kstMonthDay(at)} ${kstClock(at)}" else kstClock(at)
+        return c.getString(R.string.widget_saved_at, time)
     }
 }

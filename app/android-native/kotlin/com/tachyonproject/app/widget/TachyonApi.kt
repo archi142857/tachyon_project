@@ -89,5 +89,12 @@ fun kstClock(millis: Long): String {
     return String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
 }
 
+/** 밀리초 → 한국 날짜 'M/D'(화면 마감 글자 '11/20 23:59'와 같은 꼴) */
+fun kstMonthDay(millis: Long): String {
+    val cal = Calendar.getInstance(KST)
+    cal.timeInMillis = millis
+    return "${cal.get(Calendar.MONTH) + 1}/${cal.get(Calendar.DAY_OF_MONTH)}"
+}
+
 /** JSON 칸 글자. 없거나 null이면 null(optString은 null을 "null"로 준다) */
 fun JSONObject.str(key: String): String? = if (isNull(key)) null else optString(key)
