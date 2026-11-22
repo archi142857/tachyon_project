@@ -81,7 +81,7 @@ export async function saveFiles(files, onProgress = () => {}) {
           writeSaved(seen);
           r.saved++;
         } catch (err) {
-          if (err?.code === 'UNIMPLEMENTED' || /not implemented/i.test(err?.message)) throw new Error('지금 깔린 앱에서는 저장할 수 없어요. 지금 앱을 지우고 새 앱(Releases의 tachyon.apk)을 깔아 주세요. Releases 주소: github.com/archi142857/snu_second_brain_project/releases');
+          if (err?.code === 'UNIMPLEMENTED' || /not implemented/i.test(err?.message)) throw new Error('지금 깔린 앱에서는 저장할 수 없어요. 지금 앱을 지우고 새 앱(Releases의 tachyon.apk)을 깔아 주세요. Releases 주소: github.com/archi142857/tachyon_project/releases');
           r.failed++;
         }
       }

@@ -6,7 +6,7 @@ import { canMorning, inApp, notifyState } from '../native.js';
 
 const CHOICES = [0, 10, 30, 60, 180, 1440];
 const ahead = (m) => (m === 1440 ? '하루 전' : m >= 60 && m % 60 === 0 ? `${m / 60}시간 전` : `${m}분 전`);
-const RELEASES_URL = 'https://github.com/archi142857/snu_second_brain_project/releases'; // 새 앱(tachyon.apk)을 받는 곳(EtlSheet와 같게)
+const RELEASES_URL = 'https://github.com/archi142857/tachyon_project/releases'; // 새 앱(tachyon.apk)을 받는 곳(EtlSheet와 같게)
 
 export default function RemindRow({ value, onChange, task = false, allDay = false, noDue = false }) {
   const what = task ? '마감' : '시작';

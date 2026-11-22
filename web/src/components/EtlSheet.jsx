@@ -14,7 +14,7 @@ import { hhmm, kst } from '../time.js';
 import Sheet from './Sheet.jsx';
 
 const SETTINGS_URL = `${ETL_ORIGIN}/profile/settings`;
-const RELEASES_URL = 'https://github.com/archi142857/snu_second_brain_project/releases'; // 새 앱(tachyon.apk)을 받는 곳(app/README.md)
+const RELEASES_URL = 'https://github.com/archi142857/tachyon_project/releases'; // 새 앱(tachyon.apk)을 받는 곳(app/README.md)
 const TAG = { exam: '시험', cancel: '휴강', makeup: '보강' };
 let etlTab = null; // PC 'eTL 열기'로 연 탭 — 북마크가 보낸 것은 이 탭에서 온 것만 받는다(창을 닫았다 다시 열어도 남게 모듈에 둠)
 
