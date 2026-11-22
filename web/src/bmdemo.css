@@ -38,6 +38,11 @@
 .bm-dot[aria-current='step'] { border-color: var(--text); color: var(--text); font-weight: 600; }
 .bm-dot[aria-current='step'] .num { background: var(--text); color: var(--card); }
 .bm-next { margin-left: auto; height: 34px; padding: 0 16px; font-size: 14px; }
+/* 폰처럼 좁으면 지금 단계만 이름을 보이고 나머지는 번호만(이름은 화면 읽기에는 그대로) — 단계 단추가 두 줄로 넘치지 않게 */
+@media (max-width: 480px) {
+  .bm-dot:not([aria-current='step']) { padding: 0 8px; }
+  .bm-dot:not([aria-current='step']) .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 
 /* 그림 아래 단추 둘(설명 글 없이): 끌어다 놓는 북마크 · eTL 열기. 지금 그림 단계의 단추가 채운 모양(EtlSheet) */
 .etl-pc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -110,3 +115,85 @@
 .etl-link p { margin: 0; max-width: 340px; }
 .etl-link-ok { font-weight: 700; color: light-dark(#1e8e5a, #5fd39a); }
 .etl-link .sheet-actions { justify-content: center; }
+
+/* 폰 브라우저의 토큰 넣기 4단계 그림(11-23, components/TokenDemo.jsx). 위 PC 그림과 같은 틀(.bm-stage — 길이 · 동작 줄이기 규칙)에
+   폰 화면 하나: 위 막대(지금 사이트) + 장면 + 누르는 손가락 자리(.tk-tap). 좌표는 화면(240×200) 안 기준, 장면은 막대 아래(27px)부터. */
+.tk-stage { height: 222px; }
+.tk-screen { position: absolute; left: 50%; top: 10px; width: 240px; height: 200px; transform: translateX(-50%); border: 1px solid var(--line-strong, var(--line)); border-radius: 18px; background: var(--card); overflow: hidden; font-size: 11px; line-height: 1.3; color: var(--text); }
+.tk-bar { position: absolute; left: 0; right: 0; top: 0; height: 26px; border-bottom: 1px solid var(--line); background: var(--fill, rgba(0, 0, 0, 0.05)); }
+.tk-bar span { position: absolute; left: 12px; top: 7px; color: var(--text2); font-weight: 600; white-space: nowrap; }
+.tk-bar .b-etl { opacity: 0; }
+.tk-sc { position: absolute; left: 0; right: 0; top: 27px; bottom: 0; opacity: 0; }
+.tk-sc > *, .tk-dlg > * { position: absolute; white-space: nowrap; }
+.tk-title { left: 14px; top: 10px; font-size: 12px; }
+.tk-btn { height: 26px; padding: 0 12px; line-height: 26px; border-radius: 999px; background: var(--text); color: var(--card); font-weight: 700; }
+.tk-btn.line { background: transparent; color: var(--text); border: 1.5px solid var(--text); line-height: 23px; }
+.t1-open { left: 14px; top: 38px; }
+.tk-sec { left: 14px; top: 40px; font-size: 10.5px; font-weight: 700; color: var(--text2); }
+.e1-new { left: 14px; top: 58px; height: 24px; line-height: 21px; }
+.tk-dlg { left: 12px; top: 8px; width: 216px; height: 150px; border: 1px solid var(--line-strong, var(--line)); border-radius: 10px; background: var(--card); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14); }
+.tk-dlg b { left: 12px; top: 10px; font-size: 12px; }
+.l-purpose { left: 12px; top: 34px; font-size: 10.5px; color: var(--text2); }
+.tk-field { height: 22px; padding: 0 6px; border: 1px solid var(--line-strong, var(--line)); border-radius: 5px; display: flex; align-items: center; overflow: hidden; box-sizing: border-box; }
+.f-purpose { left: 12px; top: 52px; width: 150px; }
+.f-purpose i { font-style: normal; overflow: hidden; width: 0; white-space: nowrap; }
+.e2-make { left: 12px; top: 88px; height: 24px; line-height: 24px; }
+.f-token { left: 12px; top: 40px; width: 190px; font-family: ui-monospace, monospace; font-size: 10.5px; }
+.tk-copy { left: 120px; top: 12px; height: 22px; padding: 0 10px; line-height: 22px; border-radius: 6px; background: var(--text); color: var(--card); font-weight: 700; opacity: 0; }
+.tk-toast { left: 50%; top: 140px; transform: translateX(-50%); padding: 5px 10px; border-radius: 8px; background: var(--text); color: var(--card); font-weight: 700; opacity: 0; }
+.tk-found { left: 14px; top: 10px; width: 188px; padding: 8px 10px; border-radius: 8px; background: var(--fill, rgba(0, 0, 0, 0.06)); font-weight: 700; line-height: 1.35; white-space: normal !important; }
+.t2-go { left: 14px; top: 70px; }
+.tk-done { left: 14px; top: 14px; font-size: 13px; color: light-dark(#1e8e5a, #5fd39a); }
+.tk-sub { left: 14px; right: 14px; top: 38px; color: var(--text2); white-space: normal !important; }
+.tk-tap { position: absolute; z-index: 3; left: 190px; top: 170px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--text); background: color-mix(in srgb, var(--text) 22%, transparent); opacity: 0; }
+
+/* ① eTL 열기: 'eTL 열어 토큰 만들기'를 누르면 eTL 설정이 열림 */
+.k1 .sc-t1, .k1 .b-tachyon { animation: tk-out1 var(--bm-t) both; }
+.k1 .sc-e1, .k1 .b-etl { animation: tk-in1 var(--bm-t) both; }
+.k1 .t1-open { animation: tk-press1 var(--bm-t) both; }
+.k1 .tk-tap { animation: tk-tap1 var(--bm-t) cubic-bezier(.45, 0, .3, 1) both; }
+@keyframes tk-out1 { 0%, 42% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes tk-in1 { 0%, 42% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes tk-press1 { 0%, 28% { opacity: 1; } 31%, 36% { opacity: .45; } 40%, 100% { opacity: 1; } }
+@keyframes tk-tap1 { 0% { left: 190px; top: 170px; opacity: 0; } 12% { opacity: 1; } 26% { left: 68px; top: 67px; transform: scale(1); } 32% { transform: scale(.75); } 38% { transform: scale(1); opacity: 1; } 48%, 100% { left: 68px; top: 67px; opacity: 0; } }
+
+/* ② 토큰 만들기: '+ 새 액세스 토큰' → 용도 'Tachyon' → '토큰 생성' */
+.k2 .b-tachyon { opacity: 0; } .k2 .b-etl { opacity: 1; }
+.k2 .sc-e1 { animation: tk-out2 var(--bm-t) both; }
+.k2 .sc-e2 { animation: tk-in2 var(--bm-t) both; }
+.k2 .e1-new { animation: tk-press2a var(--bm-t) both; }
+.k2 .f-purpose i { animation: tk-type2 var(--bm-t) steps(7, end) both; }
+.k2 .e2-make { animation: tk-press2b var(--bm-t) both; }
+.k2 .tk-tap { animation: tk-tap2 var(--bm-t) cubic-bezier(.45, 0, .3, 1) both; }
+@keyframes tk-out2 { 0%, 32% { opacity: 1; } 38%, 100% { opacity: 0; } }
+@keyframes tk-in2 { 0%, 32% { opacity: 0; } 38%, 100% { opacity: 1; } }
+@keyframes tk-press2a { 0%, 21% { opacity: 1; } 23%, 28% { opacity: .45; } 31%, 100% { opacity: 1; } }
+@keyframes tk-type2 { 0%, 44% { width: 0; } 58%, 100% { width: 7ch; } }
+@keyframes tk-press2b { 0%, 71% { opacity: 1; } 73%, 78% { opacity: .45; } 81%, 100% { opacity: 1; } }
+@keyframes tk-tap2 { 0% { left: 190px; top: 170px; opacity: 0; } 10% { opacity: 1; } 20% { left: 58px; top: 86px; transform: scale(1); } 24% { transform: scale(.75); } 28% { transform: scale(1); } 34% { left: 58px; top: 86px; } 42% { left: 88px; top: 87px; } 58% { left: 88px; top: 87px; } 66% { left: 48px; top: 124px; transform: scale(1); } 74% { transform: scale(.75); } 80% { transform: scale(1); opacity: 1; } 90%, 100% { left: 48px; top: 124px; opacity: 0; } }
+
+/* ③ 복사: 나온 토큰을 길게 눌러 '복사' */
+.k3 .b-tachyon { opacity: 0; } .k3 .b-etl { opacity: 1; }
+.k3 .sc-e3 { opacity: 1; }
+.k3 .f-token { animation: tk-sel3 var(--bm-t) both; }
+.k3 .tk-copy { animation: tk-copy3 var(--bm-t) both; }
+.k3 .tk-toast { animation: tk-toast3 var(--bm-t) both; }
+.k3 .tk-tap { animation: tk-tap3 var(--bm-t) cubic-bezier(.45, 0, .3, 1) both; }
+@keyframes tk-sel3 { 0%, 28% { background: transparent; } 34%, 60% { background: color-mix(in srgb, var(--text) 14%, transparent); } 66%, 100% { background: transparent; } }
+@keyframes tk-copy3 { 0%, 38% { opacity: 0; } 42%, 60% { opacity: 1; } 64%, 100% { opacity: 0; } }
+@keyframes tk-toast3 { 0%, 62% { opacity: 0; } 68%, 100% { opacity: 1; } }
+@keyframes tk-tap3 { 0% { left: 190px; top: 170px; opacity: 0; } 10% { opacity: 1; } 22% { left: 108px; top: 75px; transform: scale(1); } 26%, 40% { transform: scale(.8); } 44% { left: 108px; top: 75px; transform: scale(1); } 54% { left: 142px; top: 47px; transform: scale(1); } 58% { transform: scale(.75); } 62% { transform: scale(1); opacity: 1; } 72%, 100% { left: 142px; top: 47px; opacity: 0; } }
+
+/* ④ 돌아와 연결: Tachyon 탭으로 오면 복사한 토큰을 찾아 둠 → '이 토큰으로 연결' → 연결됨 */
+.k4 .b-etl, .k4 .sc-e3 { animation: tk-out4 var(--bm-t) both; }
+.k4 .b-tachyon { animation: tk-in4 var(--bm-t) both; }
+.k4 .sc-t2 { animation: tk-mid4 var(--bm-t) both; }
+.k4 .sc-t3 { animation: tk-end4 var(--bm-t) both; }
+.k4 .t2-go { animation: tk-press4 var(--bm-t) both; }
+.k4 .tk-tap { animation: tk-tap4 var(--bm-t) cubic-bezier(.45, 0, .3, 1) both; }
+@keyframes tk-out4 { 0%, 14% { opacity: 1; } 22%, 100% { opacity: 0; } }
+@keyframes tk-in4 { 0%, 14% { opacity: 0; } 22%, 100% { opacity: 1; } }
+@keyframes tk-mid4 { 0%, 14% { opacity: 0; } 22%, 56% { opacity: 1; } 62%, 100% { opacity: 0; } }
+@keyframes tk-end4 { 0%, 56% { opacity: 0; } 62%, 100% { opacity: 1; } }
+@keyframes tk-press4 { 0%, 43% { opacity: 1; } 45%, 50% { opacity: .45; } 53%, 100% { opacity: 1; } }
+@keyframes tk-tap4 { 0% { left: 190px; top: 170px; opacity: 0; } 24% { left: 150px; top: 150px; opacity: 1; } 40% { left: 51px; top: 99px; transform: scale(1); } 46% { transform: scale(.75); } 52% { transform: scale(1); opacity: 1; } 62%, 100% { left: 51px; top: 99px; opacity: 0; } }

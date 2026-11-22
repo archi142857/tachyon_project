@@ -7,6 +7,7 @@
 //   토큰이 들어가면 서버가 eTL 캘린더 주소도 같이 넣는다. 폰 웹 브라우저만 아래 '직접 토큰 넣기'가 기본.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import BookmarkletDemo, { useDemoStep } from './BookmarkletDemo.jsx';
+import TokenDemo, { TOKEN_STEPS } from './TokenDemo.jsx';
 import * as api from '../api.js';
 import { ETL_ORIGIN, bookmarklet, giftFrom, maskToken, onEtlLinked, tokenFrom } from '../etlToken.js';
 import { appBrowser, canEtlLogin, etlLogin, inApp, openOutside } from '../native.js';
@@ -171,6 +172,9 @@ function ConnectForm({ busy, onConnect, folded, tip }) {
   const [bad, setBad] = useState(null); // 토큰 모양이 아닌 글: 서버(9_etl.js checkToken)와 같은 검사로 보내기 전에 막는다
   const field = useRef(null);
   const app = Boolean(appBrowser()); // 앱 화면은 복사한 글을 못 읽는다(readCopied) → 칸을 길게 눌러 붙여 넣는다
+  // 폰 브라우저(원터치가 없는 곳 — tip)는 단계 글 대신 4단계 그림 + '다음 단계'(11-23 사람 "모바일에서 처음 열면 etl 어떻게 쉽게 연결함?", TokenDemo.jsx)
+  const pictured = tip && !app;
+  const demo = useDemoStep(TOKEN_STEPS);
 
   const check = useCallback(async () => {
     const t = tokenFrom(await readCopied());
@@ -260,6 +264,7 @@ function ConnectForm({ busy, onConnect, folded, tip }) {
         </div>
       ) : (
         <>
+          {pictured && <TokenDemo demo={demo} />}
           <div className="sheet-actions" style={{ justifyContent: 'flex-start' }}>
             <button type="button" className="btn" onClick={openEtl}>
               {opened ? 'eTL 다시 열기' : 'eTL 열어 토큰 만들기'}
@@ -269,12 +274,18 @@ function ConnectForm({ busy, onConnect, folded, tip }) {
           <p className="hint">
             주소: <span className="num" style={{ userSelect: 'all' }}>{SETTINGS_URL.replace('https://', '')}</span>
           </p>
-          <ol className="etl-steps">
-            <li>열린 eTL 설정 아래쪽 ‘승인된 통합’에서 ‘+ 새 액세스 토큰’</li>
-            <li>용도에 ‘Tachyon’ → ‘토큰 생성’(만료일은 비워도 돼요)</li>
-            <li>나온 긴 글(숫자~영문)을 복사</li>
-            <li>{app ? '위의 ✕(닫기)를 눌러 돌아와 아래 칸을 길게 눌러 붙여 넣어 주세요' : '이 탭(Tachyon)으로 돌아오면 복사한 토큰을 알아서 찾아요'}</li>
-          </ol>
+          {pictured ? (
+            <p className="sr-only">
+              열린 eTL 설정 아래쪽 ‘승인된 통합’에서 ‘+ 새 액세스 토큰’을 누르고, 용도에 ‘Tachyon’을 넣어 ‘토큰 생성’. 나온 긴 글(숫자~영문)을 복사해서 이 탭(Tachyon)으로 돌아오면 복사한 토큰을 알아서 찾아요.
+            </p>
+          ) : (
+            <ol className="etl-steps">
+              <li>열린 eTL 설정 아래쪽 ‘승인된 통합’에서 ‘+ 새 액세스 토큰’</li>
+              <li>용도에 ‘Tachyon’ → ‘토큰 생성’(만료일은 비워도 돼요)</li>
+              <li>나온 긴 글(숫자~영문)을 복사</li>
+              <li>{app ? '위의 ✕(닫기)를 눌러 돌아와 아래 칸을 길게 눌러 붙여 넣어 주세요' : '이 탭(Tachyon)으로 돌아오면 복사한 토큰을 알아서 찾아요'}</li>
+            </ol>
+          )}
           {!app && (opened || missed) && (
             <p className="hint" aria-live="polite">
               {missed

@@ -9,11 +9,28 @@ import { useState } from 'react';
 export const DEMO_STEP_MS = 3600;
 export const DEMO_STEPS = 3;
 
-/** 지금 단계(1~3) · 몇 번째 틀기(같은 단계를 다시 틀 때 그림을 새로 그린다) · 고르기 · 다음 */
-export function useDemoStep() {
+/** 지금 단계(1~total) · 몇 번째 틀기(같은 단계를 다시 틀 때 그림을 새로 그린다) · 고르기 · 다음. 폰 토큰 그림(TokenDemo.jsx)도 같이 쓴다 */
+export function useDemoStep(total = DEMO_STEPS) {
   const [at, setAt] = useState({ step: 1, round: 0 });
   const go = (step) => setAt((a) => ({ step, round: a.round + 1 }));
-  return { step: at.step, round: at.round, go, next: () => go(at.step === DEMO_STEPS ? 1 : at.step + 1) };
+  return { step: at.step, round: at.round, total, go, next: () => go(at.step === total ? 1 : at.step + 1) };
+}
+
+/** 그림 아래 단계 단추들 + '다음 단계'(마지막엔 '처음부터') */
+export function DemoControls({ demo, labels }) {
+  const { step, total, go, next } = demo;
+  return (
+    <div className="bm-controls">
+      {labels.map((label, i) => (
+        <button key={label} type="button" className="bm-dot" aria-current={step === i + 1 ? 'step' : undefined} onClick={() => go(i + 1)}>
+          <span className="num">{i + 1}</span> <span className="lbl">{label}</span>
+        </button>
+      ))}
+      <button type="button" className="btn bm-next" onClick={next}>
+        {step === total ? '처음부터' : '다음 단계'}
+      </button>
+    </div>
+  );
 }
 
 const LABELS = ['끌어다 놓기', 'eTL 로그인', '북마크 누르기'];
@@ -27,7 +44,7 @@ function Cursor() {
 }
 
 export default function BookmarkletDemo({ demo }) {
-  const { step, round, go, next } = demo;
+  const { step, round } = demo;
   return (
     <div className="bm-demo">
       <div key={`${step}-${round}`} className={`bm-stage s${step}`} aria-hidden="true">
@@ -82,16 +99,7 @@ export default function BookmarkletDemo({ demo }) {
         <span className="bm-toast">✓ Tachyon에 연결됐어요</span>
         <Cursor />
       </div>
-      <div className="bm-controls">
-        {LABELS.map((label, i) => (
-          <button key={label} type="button" className="bm-dot" aria-current={step === i + 1 ? 'step' : undefined} onClick={() => go(i + 1)}>
-            <span className="num">{i + 1}</span> {label}
-          </button>
-        ))}
-        <button type="button" className="btn bm-next" onClick={next}>
-          {step === DEMO_STEPS ? '처음부터' : '다음 단계'}
-        </button>
-      </div>
+      <DemoControls demo={demo} labels={LABELS} />
     </div>
   );
 }
