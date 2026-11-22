@@ -1,0 +1,21 @@
+/* 첫 설정 '캘린더 연결'을 캘린더마다 한 줄 + 단추 하나로(11-23 사람 "이것도 이렇게 줄줄줄 배치해두지 말고 etl 연결처럼 편하게 자동으로",
+   screens/Setup.jsx CalRow · GoogleRow). 주소 · 아이디 칸은 아래 '주소 · 아이디로 직접 연결'(details)을 펼쳐야 보인다.
+   색 · 모서리는 테마 값만(--line · --text · --text2 · --r-btn) — 모든 테마에 맞는다. */
+.cal-links { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--r-btn, 8px); overflow: hidden; }
+.cal-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.cal-row + .cal-row { border-top: 1px solid var(--line); }
+.cal-row .what { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cal-row .name { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; color: var(--text); }
+.cal-row .sub { font-size: 13px; line-height: 18px; color: var(--text2); }
+.cal-row .sub.error { color: var(--danger, #b3261e); }
+.cal-row .act { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.cal-row .act .btn, .cal-row .act .btn-line { height: 40px; padding: 0 16px; font-size: 15px; }
+.cal-row .act a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.cal-row .act .btn-text { height: 28px; padding: 0 4px; font-size: 13px; }
+.cal-more > summary { cursor: pointer; padding: 8px 0; font-size: 14px; font-weight: 600; color: var(--text2); }
+.cal-more > summary:hover { color: var(--text); }
+.cal-more-body { display: grid; gap: 12px; padding-top: 4px; }
+@media (max-width: 380px) {
+  .cal-row { flex-wrap: wrap; }
+  .cal-row .act { flex-direction: row; align-items: center; }
+}

@@ -9,9 +9,12 @@
 // 저장하지 못한 칸(saved: false)은 주소를 남겨 두고 까닭을 칸 아래에 그대로 보인다.
 // 원터치(11-20 사람 "달력 연동 · eTL 토큰 원터치로"): 주소 칸 위에 eTL 로그인으로 연결(EtlSheet — 토큰 + eTL 캘린더 주소)과
 // 구글 캘린더 연결(CalendarSheet GoogleSync — 구글 동의만). 아래 주소 칸은 그 밖의 캘린더 · 직접 넣을 때.
-import { useEffect, useRef, useState } from 'react';
-import { collectFeeds, gcalBackText, getFeeds, markSetupSkipped, saveFeeds, saveProfile } from '../api.js';
-import { BACK, GCAL_BACK, deviceLinked, inApp, stopDevice, syncDevice } from '../native.js';
+// 11-23 사람 "이것도 이렇게 줄줄줄 배치해두지 말고 etl 연결처럼 편하게 자동으로 되도록 해봐": 캘린더마다 한 줄 + 단추 하나(CalRow).
+// 한 번에 되는 것(eTL 원터치 · 구글 동의 · 앱의 폰 캘린더)은 그 단추로 끝, 주소 · 아이디가 꼭 필요한 것(애플 · 네이버 · 직접 주소)만
+// 아래 '주소 · 아이디로 직접 연결'을 펼쳐 그 칸으로 — 칸들과 저장 · 붙여넣기 · 끊기는 그 안에 예전 그대로.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { collectFeeds, gcalBackText, gcalConnectUrl, getEtl, getFeeds, getGcal, markSetupSkipped, saveFeeds, saveProfile } from '../api.js';
+import { BACK, GCAL_BACK, deviceLinked, gcalInApp, inApp, stopDevice, syncDevice } from '../native.js';
 import DeleteAccount from '../components/DeleteAccount.jsx';
 import FeedbackSheet from '../components/FeedbackSheet.jsx';
 import TopBar from '../components/TopBar.jsx';
@@ -20,6 +23,7 @@ import NaverFeed from '../components/NaverFeed.jsx';
 import EtlSheet, { oneTouchKind } from '../components/EtlSheet.jsx';
 import { onEtlLinked } from '../etlToken.js';
 import { GoogleSync } from '../components/CalendarSheet.jsx';
+import Sheet from '../components/Sheet.jsx';
 import { FEEDS, detectFeed, entryOf, entryYears, feedResult, gradeOf, normalizeIcs, resultLine, unsavedErrors } from '../setup.js';
 
 const EMPTY = { etl: '', google: '', apple: '' };
@@ -46,6 +50,13 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   const [naverTyped, setNaverTyped] = useState(false); // 네이버 칸에 쳐 두고 아직 '연결'을 안 누름(NaverFeed onTyped)
   const [sure, setSure] = useState(null); // '한 번 더 누르면 끊어요'를 띄운 칸(네이버 · 구글 캘린더 연결 끊기와 같게)
   const feedOf = (kind) => feeds?.find((f) => f.kind === kind);
+  const [etlOpen, setEtlOpen] = useState(false); // eTL 연결 창(EtlSheet)
+  const [etlState, setEtlState] = useState(null); // eTL 토큰 연결 상태(GET /api/etl) — 줄의 '연결됨'
+  const [more, setMore] = useState(false); // '주소 · 아이디로 직접 연결': false · 'all'(전부) · 'apple' · 'naver'(줄 단추로 연 그 캘린더만)
+  const loadEtl = useCallback(() => getEtl().then(setEtlState, () => null), []);
+  useEffect(() => {
+    loadEtl();
+  }, [loadEtl]);
 
   // 연결 상태 받기(처음 열 때 · '다시 불러오기' · eTL 로그인 창을 닫은 뒤) → 받은 목록. 못 받으면 빈 칸 대신 까닭을 보인다
   // (빈 칸이면 연결한 캘린더가 끊긴 것처럼 보인다). 그사이 저장 · 붙여넣기로 받은 새 목록은 덮지 않는다
@@ -75,6 +86,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   // eTL 로그인 창을 닫은 뒤: 연결 상태를 다시 읽고, eTL 캘린더가 그 창에서 새로 연결됐으면 eTL 칸에 남은 옛 주소 · 오류 · 결과 줄을 지운다
   // (안 지우면 연결됐는데도 실패한 주소 칸이 남고, 아래 '저장'이 그 주소를 다시 보낸다)
   function afterEtl() {
+    loadEtl();
     const had = feedOf('etl')?.set;
     loadFeeds().then((list) => {
       if (had || !list?.find((f) => f.kind === 'etl')?.set) return;
@@ -326,6 +338,30 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   const primary = again || typed ? saveButton : finishButton;
   const secondary = again ? { label: '닫기', onClick: finish } : typed ? finishButton : null;
   const anySaved = feeds?.some((f) => f.set);
+  // 캘린더 줄(11-23): eTL은 토큰 연결 또는 eTL 캘린더 주소가 살아 있으면 연결됨
+  const kind = oneTouchKind();
+  const etlOn = Boolean((etlState?.connected && !etlState.dead) || (feedOf('etl')?.set && !feedOf('etl').stopped));
+  const etlSub = etlOn
+    ? '과제 · 공지 · 강의자료 · eTL 캘린더를 가져오는 중'
+    : kind === 'app'
+      ? '로그인 한 번이면 과제 · 공지 · 강의자료 · eTL 캘린더까지'
+      : kind === 'pc'
+        ? '북마크 한 번이면 과제 · 공지 · 강의자료 · eTL 캘린더까지'
+        : '토큰을 붙여 넣으면 과제 · 공지 · 강의자료 · eTL 캘린더까지';
+  const rowState = (k) => (feedOf(k)?.set ? (feedOf(k).stopped ? 'stopped' : 'on') : null);
+  // 쳐 둔 것 · 못 읽은 칸 · 붙여넣기 실패가 있으면 접지 않는다(접으면 쳐 둔 것이 안 보여 말없이 남는다)
+  const moreShown = Boolean(more) || typed || failed || Boolean(errors.paste);
+  // 줄 단추로 열면 그 캘린더 칸만(다시 줄줄이 늘어놓지 않게). 쳐 둔 · 못 읽은 칸은 늘 보인다
+  const showAll = more === 'all' || !more;
+  const showFeed = (k) => showAll || more === k || Boolean(urls[k]?.trim()) || Boolean(errors[k]);
+  // 애플 · 네이버 줄의 단추: 직접 연결을 펼치고 그 칸으로(연결됨이면 그 캘린더의 연결됨 칸으로). 이미 펼쳐져 있으면 다시 그리지 않으니
+  // 그린 뒤(다음 그림 때) 직접 옮긴다 — 초점이 가면 화면도 그 칸으로 굴러간다
+  function openDirect(k) {
+    setMore(k);
+    if (k !== 'naver' && !feedOf(k)?.set) setHowOpen((h) => ({ ...h, [k]: true })); // 처음이면 찾는 법도 펼쳐 둔다(네이버 칸은 자기 것을 든다)
+    const id = k === 'naver' ? (feedOf('naver')?.set ? 'feed-naver-box' : 'feed-naver-id') : feedOf(k)?.set ? `feed-${k}-change` : `feed-${k}`;
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
+  }
 
   const profileCard = (
     <section className="card" aria-labelledby="setup-me">
@@ -441,14 +477,55 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
               {gcalBackText(gcal)}
             </p>
           )}
-          {!example && <OneTouch key={gcalTurn} onReload={afterEtl} />}
-          {inApp() && !example && <PhoneCalendar />}
+          <ul className="cal-links" aria-label="캘린더">
+            <CalRow name="eTL" sub={etlSub} state={etlOn ? 'on' : feedOf('etl')?.stopped ? 'stopped' : null}>
+              <button type="button" className={etlOn ? 'btn-line' : 'btn'} disabled={busy !== null} onClick={() => setEtlOpen(true)}>
+                {etlOn ? '보기' : '연결'}
+              </button>
+            </CalRow>
+            <GoogleRow key={gcalTurn} app={inApp()} disabled={busy !== null} />
+            {inApp() && !example && <PhoneCalendar />}
+            <CalRow name="애플 캘린더" sub="아이폰 캘린더의 공개 캘린더 주소로" state={rowState('apple')}>
+              <button type="button" className="btn-line" disabled={busy !== null} onClick={() => openDirect('apple')}>
+                {feedOf('apple')?.set ? '관리' : '연결'}
+              </button>
+            </CalRow>
+            <CalRow name="네이버 캘린더" sub="네이버 아이디 + 애플리케이션 비밀번호로" state={rowState('naver')}>
+              <button type="button" className="btn-line" disabled={busy !== null} onClick={() => openDirect('naver')}>
+                {feedOf('naver')?.set ? '관리' : '연결'}
+              </button>
+            </CalRow>
+          </ul>
+          {etlOpen && (
+            <EtlSheet
+              autoLogin={kind === 'app'}
+              onClose={() => {
+                setEtlOpen(false);
+                afterEtl();
+              }}
+            />
+          )}
+          <details className="cal-more" open={moreShown} onToggle={(e) => {
+              const open = e.currentTarget.open; // 바꾸는 함수가 돌 때는 이벤트가 비어 있어 먼저 읽어 둔다
+              setMore((m) => (open ? m || 'all' : false));
+            }}>
+            <summary>주소 · 아이디로 직접 연결</summary>
+            <div className="cal-more-body">
+          {!showAll && (
+            <button type="button" className="btn-text quiet" style={{ justifySelf: 'start' }} onClick={() => setMore('all')}>
+              다른 캘린더도 주소로 연결
+            </button>
+          )}
+          {showAll && (
           <button type="button" className="btn-line" disabled={busy !== null} onClick={paste} aria-describedby="feeds-paste-how">
             {busy === 'paste' ? '연결하는 중…' : '복사한 주소 붙여넣기'}
           </button>
+          )}
+          {showAll && (
           <p className="hint" id="feeds-paste-how">
             주소를 복사해 두고 누르면 어느 캘린더인지 알아서 연결해요
           </p>
+          )}
           {errors.paste && <p className="error" role="alert">{errors.paste}</p>}
           {!feeds &&
             (feedsError ? (
@@ -463,7 +540,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
             ) : (
               <p className="hint">연결 상태를 불러오는 중…</p>
             ))}
-          {feeds && FEEDS.map((feed) => {
+          {feeds && FEEDS.filter((feed) => showFeed(feed.key)).map((feed) => {
             const saved = feedOf(feed.key);
             const line = lines[feed.key] !== undefined ? lines[feed.key] : feedResult(saved);
             // 이미 연결한 캘린더: 빈칸을 보이지 않는다(다시 넣어야 하는 것처럼 보여서). '주소 바꾸기'를 눌러야 칸이 열린다.
@@ -575,13 +652,17 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
             );
           })}
           {/* 네이버 칸의 연결 · 끊기 결과도 다시 받기 결과와 한 곳(lines)에 — 칸 안에 따로 들면 다시 받기 결과를 가린다 */}
-          {feeds && <NaverFeed saved={feedOf('naver')} line={lines.naver !== undefined ? lines.naver : feedResult(feedOf('naver'))} onLine={(l) => setLines((o) => ({ ...o, naver: l }))} disabled={busy !== null} onFeeds={setFeeds} onTyped={setNaverTyped} />}
+          <div id="feed-naver-box" tabIndex={-1} hidden={!(showAll || more === 'naver' || naverTyped)}>
+            {feeds && <NaverFeed saved={feedOf('naver')} line={lines.naver !== undefined ? lines.naver : feedResult(feedOf('naver'))} onLine={(l) => setLines((o) => ({ ...o, naver: l }))} disabled={busy !== null} onFeeds={setFeeds} onTyped={setNaverTyped} />}
+          </div>
           {anySaved && (
             <button type="button" className="btn-text" style={{ justifySelf: 'start' }} disabled={busy !== null} onClick={collect}>
               {busy === 'collect' ? '받는 중…' : '지금 다시 받기'}
             </button>
           )}
           <p className="feeds-note">이 주소를 아는 사람은 누구나 그 일정을 볼 수 있어요. 다른 사람에게 보여 주지 마세요.</p>
+            </div>
+          </details>
         </section>
 
         {errors.form && <p className="error" role="alert">{errors.form}</p>}
@@ -620,26 +701,100 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   );
 }
 
-// eTL은 로그인만(창이 닫히면 연결 상태를 다시 읽음 — onReload), 구글은 구글 동의만.
-// eTL을 한 번에 잇는 것은 앱(로그인 창) · PC(북마크)뿐 — 폰 웹 · 옛 앱은 창에서 토큰을 직접 넣는다(EtlSheet oneTouchKind)
-function OneTouch({ onReload }) {
-  const [etl, setEtl] = useState(false);
-  const kind = oneTouchKind();
+// 캘린더 한 줄(11-23): 이름 · 연결됨 표 · 한 줄 설명 | 단추
+function CalRow({ name, sub, subError = false, state, children }) {
+  return (
+    <li className="cal-row">
+      <span className="what">
+        <span className="name">
+          {name}
+          {state === 'on' && <span className="tag ok">연결됨</span>}
+          {state === 'stopped' && <span className="tag warn">끊김</span>}
+        </span>
+        <span className={subError ? 'sub error' : 'sub'} role={subError ? 'alert' : undefined}>
+          {sub}
+        </span>
+      </span>
+      <span className="act">{children}</span>
+    </li>
+  );
+}
+
+// 구글 캘린더 줄: 연결 전이면 단추 하나로 구글 동의(웹은 화면을 옮김, 앱은 폰 브라우저 — 돌아오면 Setup이 다시 그림 gcalTurn),
+// 연결됐으면 '관리' → 지금 동기화 · 끊기(GoogleSync 그대로). 비공개 주소로 읽기만 하는 길은 아래 직접 연결의 구글 칸
+function GoogleRow({ app, disabled }) {
+  const [st, setSt] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const load = useCallback(() => getGcal().then((s) => (setSt(s), setError(null)), (err) => setError(err.message || '구글 캘린더 상태를 불러오지 못했어요')), []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  async function connectInApp() {
+    setBusy(true);
+    try {
+      await gcalInApp();
+    } catch (err) {
+      setError(err.message || '구글 캘린더에 연결하지 못했어요. 잠시 후 다시 시도해 주세요');
+    } finally {
+      setBusy(false);
+      load();
+    }
+  }
+  const broken = st?.error === 'reconnect';
+  const on = st?.linked && !broken;
+  const ready = st?.ready && !st.example;
+  const sub = error
+    ? error
+    : !st
+      ? '연결 상태를 불러오는 중…'
+      : st.example
+        ? '예시에서는 연결하지 않아요'
+        : !st.ready
+          ? '아직 준비 중이에요'
+          : broken
+            ? '연결이 끊겼어요. 다시 연결해 주세요'
+            : on
+              ? '양쪽으로 맞추는 중 · 노션 캘린더에도 보여요'
+              : '구글 동의 한 번이면 양쪽으로 맞춰요';
+  const again = broken ? '다시 연결' : '연결';
+  const action = on ? (
+    <button type="button" className="btn-line" disabled={disabled} onClick={() => setOpen(true)}>
+      관리
+    </button>
+  ) : !ready ? (
+    <button type="button" className="btn-line" disabled>
+      연결
+    </button>
+  ) : app ? (
+    <button type="button" className="btn" disabled={disabled || busy} onClick={connectInApp}>
+      {again}
+    </button>
+  ) : disabled ? (
+    <button type="button" className="btn" disabled>
+      {again}
+    </button>
+  ) : (
+    <a className="btn" href={gcalConnectUrl()}>
+      {again}
+    </a>
+  );
   return (
     <>
-      <button type="button" className="btn" onClick={() => setEtl(true)}>
-        {kind === 'app' ? 'eTL 로그인으로 연결' : 'eTL 연결'}
-      </button>
-      <p className="hint">{kind === 'app' || kind === 'pc' ? 'eTL 캘린더와 과제 · 공지 · 강의자료 목록을 주소 복사 없이 한 번에 가져와요.' : 'eTL에서 토큰을 만들어 붙여 넣으면 eTL 캘린더와 과제 · 공지 · 강의자료 목록을 가져와요.'}</p>
-      <GoogleSync app={inApp()} />
-      {etl && (
-        <EtlSheet
-          autoLogin={kind === 'app'}
+      <CalRow name="구글 캘린더" sub={sub} subError={Boolean(error) || broken} state={on ? 'on' : broken ? 'stopped' : null}>
+        {action}
+      </CalRow>
+      {open && (
+        <Sheet
+          title="구글 캘린더"
           onClose={() => {
-            setEtl(false);
-            onReload();
+            setOpen(false);
+            load();
           }}
-        />
+        >
+          <GoogleSync app={app} />
+        </Sheet>
       )}
     </>
   );
@@ -690,19 +845,17 @@ function PhoneCalendar() {
       setSure(false);
     }
   }
+  // 캘린더 한 줄(11-23): 결과 · 오류는 설명 자리에, 이어져 있으면 '다시 맞추기'와 '연결 끊기'
   return (
-    <>
-      <button type="button" className="btn-line" disabled={busy} onClick={connect}>
-        폰 캘린더 연결
+    <CalRow name="폰 캘린더" sub={line?.text || '이 폰 캘린더 앱(구글 · 삼성 등)의 일정을 주소 없이 바로'} subError={line?.ok === false} state={linked ? 'on' : null}>
+      <button type="button" className={linked ? 'btn-line' : 'btn'} disabled={busy} onClick={connect}>
+        {linked ? '다시 맞추기' : '연결'}
       </button>
-      <p className={line?.ok === false ? 'error' : 'hint'} role="status">
-        {line?.text || '이 폰의 캘린더 앱에 있는 일정을 주소 없이 바로 가져와요.'}
-      </p>
       {linked && (
-        <button type="button" className="btn-text quiet" style={{ justifySelf: 'start' }} disabled={busy} onClick={stop}>
+        <button type="button" className="btn-text quiet" disabled={busy} onClick={stop}>
           {sure ? '한 번 더 누르면 끊어요' : '연결 끊기'}
         </button>
       )}
-    </>
+    </CalRow>
   );
 }
