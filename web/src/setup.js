@@ -57,6 +57,13 @@ export const NAVER = {
   ],
 };
 
+/** 복사한 글이 네이버 애플리케이션 비밀번호 모양(띄어쓰기를 뺀 12자리 영문 · 숫자)일 때만 그 비밀번호, 아니면 null —
+ * 네이버 연결 창(NaverConnect.jsx)이 돌아왔을 때 알아서 채우는 데만 쓴다. 다른 글은 읽어도 버린다(서버로 보내지 않음) */
+export function naverPasswordFrom(text) {
+  const t = String(text || '').replace(/\s+/g, '');
+  return /^[A-Za-z0-9]{12}$/.test(t) ? t : null;
+}
+
 /** 네이버 칸 확인: 빈칸이면 { empty: true }, 고칠 점이 있으면 { error }, 좋으면 { id, password } (서버 normalizeNaver와 같은 규칙) */
 export function checkNaver(rawId, rawPassword) {
   const id = String(rawId || '')

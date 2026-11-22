@@ -20,6 +20,7 @@ import FeedbackSheet from '../components/FeedbackSheet.jsx';
 import TopBar from '../components/TopBar.jsx';
 import DeptPicker from '../components/DeptPicker.jsx';
 import NaverFeed from '../components/NaverFeed.jsx';
+import NaverConnect from '../components/NaverConnect.jsx';
 import EtlSheet, { oneTouchKind } from '../components/EtlSheet.jsx';
 import { onEtlLinked } from '../etlToken.js';
 import { GoogleSync } from '../components/CalendarSheet.jsx';
@@ -52,6 +53,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   const feedOf = (kind) => feeds?.find((f) => f.kind === kind);
   const [etlOpen, setEtlOpen] = useState(false); // eTL 연결 창(EtlSheet)
   const [etlState, setEtlState] = useState(null); // eTL 토큰 연결 상태(GET /api/etl) — 줄의 '연결됨'
+  const [naverOpen, setNaverOpen] = useState(false); // 네이버 연결 창(NaverConnect — 그림 + 단추 하나, 11-23)
   const [more, setMore] = useState(false); // '주소 · 아이디로 직접 연결': false · 'all'(전부) · 'apple' · 'naver'(줄 단추로 연 그 캘린더만)
   const loadEtl = useCallback(() => getEtl().then(setEtlState, () => null), []);
   useEffect(() => {
@@ -490,12 +492,18 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
                 {feedOf('apple')?.set ? '관리' : '연결'}
               </button>
             </CalRow>
-            <CalRow name="네이버 캘린더" sub="네이버 아이디 + 애플리케이션 비밀번호로" state={rowState('naver')}>
-              <button type="button" className="btn-line" disabled={busy !== null} onClick={() => openDirect('naver')}>
+            <CalRow name="네이버 캘린더" sub={lines.naver?.text || '네이버에서 만든 비밀번호 하나로'} subError={lines.naver?.ok === false} state={rowState('naver')}>
+              {/* 11-23 02:28 사람 "어려워 … 어떻게든 더 쉽고 자동으로": 연결 전이면 그림 + 단추 하나 창, 연결됐으면 아래 직접 연결의 네이버 칸(바꾸기 · 끊기) */}
+              <button type="button" className="btn-line" disabled={busy !== null} onClick={() => (feedOf('naver')?.set ? openDirect('naver') : setNaverOpen(true))}>
                 {feedOf('naver')?.set ? '관리' : '연결'}
               </button>
             </CalRow>
           </ul>
+          {naverOpen && (
+            <Sheet title="네이버 캘린더 연결" onClose={() => setNaverOpen(false)}>
+              <NaverConnect onFeeds={setFeeds} onLine={(l) => setLines((o) => ({ ...o, naver: l }))} onDone={() => setNaverOpen(false)} />
+            </Sheet>
+          )}
           {etlOpen && (
             <EtlSheet
               autoLogin={kind === 'app'}
