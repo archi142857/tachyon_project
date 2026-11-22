@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bookmarklet, catchHashGift, giftFrom, grab, maskToken, nativeScript, takeHashGift, tokenFrom } from './etlToken.js';
+import { announceEtlLinked, bookmarklet, catchHashGift, giftFrom, grab, linkText, maskToken, nativeScript, onEtlLinked, takeHashGift, tokenFrom } from './etlToken.js';
 
 // 지어낸 토큰(실제 토큰 아님)
 const FAKE = `1234~${'Ab12'.repeat(16)}`;
@@ -75,62 +75,113 @@ describe('원터치 연결(eTL 화면 안에서 도는 글)', () => {
     }
   });
 
-  it('PC 북마크: Tachyon이 연 창이면 그 Tachyon에 보내고 받았다는 답이 오면 닫는다, 답이 없거나 다른 창이면 #etl=로 옮긴다, eTL 밖 · 로그인 전 · 받은 게 없으면 알리기만', async () => {
-    const url = bookmarklet('https://tachyon.example.invalid');
+  // 11-23 사람 "북마크 누르니까 원래 etl이었던 창이 타키온으로 바뀌는데,, 이거 수정해줘": eTL 탭은 옮기지도 닫지도 않고,
+  // 누르는 순간 Tachyon 작은 창(/?etl-link)을 열어 거기로 보낸다 → 결과는 eTL 탭 오른쪽 위 알림 한 줄
+  it('PC 북마크: 작은 창을 열고 준비되면 보낸다, eTL 탭은 그대로 · 알림만', async () => {
+    const TO = 'https://tachyon.example.invalid';
+    const url = bookmarklet(TO);
     expect(url.startsWith('javascript:')).toBe(true);
     const code = decodeURIComponent(url.slice('javascript:'.length));
-    const run = (env, opts) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const run = ({ origin = 'https://myetl.snu.ac.kr', blocked = false, ...opts } = {}) => {
       const etl = fakeEtl(opts);
+      const nodes = new Map();
+      const document = {
+        cookie: etl.document.cookie,
+        getElementById: (id) => nodes.get(id) || null,
+        createElement: () => ({ style: {}, setAttribute() {}, remove() { nodes.delete(this.id); } }),
+        body: { appendChild: (n) => nodes.set(n.id, n) },
+      };
+      const pop = { sent: [], closed: false, postMessage(m, to) { this.sent.push([m, to]); }, close() { this.closed = true; } };
+      const heard = [];
+      const opened = [];
       const said = [];
-      new Function('location', 'window', 'alert', 'fetch', 'document', code)(env.location, env.window, (t) => said.push(t), etl.fetch, etl.document);
-      return new Promise((r) => setTimeout(() => r({ said, posts: etl.posts }), 20));
+      const location = { origin };
+      const window = { open: (...a) => (opened.push(a), blocked ? null : pop), addEventListener: (t, f) => t === 'message' && heard.push(f) };
+      new Function('location', 'window', 'alert', 'fetch', 'document', code)(location, window, (t) => said.push(t), etl.fetch, document);
+      const tell = (data, from = { origin: TO, source: pop }) => heard.forEach((f) => f({ ...from, data }));
+      const toast = () => nodes.get('tachyon-etl-say');
+      return { pop, opened, said, posts: etl.posts, location, tell, toast };
     };
-    const sent = [];
-    // Tachyon이 연 창: 받은 Tachyon(EtlSheet.jsx)이 { tachyonEtlAck: 1 }로 답하면 닫는다
+    const GIFT = { tachyonEtl: 1, token: FAKE, ics: ICS };
+
+    // 보통: 누르자마자 작은 창 → 토큰을 만든 뒤 창이 '준비됨'이라 하면 보낸다 → 끝났다는 답을 알림으로
+    const a = run();
+    expect(a.opened).toEqual([[`${TO}/?etl-link`, 'tachyon-etl-link', 'popup,width=440,height=420']]);
+    expect(a.toast().textContent).toMatch(/연결하는 중/);
+    await wait(20);
+    expect(a.pop.sent).toEqual([]); // 창이 준비되기 전에는 보내지 않는다(받을 곳이 없어 잃는다)
+    a.tell({ tachyonEtlReady: 1 });
+    expect(a.pop.sent).toEqual([[GIFT, TO]]);
+    expect(giftFrom(a.pop.sent[0][0])).toEqual({ token: FAKE, ics: ICS });
+    a.tell({ tachyonEtlDone: 1, ok: true, text: '✓ Tachyon에 eTL을 연결했어요' });
+    expect(a.toast().textContent).toBe('✓ Tachyon에 eTL을 연결했어요');
+    expect(a.toast().style.background).toBe('#141414');
+    expect(a.location.href).toBeUndefined(); // eTL 탭은 그대로
+    expect(a.pop.closed).toBe(false); // 닫는 것은 작은 창이 스스로
+
+    // 창이 먼저 준비돼도 토큰을 만든 뒤 한 번만 보낸다. 다른 곳 · 다른 창이 보낸 것은 듣지 않는다
+    const b = run();
+    b.tell({ tachyonEtlReady: 1 });
+    b.tell({ tachyonEtlDone: 1, ok: true, text: '가짜' }, { origin: 'https://evil.example.invalid', source: b.pop });
+    b.tell({ tachyonEtlDone: 1, ok: true, text: '가짜' }, { origin: TO, source: {} });
+    expect(b.toast().textContent).toMatch(/연결하는 중/);
+    await wait(20);
+    b.tell({ tachyonEtlReady: 1 }); // 창을 새로 고쳐 또 준비됐다고 해도 두 번 보내지 않는다
+    expect(b.pop.sent).toEqual([[GIFT, TO]]);
+    b.tell({ tachyonEtlDone: 1, ok: false, text: 'eTL이 이 토큰을 받지 않아요' });
+    expect(b.toast().textContent).toBe('eTL이 이 토큰을 받지 않아요');
+    expect(b.toast().style.background).toBe('#b3261e');
+
+    // 작은 창을 연결 전에 닫으면 알린다
+    const c = run();
+    await wait(20);
+    c.pop.closed = true;
+    await wait(800);
+    expect(c.toast().textContent).toMatch(/작은 창이 닫혔어요/);
+
+    // 팝업이 막히면 eTL에 아무것도 만들지 않고 알리기만
+    const d = run({ blocked: true });
+    await wait(20);
+    expect(d.toast().textContent).toMatch(/팝업을 허용/);
+    expect(d.posts).toEqual([]);
+
+    // 로그인 전 · 받은 게 없으면 작은 창을 닫고 알리기만
+    const e = run({ loggedIn: false });
+    await wait(20);
+    expect(e.pop.closed).toBe(true);
+    expect(e.toast().textContent).toMatch(/먼저 로그인/);
+    expect(e.posts).toEqual([]);
+    const f = run({ empty: true });
+    await wait(20);
+    expect(f.pop.closed).toBe(true);
+    expect(f.toast().textContent).toMatch(/받은 게 없어요/);
+
+    // eTL 밖에서 누르면 창도 열지 않는다
+    const g = run({ origin: 'https://example.invalid' });
+    expect(g.said[0]).toMatch(/창에서 눌러/);
+    expect(g.opened).toEqual([]);
+    await wait(20);
+    expect(g.posts).toEqual([]);
+    for (const x of [a, b, c, d, e, f, g]) expect(x.location.href).toBeUndefined();
+  });
+
+  it('작은 창 결과 한 줄: 답이 왔으면 연결된 것(목록을 다 못 받아도)', () => {
+    const r = { result: { ok: true, courses: 3, tasks: 4, notices: 5, files: 6 }, calendar: { saved: true } };
+    expect(linkText(r)).toBe('✓ Tachyon에 eTL을 연결했어요 — 과목 3개 · 과제 4개 · 공지 5개 · 강의자료 6개 · eTL 캘린더도 연결');
+    expect(linkText({ result: { ok: false, error: '…' }, calendar: null })).toMatch(/연결했어요\. 목록은 아직/);
+    expect(linkText({ result: { ok: true, recent: true } })).toBe('✓ Tachyon에 eTL을 연결했어요');
+  });
+
+  it('작은 창이 연결하면 열린 Tachyon 탭들이 듣는다(그만 들으면 안 들림)', async () => {
     const heard = [];
-    const answer = (m, to) => {
-      sent.push([m, to]);
-      for (const f of heard) f({ origin: 'https://tachyon.example.invalid', data: { tachyonEtlAck: 1 } });
-    };
-    const popup = { location: { origin: 'https://myetl.snu.ac.kr' }, window: { name: 'tachyon-etl', opener: { postMessage: answer }, addEventListener: (_t, f) => heard.push(f), close: () => sent.push('closed') } };
-    await run(popup);
-    expect(sent).toEqual([[{ tachyonEtl: 1, token: FAKE, ics: ICS }, 'https://tachyon.example.invalid'], 'closed']);
-    expect(giftFrom(sent[0][0])).toEqual({ token: FAKE, ics: ICS });
-    expect(popup.location.href).toBeUndefined();
-
-    // 답이 없으면(eTL 시트를 닫음 · Tachyon을 새로 고침) 1.5초 뒤 닫지 않고 #etl=로 — 토큰을 잃지 않게
-    const silent = { location: { origin: 'https://myetl.snu.ac.kr' }, window: { name: 'tachyon-etl', opener: { postMessage: (m) => sent.push(['quiet', m]) }, addEventListener: () => {}, close: () => sent.push('closed') } };
-    sent.length = 0;
-    await run(silent);
-    expect(silent.location.href).toBeUndefined();
-    await new Promise((r) => setTimeout(r, 1600));
-    expect(sent).toEqual([['quiet', { tachyonEtl: 1, token: FAKE, ics: ICS }]]);
-    expect(silent.location.href.startsWith('https://tachyon.example.invalid/#etl=')).toBe(true);
-
-    const tab = { location: { origin: 'https://myetl.snu.ac.kr' }, window: { opener: null } };
-    await run(tab);
-    expect(tab.location.href.startsWith('https://tachyon.example.invalid/#etl=')).toBe(true);
-    expect(giftFrom(JSON.parse(decodeURIComponent(tab.location.href.split('#etl=')[1])))).toEqual({ token: FAKE, ics: ICS });
-
-    // 포털 등 다른 사이트가 연 eTL 창: 그쪽에 보내면 버려지니 닫지 않고 #etl=로
-    const other = { location: { origin: 'https://myetl.snu.ac.kr' }, window: { name: '', opener: { postMessage: () => sent.push('lost') }, close: () => sent.push('closed') } };
-    sent.length = 0;
-    await run(other);
-    expect(sent).toEqual([]);
-    expect(other.location.href.startsWith('https://tachyon.example.invalid/#etl=')).toBe(true);
-
-    const none = { location: { origin: 'https://myetl.snu.ac.kr' }, window: { opener: null } };
-    const empty = await run(none, { empty: true });
-    expect(empty.said[0]).toMatch(/받은 게 없어요/);
-    expect(none.location.href).toBeUndefined();
-
-    const elsewhere = await run({ location: { origin: 'https://example.invalid' }, window: {} });
-    expect(elsewhere.said[0]).toMatch(/창에서 눌러/);
-    expect(elsewhere.posts).toEqual([]);
-
-    const out = await run({ location: { origin: 'https://myetl.snu.ac.kr' }, window: { opener: null } }, { loggedIn: false });
-    expect(out.said[0]).toMatch(/먼저 로그인/);
-    expect(out.posts).toEqual([]);
+    const stop = onEtlLinked(() => heard.push(1));
+    announceEtlLinked();
+    await new Promise((r) => setTimeout(r, 30));
+    stop();
+    announceEtlLinked();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(heard).toEqual([1]);
   });
 
   it('받은 것: 토큰 모양 · eTL 주소만', () => {

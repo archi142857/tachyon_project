@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import BookmarkletDemo, { useDemoStep } from './BookmarkletDemo.jsx';
 import * as api from '../api.js';
-import { ETL_ORIGIN, bookmarklet, giftFrom, maskToken, tokenFrom } from '../etlToken.js';
+import { ETL_ORIGIN, bookmarklet, giftFrom, maskToken, onEtlLinked, tokenFrom } from '../etlToken.js';
 import { appBrowser, canEtlLogin, etlLogin, inApp, openOutside } from '../native.js';
 import { canSave, saveFiles } from '../saveFiles.js';
 import { hhmm, kst } from '../time.js';
@@ -53,9 +53,10 @@ function OneTouch({ kind, busy, onGift, auto }) {
   const mark = useRef(null);
   const gift = useRef(onGift);
   gift.current = onGift;
-  const demo = useDemoStep(kind === 'pc'); // PC 북마크 3단계 움직이는 그림(11-23 사람 "3단계 다 애니메이션이나 뭐든 써서 시각화") — 지금 그림의 단계 글 줄을 진하게
+  const demo = useDemoStep(); // PC 북마크 3단계 그림(11-23 사람 "3단계 다 … 시각화" · "다음 챕터 버튼 누르면 다음으로") — 그 단계의 단추를 채운 모양으로
 
-  // PC: 북마크 주소는 React가 javascript: 를 막아서 직접 넣는다. 'eTL 열기'로 연 eTL 탭이 보낸 것만 받는다(보낸 곳 · 탭 · 모양 확인)
+  // PC: 북마크 주소는 React가 javascript: 를 막아서 직접 넣는다. 새 북마크(11-23)는 작은 창(EtlLink.jsx)이 연결해서 여기로 오지 않는다.
+  // 아래는 옛 북마크(11-20판)용: 'eTL 열기'로 연 eTL 탭이 보낸 것만 받는다(보낸 곳 · 탭 · 모양 확인)
   useEffect(() => {
     if (kind !== 'pc') return undefined;
     mark.current?.setAttribute('href', bookmarklet(window.location.origin));
@@ -116,28 +117,33 @@ function OneTouch({ kind, busy, onGift, auto }) {
         <>
           <p className="one-touch-title">컴퓨터에서 한 번에</p>
           <BookmarkletDemo demo={demo} />
-          <ol className="etl-steps">
-            <li className={demo.step === 1 ? 'on' : undefined}>
-              처음 한 번만: 이 단추를 즐겨찾기 줄로 끌어다 놓아요{' '}
-              <a ref={mark} className="btn-line bookmarklet" draggable onClick={(e) => (e.preventDefault(), setNote('누르지 말고 즐겨찾기 줄로 끌어다 놓아 주세요. 줄이 안 보이면 Ctrl+Shift+B(맥은 ⌘+Shift+B)'))}>
-                Tachyon eTL 연결
-              </a>
-            </li>
-            <li className={demo.step === 2 ? 'on' : undefined}>
-              {/* 'popup' 창에는 즐겨찾기 줄이 없어 북마크를 못 누른다 → 보통 새 탭(이름이 있어 opener · postMessage는 그대로) */}
-              <button
-                type="button"
-                className="btn-text"
-                onClick={() => {
-                  etlTab = window.open(`${ETL_ORIGIN}/`, 'tachyon-etl');
-                }}
-              >
-                eTL 열기
-              </button>{' '}
-              → 로그인
-            </li>
-            <li className={demo.step === 3 ? 'on' : undefined}>로그인한 eTL 창에서 즐겨찾기의 ‘Tachyon eTL 연결’을 누르면 끝. 과제 · 공지 · 강의자료와 eTL 캘린더까지 연결돼요.</li>
-          </ol>
+          {/* 11-23 사람 "세 줄 설명 저대로 놔두지 말고 그냥 버튼만 남겨줘. 특히 etl열기 버튼은 버튼인 줄도 몰랐음": 설명은 그림이 하고 단추 둘만.
+              지금 그림 단계의 단추를 채운 모양으로. 같은 설명은 화면 읽기용 글로만(그림은 aria-hidden) */}
+          <p className="sr-only" id="etl-pc-how">
+            처음 한 번만 ‘Tachyon eTL 연결’ 단추를 즐겨찾기 줄로 끌어다 놓아요(줄이 안 보이면 Ctrl+Shift+B). ‘eTL 열기’로 eTL에 로그인한 뒤, 그 eTL 창에서 즐겨찾기의 ‘Tachyon eTL 연결’을 누르면 과제 · 공지 ·
+            강의자료와 eTL 캘린더까지 연결돼요. eTL 창은 그대로 있어요.
+          </p>
+          <div className="etl-pc-acts">
+            <a
+              ref={mark}
+              className={`${demo.step === 1 ? 'btn' : 'btn-line'} bookmarklet`}
+              draggable
+              aria-describedby="etl-pc-how"
+              onClick={(e) => (e.preventDefault(), setNote('누르지 말고 즐겨찾기 줄로 끌어다 놓아 주세요. 줄이 안 보이면 Ctrl+Shift+B(맥은 ⌘+Shift+B)'))}
+            >
+              Tachyon eTL 연결
+            </a>
+            {/* 'popup' 창에는 즐겨찾기 줄이 없어 북마크를 못 누른다 → 보통 새 탭(이름은 옛 북마크용) */}
+            <button
+              type="button"
+              className={demo.step === 2 ? 'btn' : 'btn-line'}
+              onClick={() => {
+                etlTab = window.open(`${ETL_ORIGIN}/`, 'tachyon-etl');
+              }}
+            >
+              eTL 열기 ↗
+            </button>
+          </div>
         </>
       )}
       {error && (
@@ -383,6 +389,8 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
   useEffect(() => {
     load();
   }, [load]);
+  // PC 북마크의 작은 창(EtlLink.jsx)이 연결을 마치면 이 창도 '연결됨'으로(목록 · 달력은 대시보드 · 첫 설정이 따로 다시 읽음)
+  useEffect(() => onEtlLinked(load), [load]);
 
   async function run(job, done, what = true) {
     setBusy(what);
@@ -473,6 +481,8 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
             {pending.token ? `받은 eTL 토큰(${maskToken(pending.token)})으로 연결할까요?` : 'eTL 캘린더 주소를 받았어요. 연결할까요?'}
           </p>
           <p className="hint">eTL 창에서 ‘Tachyon eTL 연결’을 직접 누른 게 아니면 취소해 주세요.</p>
+          {/* #etl=은 옛 북마크(11-20~23판)만 보낸다 — 새 북마크는 eTL 창을 그대로 둔다 */}
+          <p className="hint">즐겨찾기의 ‘Tachyon eTL 연결’이 예전 것이라 eTL 창이 Tachyon으로 바뀌었어요. 그 북마크를 지우고 이 창의 단추를 새로 끌어다 놓으면, 다음부터는 eTL 창이 그대로 있어요.</p>
           <div className="sheet-actions">
             <button type="button" className="btn-text" onClick={() => setPending(null)}>
               취소

@@ -9,7 +9,7 @@ import { dayLegs, loadCampus } from '../campus.js';
 import Composer from '../components/Composer.jsx';
 import { FloatMemo, FloatPopup, activeWindow, canFloat, growFloat, openCenterWindow, shrinkFloat, useFloatWindow } from '../components/MemoFloat.jsx';
 import { EventEditSheet, EventInfoSheet, TaskEditSheet } from '../components/EditSheets.jsx';
-import { takeHashGift } from '../etlToken.js';
+import { onEtlLinked, takeHashGift } from '../etlToken.js';
 import InboxSheet from '../components/InboxSheet.jsx';
 import GuideSheet, { guideSeen } from '../components/GuideSheet.jsx';
 import Icon from '../components/Icon.jsx';
@@ -508,7 +508,17 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       window.removeEventListener('online', onOnline);
     };
   }, []);
-  // PC eTL 북마크가 이 탭을 연 경우(/#etl=…, 11-20 원터치) → 주소에서 바로 지우고 eTL 창에서 연결
+  // PC eTL 북마크의 작은 창(EtlLink.jsx, 11-23)이 다른 창에서 연결을 마치면 → 달력 · 할 일을 다시 읽고 한 줄로 알린다
+  useEffect(
+    () =>
+      onEtlLinked(() => {
+        loadEvents();
+        loadRank();
+        setSnack({ text: 'eTL을 연결했어요. 과제 · 공지 · 강의자료가 들어와요' });
+      }),
+    [loadEvents, loadRank],
+  );
+  // 옛 PC eTL 북마크(11-20~23판)가 이 탭을 연 경우(/#etl=…) → 주소에서 바로 지우고 eTL 창에서 연결
   const [etlGift, setEtlGift] = useState(takeHashGift);
   useEffect(() => {
     if (etlGift) setSheet('etl');

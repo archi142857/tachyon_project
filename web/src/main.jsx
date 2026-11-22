@@ -1,6 +1,8 @@
 import { Component, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import EtlLink from './components/EtlLink.jsx';
+import { LINK_PARAM } from './etlToken.js';
 import Logo from './components/Logo.jsx';
 import { reportError } from './api.js';
 // 본문 · 바우하우스 글꼴은 앱 안에 싣는다(입자 테마의 Inter · Noto Sans KR만 Google Fonts에서 — themes.js loadFonts). 아래 둘 다 SIL OFL 1.1 — docs/tachyon/디자인/디자인_가이드.md '글꼴'
@@ -97,10 +99,11 @@ class Boundary extends Component {
   }
 }
 
+// PC eTL 북마크의 작은 창(/?etl-link, 11-23): 앱 화면 없이 연결만 하고 닫힌다(components/EtlLink.jsx)
+const linkOnly = new URLSearchParams(window.location.search).has(LINK_PARAM);
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <Boundary>
-      <App />
-    </Boundary>
+    <Boundary>{linkOnly ? <EtlLink /> : <App />}</Boundary>
   </StrictMode>,
 );

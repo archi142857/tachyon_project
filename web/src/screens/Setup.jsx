@@ -18,6 +18,7 @@ import TopBar from '../components/TopBar.jsx';
 import DeptPicker from '../components/DeptPicker.jsx';
 import NaverFeed from '../components/NaverFeed.jsx';
 import EtlSheet, { oneTouchKind } from '../components/EtlSheet.jsx';
+import { onEtlLinked } from '../etlToken.js';
 import { GoogleSync } from '../components/CalendarSheet.jsx';
 import { FEEDS, detectFeed, entryOf, entryYears, feedResult, gradeOf, normalizeIcs, resultLine, unsavedErrors } from '../setup.js';
 
@@ -65,6 +66,11 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   useEffect(() => {
     loadFeeds();
   }, []);
+
+  // PC eTL 북마크의 작은 창(EtlLink.jsx)이 다른 창에서 연결을 마치면 여기 eTL 칸도 다시 읽는다(창을 닫지 않았어도)
+  const afterEtlRef = useRef(null);
+  afterEtlRef.current = () => afterEtl();
+  useEffect(() => onEtlLinked(() => afterEtlRef.current()), []);
 
   // eTL 로그인 창을 닫은 뒤: 연결 상태를 다시 읽고, eTL 캘린더가 그 창에서 새로 연결됐으면 eTL 칸에 남은 옛 주소 · 오류 · 결과 줄을 지운다
   // (안 지우면 연결됐는데도 실패한 주소 칸이 남고, 아래 '저장'이 그 주소를 다시 보낸다)

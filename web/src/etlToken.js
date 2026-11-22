@@ -62,28 +62,110 @@ export function nativeScript() {
   return `(${grab})().then((r) => TachyonEtl.done(JSON.stringify(r || { wait: true })), (e) => TachyonEtl.done(JSON.stringify({ error: String(e) })))`;
 }
 
+// PC 북마크의 작은 창 주소(/?etl-link → main.jsx가 앱 화면 대신 EtlLink.jsx만 그린다)
+export const LINK_PARAM = 'etl-link';
+
 /**
- * PC 즐겨찾기 줄에 끌어다 놓는 북마크 주소(javascript:). eTL 창에서 누르면 grab() → Tachyon이 연 창이면 그 Tachyon에 보내고,
- * 받았다는 답({ tachyonEtlAck: 1 }, EtlSheet.jsx)이 1.5초 안에 오면 닫는다. 답이 없거나(eTL 시트를 닫음 · Tachyon을 새로 고침) Tachyon이 연 창이
- * 아니면 이 탭을 Tachyon(#etl=…)으로 옮긴다(토큰은 # 뒤라 서버 · 로그에 가지 않고, Tachyon이 읽자마자 주소에서 지운다).
- * Tachyon이 연 창 = 이름이 'tachyon-etl'(EtlSheet.jsx 'eTL 열기') — 포털 등 다른 사이트가 연 창이면 보낸 것이 버려지니 #etl=로 옮긴다.
+ * PC 즐겨찾기 줄에 끌어다 놓는 북마크 주소(javascript:). eTL 창에서 누르면 그 자리에서 Tachyon 작은 창(/?etl-link, EtlLink.jsx)을 열고
+ * grab()한 것을 그 창에 보낸다 → 작은 창이 연결하고(Tachyon 주소라 로그인 그대로) 열린 Tachyon 탭들에 알린 뒤(onEtlLinked) 저절로 닫힌다.
+ * eTL 탭은 옮기지도 닫지도 않고 오른쪽 위에 알림 한 줄만 띄운다(11-23 사람 "북마크 누르니까 원래 etl이었던 창이 타키온으로 바뀌는데,, 이거 수정해줘").
+ * 작은 창은 누른 그 순간에 열어야 팝업 차단에 걸리지 않아서 eTL 로그인 확인 전에 연다(로그인 전이면 바로 닫는다).
+ * 주고받기: 작은 창 → { tachyonEtlReady: 1 } → 북마크 → { tachyonEtl: 1, token, ics } → 작은 창 → { tachyonEtlDone: 1, ok, text }.
+ * 서로 보낸 곳(origin)과 창(source)을 확인하고, 토큰은 주소에 싣지 않는다.
+ * 옛 북마크(11-20~23판: eTL 탭을 Tachyon #etl=로 옮김 · Tachyon이 연 창이면 보내고 닫음)가 보낸 것도 그대로 받는다(catchHashGift · EtlSheet OneTouch).
  * 글은 한 줄로 합쳐지니 // 주석을 넣지 않는다.
  */
 export function bookmarklet(origin) {
   const to = JSON.stringify(origin);
-  const send = `(r) => {
-    if (!r) return alert('eTL에 먼저 로그인한 뒤 눌러 주세요');
-    if (!r.token && !r.ics) return alert('eTL에서 받은 게 없어요. Tachyon eTL 연결의 ‘직접 토큰 넣기’로 해 주세요');
-    const m = { tachyonEtl: 1, token: r.token, ics: r.ics };
-    const move = () => { location.href = ${to} + '/#etl=' + encodeURIComponent(JSON.stringify(m)); };
-    if (!window.opener || window.name !== 'tachyon-etl') return move();
-    const wait = setTimeout(move, 1500);
-    window.addEventListener('message', (e) => { if (e.origin === ${to} && e.data && e.data.tachyonEtlAck === 1) { clearTimeout(wait); window.close(); } });
-    window.opener.postMessage(m, ${to});
-  }`;
-  const code = `if (location.origin !== ${JSON.stringify(ETL_ORIGIN)}) alert('eTL(myetl.snu.ac.kr) 창에서 눌러 주세요');
-  else (${grab})().then(${send}, (e) => (console.error(e), alert('eTL 연결을 만들지 못했어요. eTL 화면을 새로 고친 뒤 다시 눌러 주세요')));void 0`;
+  const code = `(() => {
+    if (location.origin !== ${JSON.stringify(ETL_ORIGIN)}) return alert('eTL(myetl.snu.ac.kr) 창에서 눌러 주세요');
+    const say = (text, ok) => {
+      let n = document.getElementById('tachyon-etl-say');
+      if (!n) {
+        n = document.createElement('div');
+        n.id = 'tachyon-etl-say';
+        n.setAttribute('role', 'status');
+        n.style.cssText = 'position:fixed;top:16px;right:16px;z-index:2147483647;max-width:360px;padding:12px 16px;border-radius:10px;color:#fff;font:600 14px/1.5 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.28)';
+        document.body.appendChild(n);
+      }
+      n.style.background = ok === false ? '#b3261e' : '#141414';
+      n.textContent = text;
+      clearTimeout(n.tachyonHide);
+      if (ok !== undefined) n.tachyonHide = setTimeout(() => n.remove(), ok ? 8000 : 15000);
+    };
+    const pop = window.open(${to} + '/?${LINK_PARAM}', 'tachyon-etl-link', 'popup,width=440,height=420');
+    if (!pop) return say('작은 창이 막혔어요. 주소창 오른쪽의 팝업 차단 표시에서 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요', false);
+    say('Tachyon에 연결하는 중…');
+    let ready = false;
+    let gift = null;
+    let over = false;
+    let watch = 0;
+    const end = (text, ok, close) => {
+      over = true;
+      clearInterval(watch);
+      if (close) pop.close();
+      say(text, ok);
+    };
+    const go = () => {
+      if (!ready || !gift) return;
+      pop.postMessage(gift, ${to});
+      gift = null;
+    };
+    window.addEventListener('message', (e) => {
+      if (over || e.origin !== ${to} || e.source !== pop || !e.data) return;
+      if (e.data.tachyonEtlReady === 1) {
+        ready = true;
+        go();
+      }
+      if (e.data.tachyonEtlDone === 1) end(String(e.data.text || ''), e.data.ok === true);
+    });
+    watch = setInterval(() => {
+      if (!over && pop.closed) end('연결하기 전에 Tachyon 작은 창이 닫혔어요. 다시 눌러 주세요', false);
+    }, 700);
+    (${grab})().then((r) => {
+      if (!r) return end('eTL에 먼저 로그인한 뒤 다시 눌러 주세요', false, true);
+      if (!r.token && !r.ics) return end('eTL에서 받은 게 없어요. Tachyon eTL 연결 창의 ‘직접 토큰 넣기’로 해 주세요', false, true);
+      gift = { tachyonEtl: 1, token: r.token, ics: r.ics };
+      go();
+    }, (err) => {
+      console.error(err);
+      end('eTL 연결을 만들지 못했어요. eTL 화면을 새로 고친 뒤 다시 눌러 주세요', false, true);
+    });
+  })();void 0`;
   return `javascript:${encodeURIComponent(code.replace(/\s*\n\s*/g, ' '))}`;
+}
+
+/** PUT /api/etl 답(api.connectEtl) → 작은 창 · eTL 알림 한 줄. 답이 왔으면 토큰은 저장된 것(목록 받기가 모자라도) */
+export function linkText(r) {
+  const x = r?.result;
+  const cal = r?.calendar?.saved ? ' · eTL 캘린더도 연결' : '';
+  if (x?.ok && !x.recent) return `✓ Tachyon에 eTL을 연결했어요 — 과목 ${x.courses}개 · 과제 ${x.tasks}개 · 공지 ${x.notices}개 · 강의자료 ${x.files}개${cal}`;
+  if (x && !x.ok) return `✓ Tachyon에 eTL을 연결했어요. 목록은 아직 다 받지 못해서 Tachyon이 곧 다시 받아요${cal}`;
+  return `✓ Tachyon에 eTL을 연결했어요${cal}`;
+}
+
+// 작은 창이 연결을 마치면 열린 Tachyon 탭들(EtlSheet · 첫 설정 · 대시보드)이 다시 읽게 알린다 — 같은 Tachyon 주소끼리만 닿는다
+const LINKED = 'tachyon-etl-linked';
+export function announceEtlLinked() {
+  try {
+    const c = new BroadcastChannel(LINKED);
+    c.postMessage({ linked: 1 });
+    c.close();
+  } catch {
+    /* BroadcastChannel이 없는 옛 브라우저: 그 탭은 창을 다시 열 때 읽는다 */
+  }
+}
+
+/** 알림이 올 때마다 fn() → 그만 들을 함수 */
+export function onEtlLinked(fn) {
+  let c;
+  try {
+    c = new BroadcastChannel(LINKED);
+  } catch {
+    return () => {};
+  }
+  c.onmessage = (e) => e.data?.linked === 1 && fn();
+  return () => c.close();
 }
 
 /** 북마크가 보낸 것인지 보고 { token, ics }로(모양이 틀리면 null). postMessage · #etl= 둘 다 */
