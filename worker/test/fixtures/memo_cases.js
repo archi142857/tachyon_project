@@ -4,10 +4,10 @@
 
 export const NOW = new Date("2026-11-09T17:00:00+09:00");
 
-const no = { kind: "note", is_schedule: false };
-const yes = (title, date, time, place, end_time = "?") => ({ kind: "schedule", is_schedule: true, title, date, time, end_time, place });
+const no = { kind: "note" };
+const yes = (title, date, time, place, end_time = "?") => ({ kind: "schedule", title, date, time, end_time, place });
 // 할 일(11-10부터 '할 일로 넣을까요?' 팝업): 마감 날짜·시각, 모르면 '?'
-const task = (title, date = "?", time = "?") => ({ kind: "task", is_schedule: false, title, date, time });
+const task = (title, date = "?", time = "?") => ({ kind: "task", title, date, time });
 
 export const CASES = [
   { text: "내일 3시 301동 스터디", want: yes("스터디", "2026-11-10", "15:00", "301동") },

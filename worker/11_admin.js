@@ -24,7 +24,7 @@ export async function handle(request, env, ctx, user) {
   const url = new URL(request.url);
   if (!isAdmin(env, user)) return fail(404, '없는 주소예요');
   if (url.pathname.replace(/\/+$/, '') !== '/api/admin/summary') return fail(404, '없는 주소예요');
-  if (request.method !== 'GET') return fail(405, '그 방법으로는 안 받아요');
+  if (request.method !== 'GET') return json({ ok: false, error: '그 방법으로는 안 받아요' }, 405, { allow: 'GET' });
   const raw = url.searchParams.get('days');
   const days = raw === null ? 14 : Number(raw);
   if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) return fail(400, `days는 1~${MAX_DAYS}일이에요`);
@@ -57,14 +57,19 @@ export async function summary(env, days, now = Date.now()) {
   const results = await env.DB.batch([
     // 날 × 행동 × 사람마다 몇 번(사람 번호는 셈에만 쓰고 내보내지 않는다)
     env.DB.prepare(`${ACTIONS} SELECT action, substr(at, 1, 10) AS day, user_id, count(*) AS n FROM log WHERE ${IN_PERIOD} GROUP BY 1, 2, 3`).bind(from),
+    // AI 호출 = llm(앱 안 AI) + study_read(공부방 자료 읽기, 14_study.js). study_read 줄에는 use 칸이 없어 'study_read'로 채운다
     env.DB.prepare(
-      `SELECT json_extract(detail, '$.model') AS model, json_extract(detail, '$.use') AS use, count(*) AS n,
+      `SELECT json_extract(detail, '$.model') AS model, coalesce(json_extract(detail, '$.use'), CASE action WHEN 'study_read' THEN 'study_read' END) AS use, count(*) AS n,
               avg(json_extract(detail, '$.ms')) AS ms, sum(json_extract(detail, '$.in')) AS input, sum(json_extract(detail, '$.out')) AS output
-         FROM log WHERE action = 'llm' AND at >= ? AND json_valid(detail) GROUP BY 1, 2`,
+         FROM log WHERE action IN ('llm', 'study_read') AND at >= ? AND json_valid(detail) GROUP BY 1, 2`,
     ).bind(from),
-    env.DB.prepare(`SELECT json_extract(detail, '$.use') AS use, count(*) AS n FROM log WHERE action = 'llm_fail' AND at >= ? AND json_valid(detail) GROUP BY 1`).bind(from),
+    env.DB.prepare(
+      `SELECT coalesce(json_extract(detail, '$.use'), CASE action WHEN 'study_read_fail' THEN 'study_read' END) AS use, count(*) AS n
+         FROM log WHERE action IN ('llm_fail', 'study_read_fail') AND at >= ? AND json_valid(detail) GROUP BY 1`,
+    ).bind(from),
     env.DB.prepare('SELECT substr(created_at, 1, 10) AS day, count(*) AS n FROM users WHERE created_at >= ? GROUP BY 1').bind(from),
-    env.DB.prepare('SELECT substr(created_at, 1, 10) AS day, count(*) AS n FROM memos WHERE created_at >= ? GROUP BY 1').bind(from),
+    // 메모 = 지금 남아 있는 메모(지운 것은 빠져 지난 날 수도 준다 — 팝업 비율은 log 수끼리 볼 것). 메모 쓰기는 log 줄이 없어 쓴 사람도 여기서 센다
+    env.DB.prepare('SELECT substr(created_at, 1, 10) AS day, user_id, count(*) AS n FROM memos WHERE created_at >= ? GROUP BY 1, 2').bind(from),
     // 표 크기: log는 번호 끝(지운 줄도 셈, 대략) — count(*)는 log 전체를 훑어서
     env.DB.prepare(
       `SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM events) AS events, (SELECT count(*) FROM tasks) AS tasks,
@@ -89,7 +94,12 @@ export async function summary(env, days, now = Date.now()) {
     byAction.set(r.action, a);
   }
   for (const r of newUsers) if (byDay.has(r.day)) byDay.get(r.day).newUsers = r.n;
-  for (const r of memos) if (byDay.has(r.day)) byDay.get(r.day).memos = r.n;
+  for (const r of memos) {
+    const d = byDay.get(r.day);
+    if (!d) continue;
+    d.memos += r.n;
+    d.users.add(r.user_id); // 메모만 쓴 사람도 '쓴 사람'
+  }
   const total = (action) => (byAction.get(action) || { total: 0 }).total;
   const everyone = new Set();
   for (const d of byDay.values()) for (const id of d.users) everyone.add(id);
@@ -123,8 +133,12 @@ export async function summary(env, days, now = Date.now()) {
       ics: { ok: total('ics_sync'), fail: total('ics_fail') },
       etl: { ok: total('etl_sync'), fail: total('etl_fail') },
       device: total('device_sync'),
+      // ok = 끝까지 된 밤 정리(4_night.js가 끝에만 적는다, '지금 정리'로 손으로 돌린 것도 든다) · fail = Cron에서 실패한 횟수
       night: { ok: total('night_run'), fail: total('night_fail') },
     },
+    // reports = 기간에 새 오류 이슈를 만들려 한 횟수(오류가 난 횟수도, 오류 종류 수도 아님): 6_feedback.js는 30일 안에 처음 보는 오류 열쇠,
+    //   완료로 닫은 이슈의 오류가 다시 난 것, 이슈 없이 남은 오류가 다시 난 것(GitHub 연결 전에 난 것은 연결 뒤, GitHub이 못 만든 것은 다음 날부터)만
+    //   error_report를 쓴다 — 그래서 GitHub이 며칠 못 만들면 같은 오류가 날마다 하나씩 는다. 열린 이슈의 오류 · 하루 새 오류 한도(6_feedback.js 머리말)를 넘긴 것은 기록하지 않는다
     errors: { reports: total('error_report'), feedback: total('feedback') },
     tables: sizes[0] || {},
     rowsRead: read, // 이 합계를 만드느라 D1이 읽은 줄(무료 하루 500만)

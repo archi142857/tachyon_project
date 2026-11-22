@@ -10,15 +10,16 @@
 // 사람마다 다른 것(관심사 · 별표 · 숨기기)은 화면이 그 기기에 적는다(web/src/activities.js). 신청 마감 → 할 일, 행사 → 일정은
 // 화면이 기존 주소(POST /api/tasks · /api/events)로 넣는다.
 //
-//   GET /api/activities → { items, kinds, updated_at, refreshing }
+//   GET /api/activities → { items, kinds, updated_at, refreshing, waiting }  waiting = 아직 AI가 안 읽은 글 수(큐)
 //     로그인 없이도 읽힌다(공개 자료). 오래됐으면(2시간, 못 읽은 글이 남았으면 20초) 답한 뒤 뒤에서 '한 걸음' 새로 받는다.
 //
 // 한 걸음 = 게시판 첫 쪽(처음엔 몇 쪽) + 새 글 본문 몇 개 + AI 한 번 — 무료 요금제 한도(외부 요청 50 · CPU 10ms) 안에서.
-// 두 사람이 같이 열어도 한 걸음만 돌게 파일에 자물쇠 시각(lock_until)을 적는다.
+// 두 사람이 같이 열어도 한 걸음만 돌게 파일에 자물쇠 시각(lock_until)을 적는다 — 읽은 판 그대로일 때만(R2 etag 조건부 쓰기).
 
 import { askJson } from './llm.js';
 import { KINDS, SCHEMA, SYSTEM, userMessage } from './prompts/activities.js';
-import { logStatement } from './lib/log.js';
+import { fail } from './lib/http.js';
+import { logAction, logStatement } from './lib/log.js';
 import { DAY_MS, kstDate, kstIso } from './lib/time.js';
 
 const KEY = 'activities/list.json';
@@ -27,6 +28,7 @@ export const PER_STEP = 6; // 한 걸음에 본문을 읽고 AI에게 보내는 
 const LOCK_MS = 60 * 1000;
 const STALE_MS = 2 * 60 * 60 * 1000;
 const BACKLOG_MS = 20 * 1000;
+const BUDGET_MS = 27 * 1000; // 한 걸음이 저장 전까지 쓸 시간 — 응답 뒤 waitUntil은 30초까지만 기다린다
 const MAX_ITEMS = 400;
 const MAX_SEEN = 800;
 const TEXT_CHARS = 1200;
@@ -38,15 +40,16 @@ export const SOURCES = [
 ];
 
 const ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', hellip: '…', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”' };
+const char = (m, n) => (n <= 0x10ffff ? String.fromCodePoint(n) : m); // 없는 번호(&#x110000;)는 던지지 않고 원문 그대로
 /** HTML 조각 → 한 줄 글(태그 · 문자 참조 · 여러 빈칸) */
 export function plain(html) {
   return String(html || '')
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-    .replace(/&([a-z]+);/gi, (m, name) => ENTITY[name.toLowerCase()] ?? m)
+    .replace(/&#x([0-9a-f]+);/gi, (m, h) => char(m, parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (m, d) => char(m, Number(d)))
+    .replace(/&([a-z]+);/gi, (m, name) => (Object.hasOwn(ENTITY, name.toLowerCase()) ? ENTITY[name.toLowerCase()] : m)) // &constructor; 같은 이름은 그대로
     .replace(/[ \t ]+/g, ' ')
     .replace(/\s*\n\s*/g, '\n')
     .trim();
@@ -86,23 +89,28 @@ export function parseNoticeList(html) {
 /** 글 보기 쪽 → 본문 글(앞 1200자). 본문 칸을 못 찾으면 빈 글 */
 export function detailText(html) {
   const s = String(html || '');
-  const start = s.indexOf('<div class="content">');
+  const mark = '<div class="content">';
+  const start = s.indexOf(mark);
   if (start < 0) return '';
-  const rest = s.slice(start + 21);
+  const rest = s.slice(start + mark.length);
   const stops = ['<!-- 첨부자료 -->', '<div class="download">', '<footer class="footer">'].map((t) => rest.indexOf(t)).filter((i) => i >= 0);
-  return plain(rest.slice(0, stops.length ? Math.min(...stops) : 20000)).slice(0, TEXT_CHARS);
+  return plain(rest.slice(0, stops.length ? Math.min(...stops) : 20000)).slice(0, TEXT_CHARS); // 끝 표지가 없으면 HTML 앞 20000자만 다듬는다
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const TIME = /^\d{2}:\d{2}$/;
+const TIME = /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/; // 24:00(그날 끝)은 받는다 — 공지에 '24:00까지'가 흔하고 Date.parse도 읽는다
+/** 달력에 있는 날만(Date는 '2026-11-31'을 12-01로 넘겨 읽는다) */
+const realDay = (s) => DATE.test(s) && new Date(`${s}T00:00:00Z`).getUTCDate() === Number(s.slice(8));
 const known = (v) => (typeof v === 'string' && v.trim() && v.trim() !== '?' ? v.trim() : null);
-const dateOr = (v) => (DATE.test(known(v) || '') ? v.trim() : null);
+const dateOr = (v) => (realDay(known(v) || '') ? v.trim() : null);
 const timeOr = (v) => (TIME.test(known(v) || '') ? v.trim() : null);
 const words = (list, n) => (Array.isArray(list) ? list.map(known).filter(Boolean).slice(0, n) : []);
 
 /** 큐의 글 + AI 답(없으면 null) → 저장할 활동 */
 export function toItem(post, a, now = Date.now()) {
   const until = known(a?.apply_until);
+  const date = dateOr(a?.date);
+  const endDate = dateOr(a?.end_date);
   return {
     id: post.id,
     src: post.src,
@@ -114,11 +122,11 @@ export function toItem(post, a, now = Date.now()) {
     kind: a && KINDS.includes(a.kind) ? a.kind : null,
     tags: words(a?.tags, 5),
     summary: known(a?.summary) || post.desc || null,
-    apply_until: until && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(until) ? until : null,
-    date: dateOr(a?.date),
+    apply_until: until && realDay(until.slice(0, 10)) && (until.length === 10 || (until[10] === 'T' && TIME.test(until.slice(11)))) ? until : null,
+    date,
     time: timeOr(a?.time),
     end_time: timeOr(a?.end_time),
-    end_date: dateOr(a?.end_date),
+    end_date: endDate && date && endDate < date ? null : endDate, // AI가 끝 날짜를 시작보다 앞으로 읽었으면 하루짜리로(거꾸로 된 기간 · 일정에 넣기 400을 막는다)
     place: known(a?.place),
     level: ['학부', '대학원', '전체'].includes(a?.level) ? a.level : null,
     years: Array.isArray(a?.years) ? [...new Set(a.years.filter((y) => Number.isInteger(y) && y >= 1 && y <= 6))].sort() : [],
@@ -138,29 +146,31 @@ export function endOf(item) {
 
 /** 어제까지 끝난 것은 빼고, 마감이 가까운 순으로(마감을 모르면 뒤로), 많으면 앞 400개 */
 export function prune(items, now = Date.now()) {
-  const yesterday = kstDate(now - DAY_MS);
-  const due = (i) => i.apply_until || i.date || i.to || '9999';
+  const today = kstDate(now);
+  const due = (i) => [i.apply_until, i.date, i.end_date, i.to].find((d) => d && d.slice(0, 10) >= today) || '9999'; // 지난 마감 · 지난 날은 건너뛰고 다음 날로(지난 마감이 맨 앞에 서지 않게)
   return items
-    .filter((i) => (endOf(i) || '9999') >= yesterday)
+    .filter((i) => (endOf(i) || '9999') >= today) // 오늘 끝나는 것까지 남긴다(step의 '이미 끝난 행사'와 같은 기준)
     .sort((a, b) => due(a).localeCompare(due(b)) || b.id.localeCompare(a.id))
     .slice(0, MAX_ITEMS);
 }
 
 export async function loadState(env) {
-  const empty = { v: 1, updated_at: null, lock_until: 0, items: [], queue: [], seen: [] };
+  const empty = { v: 1, updated_at: null, tried_at: null, lock_until: 0, items: [], queue: [], seen: [] }; // updated_at = 목록을 읽은 때('… 기준'), tried_at = 걸음을 돈 때
   const obj = await env.PHOTOS.get(KEY);
   if (!obj) return empty;
   try {
-    return { ...empty, ...(await obj.json()) };
+    return { ...empty, ...(await obj.json()), etag: obj.etag }; // etag = 자물쇠를 조건부로 걸 때 견줄 판(파일에는 안 적음)
   } catch {
     return empty;
   }
 }
 
-const saveState = (env, state) => env.PHOTOS.put(KEY, JSON.stringify(state), { httpMetadata: { contentType: 'application/json' } });
+/** 저장. etag를 주면 그 판 그대로일 때만 쓰고, 그새 누가 바꿨으면 null */
+const saveState = (env, state, etag) =>
+  env.PHOTOS.put(KEY, JSON.stringify({ ...state, etag: undefined }), { httpMetadata: { contentType: 'application/json' }, ...(etag ? { onlyIf: { etagMatches: etag } } : {}) });
 
 async function getText(doFetch, url) {
-  const res = await doFetch(url, { headers: { 'user-agent': 'TachyonBot/1.0 (+https://tachyon.tachyon-project.workers.dev; 서울대 학생 프로젝트, 공개 게시판만)' }, signal: AbortSignal.timeout(6000) });
+  const res = await doFetch(url, { headers: { 'user-agent': 'TachyonBot/1.0 (+https://tachyon.tachyon-project.workers.dev; SNU student project, public boards only)' }, signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error(`${url} ${res.status}`);
   return res.text();
 }
@@ -172,15 +182,17 @@ const hasKey = (env) => Boolean(env.ANTHROPIC_API_KEY || env.ANTHROPIC_API_KEY_2
  * AI가 답하지 못한 글은 큐에 남겨 다음 걸음에 다시(세 번째엔 AI 칸 없이 제목 · 기간만으로 넣는다). 키가 없으면 AI 없이.
  */
 export async function step(env, now = Date.now(), doFetch = fetch) {
+  const started = Date.now(); // 걸린 시간은 따로 잰다(now는 시험이 바꿔 넣는 '지금')
   const state = await loadState(env);
   if (state.lock_until > now) return state;
   state.lock_until = now + LOCK_MS;
-  await saveState(env, state);
+  if (!(await saveState(env, state, state.etag))) return state; // 같은 틈에 읽은 다른 걸음이 먼저 자물쇠를 걸었다
 
   const today = kstDate(now);
   const seen = new Set([...state.seen, ...state.items.map((i) => i.id), ...state.queue.map((q) => q.id)]);
-  const firstTime = !state.updated_at;
+  let read = 0; // 읽은 목록 쪽 수 — 하나도 못 읽었으면 '… 기준'(updated_at)은 그대로
   for (const src of SOURCES) {
+    const firstTime = ![...seen].some((id) => id.startsWith(src.id)); // 이 게시판 글을 아직 못 봤으면 몇 쪽(처음 걸음이 실패해도 다음에 다시)
     for (let p = 1; p <= (firstTime ? src.first : 1); p++) {
       let posts;
       try {
@@ -189,6 +201,7 @@ export async function step(env, now = Date.now(), doFetch = fetch) {
         console.error('활동 목록 읽기 실패', src.name, err && err.message);
         break;
       }
+      read += 1;
       let fresh = 0;
       for (const post of posts) {
         const id = `${src.id}${post.idx}`;
@@ -205,33 +218,37 @@ export async function step(env, now = Date.now(), doFetch = fetch) {
 
   const batch = state.queue.slice(0, PER_STEP);
   const texts = new Map();
-  for (const q of batch) {
-    try {
-      texts.set(q.id, detailText(await getText(doFetch, q.url)));
-    } catch {
-      texts.set(q.id, q.desc || '');
-    }
-  }
+  // 본문은 한꺼번에(하나씩이면 6초 × 6개를 기다릴 수 있다)
+  await Promise.all(
+    batch.map(async (q) => {
+      try {
+        texts.set(q.id, detailText(await getText(doFetch, q.url)));
+      } catch {
+        texts.set(q.id, q.desc || '');
+      }
+    }),
+  );
   const answers = new Map();
   if (batch.length && hasKey(env)) {
     try {
       const r = await askJson(env, {
         model: 'fast',
         system: SYSTEM,
-        content: userMessage(batch.map((q) => ({ ...q, text: texts.get(q.id) }))),
+        content: userMessage(batch.map((q) => ({ ...q, text: texts.get(q.id) })), today),
         schema: SCHEMA,
         maxTokens: 1600,
-        timeoutMs: 20000,
+        timeoutMs: Math.max(1000, Math.min(20000, BUDGET_MS - (Date.now() - started))), // 게시판이 늦었으면 AI 몫을 줄여 저장까지 30초 안에(못 하면 다음 걸음에 다시)
         fetch: doFetch,
       });
       for (const a of r.data?.items || []) if (a && typeof a.id === 'string') answers.set(a.id, a);
       try {
-        await logStatement(env, null, 'llm', { use: 'activities', model: r.model, ms: r.ms, in: r.usage.input, out: r.usage.output }).run(); // 쓴 사람 없음(모두의 공개 자료)
+        await logStatement(env, null, 'llm', { use: 'activities', model: r.model, ms: r.ms, in: r.usage.input, out: r.usage.output, blocks: r.blocks?.join(',') }).run(); // 쓴 사람 없음(모두의 공개 자료) · llm.js usageDetail과 같은 칸
       } catch {
         /* 기록이 실패해도 모으기는 그대로 */
       }
     } catch (err) {
       console.error('활동 AI 실패', err && err.message);
+      await logAction(env, null, 'llm_fail', { use: 'activities', error: String(err?.message ?? err).slice(0, 160) }); // 관리 화면이 use마다 센다
     }
   }
   const moved = new Set();
@@ -245,7 +262,8 @@ export async function step(env, now = Date.now(), doFetch = fetch) {
   state.queue = state.queue.filter((q) => !moved.has(q.id));
   state.items = prune(state.items, now);
   state.seen = state.seen.slice(-MAX_SEEN);
-  state.updated_at = kstIso(now);
+  if (read) state.updated_at = kstIso(now);
+  state.tried_at = kstIso(now); // 다음 걸음까지의 간격은 이것으로 잰다(못 읽었어도 화면이 10초마다 다시 물 때 바로 또 두드리지 않게)
   state.lock_until = 0;
   await saveState(env, state);
   return state;
@@ -253,12 +271,13 @@ export async function step(env, now = Date.now(), doFetch = fetch) {
 
 export async function handle(request, env, ctx) {
   const { pathname } = new URL(request.url);
-  if (pathname !== '/api/activities') return Response.json({ error: '없는 주소' }, { status: 404 });
-  if (request.method !== 'GET') return Response.json({ error: 'GET만 된다' }, { status: 405 });
-  if (!env.PHOTOS) return Response.json({ error: '활동을 둘 저장소(R2)가 아직 없어요' }, { status: 503 });
+  if (pathname !== '/api/activities') return fail(404, '없는 주소예요');
+  if (request.method !== 'GET') return fail(405, '그 방법으로는 안 받아요');
+  if (!env.PHOTOS) return fail(503, '활동 모아보기는 아직 준비 중이에요. 나중에 다시 시도해 주세요'); // R2(PHOTOS) 묶음이 아직 없을 때
   const now = Date.now();
   const state = await loadState(env);
-  const age = state.updated_at ? now - Date.parse(state.updated_at) : Infinity;
+  const last = state.tried_at || state.updated_at; // tried_at이 없는 옛 파일은 updated_at
+  const age = last ? now - Date.parse(last) : Infinity;
   const locked = state.lock_until > now;
   const due = age > (state.queue.length ? BACKLOG_MS : STALE_MS);
   if (due && !locked) ctx.waitUntil(step(env, now).catch((err) => console.error('활동 모으기 실패', err && err.stack)));

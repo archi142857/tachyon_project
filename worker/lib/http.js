@@ -21,8 +21,19 @@ export class UserError extends Error {}
 
 /** 본문을 JSON으로 읽는다. 너무 크거나 JSON이 아니면 null. */
 export async function readJson(request, maxChars = 64 * 1024) {
-  const text = await request.text();
-  if (text.length > maxChars) return null;
+  // 끝까지 받기 전에 크기를 본다(큰 본문으로 메모리·CPU를 다 쓰지 않게). UTF-8은 한 글자가 3바이트까지
+  if (Number(request.headers.get('content-length')) > maxChars * 3) return null;
+  let text = '';
+  if (request.body) {
+    const reader = request.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      text += part.value;
+      if (text.length > maxChars) {
+        await reader.cancel();
+        return null;
+      }
+    }
+  }
   try {
     return JSON.parse(text);
   } catch {

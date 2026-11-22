@@ -145,12 +145,21 @@ test("400은 다시 시도하지 않는다", async () => {
   assert.equal(calls, 1);
 });
 
-test("529(과부하)는 retries만큼 다시 시도한다", async () => {
+test("529(과부하) · 429(요청 많음)는 retries만큼 다시 시도하고, 그래도 안 되면 멈춘다", async () => {
   let calls = 0;
   const fetch = async () => (++calls === 1 ? new Response("overloaded", { status: 529 }) : reply({ ok: true }));
   const r = await askJson(env, { model: "smart", system: "", content: "x", schema, fetch, retries: 1, retryDelayMs: 5 });
   assert.equal(calls, 2);
   assert.deepEqual(r.data, { ok: true });
+  // 계속 529면 처음 + retries(2)번 = 3번만 부른다
+  calls = 0;
+  const busy = async () => (calls++, new Response("overloaded", { status: 529 }));
+  await assert.rejects(askJson(env, { model: "fast", system: "", content: "x", schema, fetch: busy, retries: 2, retryDelayMs: 1 }), (e) => e.status === 529 && e.retryable);
+  assert.equal(calls, 3);
+  calls = 0;
+  const limited = async () => (++calls === 1 ? new Response("rate limited", { status: 429 }) : reply({ ok: true }));
+  assert.deepEqual((await askJson(env, { model: "fast", system: "", content: "x", schema, fetch: limited, retries: 1, retryDelayMs: 1 })).data, { ok: true });
+  assert.equal(calls, 2);
 });
 
 test("시간 초과는 LlmError로 바뀐다", async () => {
@@ -186,6 +195,7 @@ test("usageDetail에는 사용량과 답 조각 종류만 들어간다", () => {
   assert.deepEqual(d, { use: "memo_popup", model: "m", ms: 812, in: 300, out: 40 });
   const withBlocks = JSON.parse(usageDetail("memo_popup", { model: "m", ms: 9, usage: { input: 1, output: 2 }, blocks: ["thinking", "tool_use"], data: {} }));
   assert.equal(withBlocks.blocks, "thinking,tool_use");
+  assert.equal(JSON.parse(usageDetail("memo_popup", { model: "m", ms: 9, wait: 300, usage: { input: 1, output: 2 } })).wait, 300); // 키를 바꿔 더 기다린 전체
 });
 
 test("temperature는 보내지 않는다(5.5 모델이 400으로 거절)", async () => {
@@ -204,20 +214,20 @@ function lowCredit() {
   return new Response(JSON.stringify({ type: "error", error }), { status: 400 });
 }
 
-test("키 둘: 한 키가 크레딧 부족이면 다른 키로 한 번 더 부른다", async () => {
-  const two = { ANTHROPIC_API_KEY: "key-a", ANTHROPIC_API_KEY_2: "key-b" };
-  // 시작 키는 무작위라 여러 번 돌려 본다
-  for (let i = 0; i < 8; i++) {
+test("키 둘: 한 키가 크레딧 부족 · 401(키 폐기) · 403(막힘)이면 다른 키로 한 번 더 부른다", async (t) => {
+  t.mock.method(Math, "random", () => 0); // 시작 키를 늘 첫 키로(무작위면 다른 키로 바꾸는 갈래를 안 거치고도 통과한다)
+  const refuse = (status, message) => () => new Response(JSON.stringify({ type: "error", error: { message } }), { status });
+  // 바꾼 키는 10분 쉬어 다음 호출의 시작 키가 바뀌므로 짝마다 다른 이름(지어낸 값)
+  for (const [first, second, bad] of [["key-a", "key-b", lowCredit], ["key-g", "key-h", refuse(401, "invalid x-api-key")], ["key-i", "key-j", refuse(403, "permission denied")]]) {
     const used = [];
     const fetch = async (_u, init) => {
       const key = init.headers["x-api-key"];
       used.push(key);
-      return key === "key-a" ? lowCredit() : reply({ ok: true });
+      return key === first ? bad() : reply({ ok: true });
     };
-    const r = await askJson(two, { model: "fast", system: "", content: "x", schema, fetch });
+    const r = await askJson({ ANTHROPIC_API_KEY: first, ANTHROPIC_API_KEY_2: second }, { model: "fast", system: "", content: "x", schema, fetch });
     assert.deepEqual(r.data, { ok: true });
-    assert.equal(used.at(-1), "key-b");
-    assert.ok(used.length <= 2);
+    assert.deepEqual(used, [first, second]);
   }
 });
 
@@ -230,6 +240,36 @@ test("키 둘이 다 크레딧 부족이면 두 번만 부르고 멈춘다", asy
   };
   await assert.rejects(askJson(two, { model: "fast", system: "", content: "x", schema, fetch }), /credit balance/);
   assert.equal(calls, 2);
+});
+
+test("크레딧 부족인 키는 쉰다: 다음 호출은 처음부터 다른 키", async (t) => {
+  t.mock.method(Math, "random", () => 0); // 시작 키를 늘 첫 키로
+  const two = { ANTHROPIC_API_KEY: "key-c", ANTHROPIC_API_KEY_2: "key-d" }; // 앞 테스트에서 쉬게 된 키와 다른 이름(지어낸 값)
+  const used = [];
+  const fetch = async (_u, init) => {
+    used.push(init.headers["x-api-key"]);
+    return init.headers["x-api-key"] === "key-c" ? lowCredit() : reply({ ok: true });
+  };
+  await askJson(two, { model: "fast", system: "", content: "x", schema, fetch });
+  await askJson(two, { model: "fast", system: "", content: "x", schema, fetch });
+  assert.deepEqual(used, ["key-c", "key-d", "key-d"]);
+});
+
+test("키·모양을 바꿔 한 번 더 보내도 처음 시간 한도 안에서, 다시 시도는 새 한도", async (t) => {
+  const timeout = t.mock.method(AbortSignal, "timeout"); // 원래 함수는 그대로 돌고, 받은 ms만 본다
+  const two = { ANTHROPIC_API_KEY: "key-e", ANTHROPIC_API_KEY_2: "key-f" };
+  let calls = 0;
+  const slowFail = async () => (++calls === 1 ? (await new Promise((r) => setTimeout(r, 50)), lowCredit()) : reply({ ok: true }));
+  const r = await askJson(two, { model: "fast", system: "", content: "x", schema, fetch: slowFail, timeoutMs: 1000 });
+  const [first, second] = timeout.mock.calls.map((c) => c.arguments[0]);
+  assert.ok(first >= 995, `처음은 한도 그대로: ${first}`);
+  assert.ok(second <= 990, `키를 바꾼 재전송은 남은 시간만: ${second}`);
+  assert.ok(r.wait >= 40 && r.wait >= r.ms); // wait = 실패한 앞 시도까지 센 전체
+  timeout.mock.resetCalls();
+  calls = 0;
+  const busy = async () => (++calls === 1 ? new Response("overloaded", { status: 529 }) : reply({ ok: true }));
+  await askJson(env, { model: "fast", system: "", content: "x", schema, fetch: busy, timeoutMs: 1000, retries: 1, retryDelayMs: 20 });
+  assert.ok(timeout.mock.calls[1].arguments[0] >= 995);
 });
 
 test("키가 하나면 크레딧 부족에서 바로 멈춘다(다른 400처럼)", async () => {

@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseIcs, prefilter, fingerprint, countIcs, IcsError, wallClockToMs, expandStats, warmUp } from '../lib/ics.js';
+import { parseIcs, prefilter, fingerprint, IcsError, wallClockToMs, expandStats, warmUp } from '../lib/ics.js';
 import { calendar, vevent } from './ics_fixtures.js';
 
 const range = { from: new Date('2026-10-26T00:00:00Z'), to: new Date('2027-03-09T00:00:00Z') };
@@ -74,7 +74,6 @@ test('eTL 모양: VALUE=DATE에 T000000이 붙고 끝이 시작과 같아도 하
   assert.equal(got['event-assignment-101'].end, '2026-11-13');
   assert.equal(got['event-assignment-102'].start, '2026-11-13T14:59:00+09:00');
   assert.equal(got['event-assignment-102'].end, '2026-11-13T14:59:00+09:00');
-  assert.deepEqual(countIcs(text, range), { vevents: 2, inRange: 2, assignments: 2, others: 0, allDay: 1 });
 });
 
 test('시간대: floating·모르는 이름은 한국, 정의 없는 IANA 이름은 그 시간대로', () => {
@@ -157,10 +156,93 @@ test('오래된 반복을 건너뛰어도(fastForward) 처음부터 걸은 결�
   const slow = parseIcs(text, { ...range, fastForward: false, maxSteps: 100000 });
   assert.ok(fast.items.length > 500);
   assert.deepEqual(sig(fast.items), sig(slow.items));
+  // fastForward는 ical.js 반복기 길에서만 쓴다 → 날짜 셈 길을 끄고 모든 반복을 그 길로 한 번 더
+  const before = expandStats.iterator;
+  const fastIt = parseIcs(text, { ...range, simpleRules: false, fastForward: true });
+  assert.equal(expandStats.iterator - before, events.length);
+  const slowIt = parseIcs(text, { ...range, simpleRules: false, fastForward: false, maxSteps: 100000 });
+  assert.deepEqual(sig(fastIt.items), sig(slowIt.items));
+  assert.deepEqual(sig(fastIt.items), sig(fast.items));
+});
+
+test('날짜 값이 깨진 일정(DTSTART 없음 · 잘린 날짜)은 그 일정만 빼고 나머지는 받는다', () => {
+  const text = calendar(
+    vevent(['UID:no-start@example', 'SUMMARY:예시 시작 없음']),
+    vevent(['UID:no-start-weekly@example', 'SUMMARY:예시 시작 없는 반복', 'RRULE:FREQ=WEEKLY']),
+    vevent(['UID:cut@example', 'SUMMARY:예시 잘린 날짜', 'DTSTART:2026111', 'DTEND:20261110T020000Z']),
+    vevent(['UID:orphan@example', 'RECURRENCE-ID:20261118T050000Z', 'SUMMARY:예시 시작 없는 초대']), // 원래 일정 없이 옮긴 날만
+    vevent(['UID:ok@example', 'SUMMARY:예시 멀쩡', 'DTSTART:20261110T010000Z', 'DTEND:20261110T020000Z']),
+  );
+  assert.deepEqual(parseIcs(text, range).items.map((it) => it.uid), ['ok@example']);
+});
+
+test('반복의 한 번을 걷는 범위 밖 먼 날에서 기간 안으로 옮겨도(2주 넘게 미룬 보강 · 기간 끝 뒤에서 당김) 옮긴 일정이 들어간다', () => {
+  const text = calendar(
+    vevent(['UID:wed@example', 'SUMMARY:예시 수요 수업', 'DTSTART;TZID=Asia/Seoul:20260902T100000', 'DTEND;TZID=Asia/Seoul:20260902T111500', 'RRULE:FREQ=WEEKLY;BYDAY=WE', 'EXDATE;TZID=Asia/Seoul:20260909T100000']),
+    vevent(['UID:wed@example', 'RECURRENCE-ID;TZID=Asia/Seoul:20260902T100000', 'SUMMARY:예시 수요 수업(보강)', 'DTSTART;TZID=Asia/Seoul:20261112T100000', 'DTEND;TZID=Asia/Seoul:20261112T111500']),
+    vevent(['UID:wed@example', 'RECURRENCE-ID;TZID=Asia/Seoul:20270407T100000', 'SUMMARY:예시 수요 수업(당김)', 'DTSTART;TZID=Asia/Seoul:20270106T130000', 'DTEND;TZID=Asia/Seoul:20270106T141500']),
+    // 빠진 날(EXDATE)에 붙은 옮긴 날은 반복기처럼 넣지 않는다
+    vevent(['UID:wed@example', 'RECURRENCE-ID;TZID=Asia/Seoul:20260909T100000', 'SUMMARY:예시 수요 수업(지운 날)', 'DTSTART;TZID=Asia/Seoul:20261113T100000', 'DTEND;TZID=Asia/Seoul:20261113T111500']),
+  );
+  for (const simpleRules of [true, false]) {
+    const got = byId(parseIcs(text, { ...range, simpleRules }).items);
+    assert.equal(got['wed@example#20260902T010000Z']?.start, '2026-11-12T10:00:00+09:00', `simpleRules: ${simpleRules}`);
+    assert.equal(got['wed@example#20270407T010000Z']?.start, '2027-01-06T13:00:00+09:00');
+    assert.equal(got['wed@example#20260909T010000Z'], undefined);
+    assert.equal(got['wed@example#20261111T010000Z']?.title, '예시 수요 수업'); // 다른 주는 그대로
+  }
+});
+
+test('다른 일정의 옮긴 날은 섞이지 않는다(같은 시각에 도는 두 반복 가운데 하나만 옮김)', () => {
+  const text = calendar(
+    vevent(['UID:a@example', 'SUMMARY:예시 가', 'DTSTART;TZID=Asia/Seoul:20261102T100000', 'DTEND;TZID=Asia/Seoul:20261102T110000', 'RRULE:FREQ=WEEKLY;COUNT=3']),
+    vevent(['UID:b@example', 'SUMMARY:예시 나', 'DTSTART;TZID=Asia/Seoul:20261102T100000', 'DTEND;TZID=Asia/Seoul:20261102T110000', 'RRULE:FREQ=WEEKLY;COUNT=3']),
+    vevent(['UID:b@example', 'RECURRENCE-ID;TZID=Asia/Seoul:20261109T100000', 'SUMMARY:예시 나(옮김)', 'DTSTART;TZID=Asia/Seoul:20261110T150000', 'DTEND;TZID=Asia/Seoul:20261110T160000']),
+  );
+  for (const simpleRules of [true, false]) {
+    const got = byId(parseIcs(text, { ...range, simpleRules }).items);
+    assert.equal(Object.keys(got).length, 6, `simpleRules: ${simpleRules}`);
+    assert.equal(got['a@example#20261109T010000Z']?.title, '예시 가');
+    assert.equal(got['b@example#20261109T010000Z']?.start, '2026-11-10T15:00:00+09:00');
+  }
+});
+
+test('해석 전 거르기: 제목 · 설명 글 속의 END:VEVENT · BEGIN:VTIMEZONE · UNTIL= 글자에 걸리지 않는다', () => {
+  const text = calendar(
+    vevent(['UID:t1@example', 'SUMMARY:예시 END:VEVENT 글자', 'DTSTART:20261110T010000Z', 'DTEND:20261110T020000Z']),
+    vevent(['UID:t2@example', 'SUMMARY:예시 BEGIN:VTIMEZONE … END:VTIMEZONE 글자', 'DTSTART:20261111T010000Z', 'DTEND:20261111T020000Z']),
+    vevent(['UID:t3@example', 'SUMMARY:예시 반복', 'DESCRIPTION:예시 UNTIL=20000101 글자', 'DTSTART:20261102T010000Z', 'DTEND:20261102T020000Z', 'RRULE:FREQ=WEEKLY;COUNT=2']),
+  );
+  const ids = parseIcs(text, range).items.map((it) => it.extId).sort();
+  assert.deepEqual(ids, ['t1@example', 't2@example', 't3@example#20261102T010000Z', 't3@example#20261109T010000Z']);
+});
+
+test('해석 전 거르기: DURATION으로 길이를 적은 긴 일정과, UNTIL이 지난 RRULE에 붙은 기간 안 RDATE는 남긴다', () => {
+  const text = calendar(
+    vevent(['UID:dur@example', 'SUMMARY:예시 긴 일정(DURATION)', 'DTSTART;VALUE=DATE:20261001', 'DURATION:P60D']),
+    vevent(['UID:rdate@example', 'SUMMARY:예시 끝난 반복 + 더한 날', 'DTSTART:20200106T010000Z', 'DTEND:20200106T020000Z', 'RRULE:FREQ=WEEKLY;UNTIL=20200301T000000Z', 'RDATE:20261116T010000Z']),
+    vevent(['UID:old-dur@example', 'SUMMARY:예시 옛 일정(DURATION)', 'DTSTART:20200101T010000Z', 'DURATION:PT1H']),
+    // UNTIL은 기간 앞이지만 마지막 한 번(9/1~12/20)이 기간 안까지 이어지는 매년 일정 · 기간에 닿지 않는 끝난 매년 일정
+    vevent(['UID:term@example', 'SUMMARY:예시 매년 학기', 'DTSTART;VALUE=DATE:20250901', 'DTEND;VALUE=DATE:20251220', 'RRULE:FREQ=YEARLY;UNTIL=20260901']),
+    vevent(['UID:old-term@example', 'SUMMARY:예시 끝난 매년 일정', 'DTSTART;VALUE=DATE:20240301', 'DTEND;VALUE=DATE:20240310', 'RRULE:FREQ=YEARLY;UNTIL=20260301']),
+  );
+  const got = byId(parseIcs(text, range).items);
+  assert.deepEqual([got['dur@example']?.start, got['dur@example']?.end], ['2026-10-01', '2026-11-30']);
+  assert.equal(got['rdate@example#20261116T010000Z']?.start, '2026-11-16T10:00:00+09:00');
+  assert.deepEqual(Object.values(got).filter((it) => it.uid.includes('term')).map((it) => [it.uid, it.start, it.end]), [['term@example', '2026-09-01', '2026-12-20']]);
+  assert.equal(prefilter(text, range.from.getTime(), range.to.getTime()).kept, 3); // 옛 DURATION 일정 · 기간에 닿지 않는 끝난 반복은 그대로 버린다
 });
 
 test('ICS가 아니면(로그인 화면 등) 알아듣는 오류', () => {
   assert.throws(() => parseIcs('<!doctype html><title>로그인</title>', range), IcsError);
+});
+
+test('해석하지 못한 캘린더의 오류 글에는 깨진 줄 원문(일정 내용)이 없다', () => {
+  const text = calendar(vevent(['UID:broken@example', 'SUMMARY예시 깨진 줄', 'DTSTART:20261110T010000Z']));
+  assert.throws(
+    () => parseIcs(text, range),
+    (err) => err instanceof IcsError && !err.permanent && /^캘린더 내용을 읽지 못했어요/.test(err.message) && !err.message.includes('깨진 줄'),
+  );
 });
 
 test('지문: DTSTAMP만 바뀌면 같고, 제목이 바뀌면 다르다', async () => {

@@ -7,8 +7,10 @@
 //   4. '2시간'처럼 길이를 썼으면: 3에서 그 길이만큼 고르고, 시작만 아는 일정은 끝 = 시작 + 길이 (lengthOf, useLength)
 // 1·2는 가장 닮은 것이 하나로 정해질 때만 쓴다(비기면 건드리지 않는다). 사용자는 팝업에서 보고 고칠 수 있다.
 
-export const CHANGE = /변경|바뀜|바뀌|바꿔|바꿈|옮김|옮기|옮겨|미룸|미뤄|미루|연기됨|연기됐|연기되|당김|당겨/;
+// '변경사항'·'짐 옮기기'·'옮기는'처럼 이름이나 다른 뜻으로 쓴 말은 뺀다('옮기기'는 '다음 주로 옮기기'처럼 '로' 뒤에서만)
+export const CHANGE = /변경(?!\s*(?:사항|내역)|점)|바뀜|바뀌|바꿔|바꿈|옮김|(?<=로\s*)옮기기|옮기(?!기|러|는|고)|옮겨|미룸|미뤄|미루|연기됨|연기됐|연기되|당김|당겨/;
 const CHANGE_WORDS = new RegExp(`\\s*(?:일정\\s*)?(?:(?:으로|로)\\s+)?\\S*(?:${CHANGE.source})\\S*`, "g");
+const CHANGE_AT_END = new RegExp(`${CHANGE_WORDS.source}$`); // 이름 끝의 '(으)로 변경' 꼴만
 const REGULAR = 3; // 같은 이름이 이만큼 있으면 되풀이 일정(수업·모임)
 
 const squeeze = (s) => s.replace(/[\s·ㆍ.,()[\]~-]/g, "").toLowerCase();
@@ -35,10 +37,15 @@ const commonPrefix = (a, b) => {
 export function likeness(words, title) {
   const full = squeeze(title);
   const parts = title.split(/\s+/);
+  const ws = words.map(squeeze);
   let best = null;
   for (let i = 0; i < words.length; i++) {
-    for (let j = words.length; j > i; j--) {
-      const run = squeeze(words.slice(i, j).join(""));
+    if (ws[i] && ws[i][0] !== full[0]) continue; // 첫 글자가 다르면 여기서 시작하는 줄임말은 없다(기호뿐인 낱말은 다음 낱말이 첫 글자)
+    // 이름보다 긴 이음은 줄임말이 될 수 없다 → 이름 길이까지만 이어 본다(긴 메모에서 낱말 수의 세제곱으로 늘지 않게)
+    let end = i;
+    for (let len = 0; end < words.length && len + ws[end].length <= full.length; end++) len += ws[end].length;
+    for (let j = end; j > i; j--) {
+      const run = ws.slice(i, j).join("");
       if (!abbreviates(run, full)) continue;
       const rest = [...words.slice(0, i), ...words.slice(j)];
       const overlap = Math.max(0, ...rest.flatMap((w) => parts.map((p) => commonPrefix(w, p))));
@@ -73,8 +80,10 @@ const clock = (iso) => (iso && iso.length > 10 ? iso.slice(11, 16) : null);
 export function useKnown(popup, text, events, today) {
   const moving = CHANGE.test(text);
   const out = { ...popup };
-  if (moving) out.title = popup.title.replace(CHANGE_WORDS, "").trim() || popup.title;
-  const words = out.title.split(/\s+/).filter(Boolean);
+  // 이름 속 '변경' 말은 옮길 일정을 찾았을 때만 다 뺀다(bare). 못 찾으면 끝의 '(으)로 변경' 꼴만 뺀다
+  const bare = moving ? popup.title.replace(CHANGE_WORDS, "").trim() || popup.title : popup.title;
+  if (moving) out.title = popup.title.replace(CHANGE_AT_END, "").trim() || popup.title;
+  const words = bare.split(/\s+/).filter(Boolean);
   if (out.title === "?" || !events.length) return out;
 
   const byTitle = new Map();
@@ -99,7 +108,8 @@ export function useKnown(popup, text, events, today) {
     const once = events.filter((e) => byTitle.get(e.title).length < REGULAR && e.start >= today);
     const target = pickOne(words, once, (e) => e.title);
     if (target) {
-      out.change = { id: target.id, title: target.title, start: target.start };
+      out.title = bare;
+      out.change = { id: target.id, title: target.title, start: target.start, remind: target.remind ?? null }; // remind = 그 일정에 걸어 둔 알림(팝업이 이어받는다)
       if (out.time === "?" && clock(target.start)) {
         out.time = clock(target.start); // 수업 날이 아니면 옛 시각 그대로
         out.end_time = clock(target.end) ?? "?";
@@ -110,9 +120,10 @@ export function useKnown(popup, text, events, today) {
   return out;
 }
 
-// 시간대 말 → [시작 분, 끝 분]. 앞의 것이 먼저다('늦은 밤'이 '밤'보다 먼저). 낱말로 떨어져 있을 때만('밤샘'·'낮잠'은 아님)
+// 시간대 말 → [시작 분, 끝 분]. 앞의 것이 먼저다('늦은 밤'이 '밤'보다 먼저). 낱말로 떨어져 있을 때만('밤샘'·'낮잠'·'군밤'은 아님).
+// 뒤에 '엔'·'때'·'부터'·쉼표가 와도('저녁엔'·'점심때'), 날짜 말에 붙여 써도('오늘밤'·'토요일오후') 본다. '저녁까지'는 마감이라 아님
 // ponytail: '새벽'은 사람마다 0시도 5시도 되어서 뺐다(종일로 남는다). 길이는 메모에 쓴 만큼(안 썼으면 1시간), 30분 칸.
-const word = (w) => new RegExp(`(?<![가-힣])(?:${w})(?=에|쯤|\\s|$)`);
+const word = (w) => new RegExp(`(?:(?<![가-힣])|(?<=오늘|내일|모레|요일))(?:${w})(?=에|엔|쯤|때|부터|[\\s,.!?~)]|$)`);
 const PARTS = [
   [word("늦은\\s*밤|밤\\s*늦게|심야|한밤중?"), 22 * 60, 24 * 60],
   [word("아침"), 8 * 60, 10 * 60],
@@ -156,15 +167,16 @@ export function suggestFree(popup, text, busy, nowIso, minutes = SLOT, part) {
   const nowMin = popup.date === nowIso.slice(0, 10) ? Number(nowIso.slice(11, 13)) * 60 + Number(nowIso.slice(14, 16)) : 0;
   for (let t = Math.max(from, Math.ceil(nowMin / 30) * 30); t + Math.min(minutes, SLOT) <= to && t + minutes <= 1440; t += 30) {
     if (spans.some(([s, e]) => s < t + minutes && e > t)) continue;
-    const title = written ? popup.title.replace(new RegExp(`${said}(?:에|쯤에?)?\\s*`), "").trim() || popup.title : popup.title; // AI 없이 뽑은 이름에 남은 '늦은 밤에'
+    const title = written ? popup.title.replace(new RegExp(`(?<![가-힣])${said}(?:에|엔|쯤에?|때|부터)?,?\\s*`), "").trim() || popup.title : popup.title; // AI 없이 뽑은 이름에 남은 '늦은 밤에'·'저녁엔'('오늘밤'처럼 붙은 것은 두어 '오늘빨래'가 되지 않게)
     return { ...popup, title, time: hhmm(t), end_time: hhmm(t + minutes), free: said, ...(written ? {} : { usual: true }) }; // usual = 메모엔 없고 AI가 '보통 하는 때'로 고름
   }
   return popup;
 }
 
-// 메모에 쓴 길이: '2시간' · '1시간 반' · '1.5시간' · '1시간 30분' · '40분'. '2시간 뒤'·'10분 전'·'3시 30분'(시각)은 길이가 아니다
+// 메모에 쓴 길이: '2시간' · '1시간 반' · '1.5시간' · '1시간 30분' · '40분'. '2시간 뒤'·'1시간 반 뒤'·'10분 전'·'3시 30분'(시각)은 길이가 아니다
+// 끝의 '뒤·후' 보기는 '반'·'30분'·'정도'를 건너뛰고 본다(안 그러면 되돌아가 '1시간 30분 뒤'의 '1시간'만 길이로 읽는다)
 const LENGTH =
-  /(?<![\d.])(?:(\d{1,2})(\.5)?\s*시간(?:\s*(반|\d{1,2}\s*분))?|(?<!시\s*)(\d{2,3})\s*분)(?:\s*(?:동안|정도|짜리))?(?!\s*(?:뒤|후|전|마다|씩|안에|이내|간격))/;
+  /(?<![\d.])(?:(\d{1,2})(\.5)?\s*시간(?:\s*(반|\d{1,2}\s*분))?|(?<!시\s*)(\d{2,3})\s*분)(?:\s*(?:동안|정도|짜리))?(?!\s*(?:(?:반|\d{1,2}\s*분|동안|정도|짜리)\s*)*(?:뒤|후|전|마다|씩|안에|이내|간격))/;
 
 /** 메모에서 길이를 읽는다 → { minutes, said } 또는 null. 10분~12시간만('24시간 카페'는 아님) */
 export function lengthOf(text) {

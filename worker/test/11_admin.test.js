@@ -83,6 +83,39 @@ test('합계: 날마다 쓴 사람(Cron·AI 줄 빼고)·새 사용자·메모, 
   for (const secret of ['@example.invalid', '예시 비밀 메모', '예시 사용자', '예시 개발자']) assert.ok(!text.includes(secret), `${secret}이 새면 안 됨`);
 });
 
+test('합계: 메모만 쓴 사람도 그날 쓴 사람에 든다(메모 쓰기는 log 줄이 없다)', async () => {
+  const { env, plain, adminCookie } = await setup();
+  const memo = env.DB.sqlite.prepare("INSERT INTO memos (user_id, text, created_at) VALUES (?, '예시 메모', ?)");
+  memo.run(plain.id, '2026-11-13T10:00:00+09:00');
+  memo.run(plain.id, '2026-11-13T11:00:00+09:00');
+  const { data } = await get(env, adminCookie);
+  const last = data.daily.at(-1);
+  assert.deepEqual([last.day, last.users, last.memos, last.actions, data.activeUsers, data.popup.memos], ['2026-11-13', 1, 2, 0, 1, 2]);
+});
+
+test('합계: 팝업 고침 · 의견 · eTL · 폰 캘린더 · 밤 정리 칸은 제 이름의 줄을 센다', async () => {
+  const { env, plain, adminCookie, log } = await setup();
+  const today = '2026-11-13T10:00:00+09:00';
+  // 칸마다 횟수를 다르게 넣어 이름이 뒤바뀌어도 알아채게
+  const counts = { popup_edit: 1, feedback: 2, etl_sync: 3, etl_fail: 4, device_sync: 5, night_run: 6, night_fail: 7 };
+  for (const [action, n] of Object.entries(counts)) for (let i = 0; i < n; i++) log(plain.id, action, null, today);
+  const { data } = await get(env, adminCookie);
+  assert.equal(data.popup.edited, 1);
+  assert.equal(data.errors.feedback, 2);
+  assert.deepEqual([data.collect.etl, data.collect.device, data.collect.night], [{ ok: 3, fail: 4 }, 5, { ok: 6, fail: 7 }]);
+});
+
+test('AI 합계: 공부방 자료 읽기(study_read)도 호출 · 토큰 · 비용 · 실패에 든다', async () => {
+  const { env, plain, adminCookie, log } = await setup();
+  const today = '2026-11-13T10:00:00+09:00';
+  log(plain.id, 'study_read', { model: 'claude-haiku-5-5', ms: 9000, in: 1000000, out: 200000, pages: 12 }, today);
+  log(plain.id, 'study_read_fail', { status: 529, msg: '예시' }, today);
+  const { data } = await get(env, adminCookie);
+  assert.deepEqual([data.ai.calls, data.ai.failures, data.ai.costUsd], [1, 1, 0.2]);
+  assert.deepEqual(data.ai.byModel, [{ model: 'claude-haiku-5-5', use: 'study_read', calls: 1, avgMs: 9000, input: 1000000, output: 200000, costUsd: 0.2 }]);
+  assert.deepEqual(data.ai.failuresByUse, { study_read: 1 });
+});
+
 test('days는 1~30, 다른 주소·방법은 막는다', async () => {
   const { env, adminCookie } = await setup();
   for (const bad of ['0', '31', '2.5', 'x']) assert.equal((await get(env, adminCookie, `/api/admin/summary?days=${bad}`)).status, 400, bad);
@@ -90,4 +123,5 @@ test('days는 1~30, 다른 주소·방법은 막는다', async () => {
   assert.equal((await get(env, adminCookie, '/api/admin/other')).status, 404);
   const post = await worker.fetch(new Request(`${ORIGIN}/api/admin/summary`, { method: 'POST', headers: { cookie: adminCookie, origin: ORIGIN } }), env, makeCtx());
   assert.equal(post.status, 405);
+  assert.equal(post.headers.get('allow'), 'GET');
 });

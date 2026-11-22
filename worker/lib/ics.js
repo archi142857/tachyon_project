@@ -4,7 +4,8 @@
 //   옮긴 날(RECURRENCE-ID)도 반영한다.
 // - 시각은 schema.sql 머리말대로 한국 시간 글자 '2026-11-13T15:00:00+09:00'(lib/time.js).
 //   하루 종일 일정은 날짜만 '2026-11-13'이고 end는 ICS처럼 끝난 다음 날이다.
-// - 시간대가 없는 시각(floating)이나 모르는 시간대 이름은 한국 시간(Asia/Seoul)으로 본다.
+// - 시간대가 없는 시각(floating)은 한국 시간(Asia/Seoul)으로 본다. IANA가 아닌 시간대 이름(Outlook 등)은
+//   ICS 안의 VTIMEZONE 정의를 쓰고, 그것도 없으면 한국 시간으로 본다(timeToMs).
 // - 무료 요금제 CPU 한도(요청당 10ms)에 덜 걸리게:
 //   1) 기간 밖의 단발 일정은 해석하기 전에 글자 수준에서 버린다(prefilter).
 //   2) 거른 글의 지문(fingerprint)이 지난번과 같으면 해석을 건너뛸 수 있다.
@@ -19,7 +20,13 @@ import { kstIso, kstDate } from './time.js';
 const DAY = 86400000;
 const MAX_STEPS = 1000; // 반복 일정 하나를 펼칠 때 최대 걸음 수
 
-export class IcsError extends Error {}
+/** ICS를 못 읽음. permanent = 받은 글이 캘린더가 아님(assertIcs: 로그인 화면 등) → 주소를 다시 넣어야 함. 해석 실패는 잠깐 오류처럼 다시 받는다 */
+export class IcsError extends Error {
+  constructor(message, permanent = false) {
+    super(message);
+    this.permanent = permanent;
+  }
+}
 
 /** 반복 일정을 어느 길로 펼쳤는지 센다(시험에서 날짜 셈 길이 실제로 쓰였는지 본다) */
 export const expandStats = { simple: 0, iterator: 0 };
@@ -44,7 +51,9 @@ export function expandCalendar(pre, { from, to, timeZone = 'Asia/Seoul', fastFor
   try {
     root = new ICAL.Component(ICAL.parse(pre.calendar));
   } catch (err) {
-    throw new IcsError(`ICS를 읽지 못했어요: ${err.message}`);
+    // ical.js 오류 글에는 깨진 줄 원문(일정 제목·설명)이 들어 있어 last_error·log·화면에 넣지 않는다. 종류 이름만 남긴다
+    console.error('ICS 해석 실패', err && err.name);
+    throw new IcsError('캘린더 내용을 읽지 못했어요. 잠시 뒤 저절로 다시 받고, 계속되면 의견 보내기로 알려 주세요');
   }
 
   const masters = [];
@@ -56,20 +65,27 @@ export function expandCalendar(pre, { from, to, timeZone = 'Asia/Seoul', fastFor
       if (!exceptions.has(uid)) exceptions.set(uid, []);
       exceptions.get(uid).push(vevent);
     } else {
-      masters.push(new ICAL.Event(vevent));
+      // 옮긴 날은 아래에서 같은 UID 것만 잇는다(ical.js는 기본으로 캘린더의 옮긴 날을 UID와 상관없이 모두 이어
+      // 다른 일정의 옮긴 날이 섞이고, 일정 수 × 옮긴 날 수만큼 느려진다)
+      masters.push(new ICAL.Event(vevent, { exceptions: [] }));
     }
   }
 
   const ctx = { fromMs: from.getTime(), toMs: to.getTime(), timeZone, fastForward, simpleRules, maxSteps, out: new Map() };
   const masterUids = new Set();
 
+  // 날짜 값이 깨진 일정(DTSTART 없음·잘린 날짜 등)은 ical.js가 값을 읽을 때 던진다: 캘린더 전체를 버리지 않고 그 일정만 뺀다
   for (const event of masters) {
     masterUids.add(event.uid);
-    if (event.isRecurring()) {
-      for (const ex of exceptions.get(event.uid) || []) event.relateException(ex);
-      expandSeries(event, ctx);
-    } else {
-      emitEvent(ctx, event, event.startDate, event.endDate, null, null);
+    try {
+      if (event.isRecurring()) {
+        for (const ex of exceptions.get(event.uid) || []) event.relateException(ex);
+        expandSeries(event, ctx);
+      } else {
+        emitEvent(ctx, event, event.startDate, event.endDate, null, null);
+      }
+    } catch {
+      dropSeries(ctx, String(event.uid));
     }
   }
 
@@ -77,8 +93,12 @@ export function expandCalendar(pre, { from, to, timeZone = 'Asia/Seoul', fastFor
   for (const [uid, list] of exceptions) {
     if (masterUids.has(uid)) continue;
     for (const vevent of list) {
-      const event = new ICAL.Event(vevent);
-      emitEvent(ctx, event, event.startDate, event.endDate, event.recurrenceId, paramTzid(vevent, 'recurrence-id'));
+      try {
+        const event = new ICAL.Event(vevent);
+        emitEvent(ctx, event, event.startDate, event.endDate, event.recurrenceId, paramTzid(vevent, 'recurrence-id'));
+      } catch {
+        // 날짜 값이 깨진 옮긴 날: 이것만 뺀다
+      }
     }
   }
 
@@ -109,19 +129,6 @@ export function warmUp(rounds = 2) {
   }
 }
 
-/** 위험 확인용: 내용 없이 개수만 센다. */
-export function countIcs(text, range) {
-  const { items, blocks } = parseIcs(text, range);
-  const assignments = items.filter((it) => isAssignment(it.uid)).length;
-  return {
-    vevents: blocks,
-    inRange: items.length,
-    assignments,
-    others: items.length - assignments,
-    allDay: items.filter((it) => it.allDay).length,
-  };
-}
-
 /** eTL(Canvas) 캘린더의 과제 UID: event-assignment-123, event-assignment-override-45 */
 export function isAssignment(uid) {
   return /^event-assignment-/.test(uid);
@@ -145,33 +152,49 @@ function expandSeries(event, ctx) {
   const durationMs = fixEnd(series.allDay, startMs, endMs) - startMs;
   // THISANDFUTURE처럼 범위로 바꾼 예외가 있으면 하나씩 정확히 계산한다(느리지만 드묾).
   const slow = event.rangeExceptions && event.rangeExceptions.length > 0;
+  const stopMs = ctx.toMs + 7 * DAY; // 옮긴 날이 기간 앞으로 당겨진 경우를 위해 한 주 여유
   // 옮긴 날(예외)의 원래 시각. RECURRENCE-ID가 UTC로 와도 맞추려고 밀리초로 비교한다.
+  // 원래 날이 걷는 범위(기간 앞 2주 ~ stopMs) 밖이면(2주 넘게 미룬 보강 등) 걷기가 닿지 않으니 걸은 뒤 따로 넣는다(far)
   const movedMs = new Set();
+  const far = [];
   for (const ex of Object.values(event.exceptions)) {
-    movedMs.add(timeToMs(ex.recurrenceId, paramTzid(ex.component, 'recurrence-id') || tzid, ctx.timeZone));
+    const ridTzid = paramTzid(ex.component, 'recurrence-id') || tzid;
+    const ridMs = timeToMs(ex.recurrenceId, ridTzid, ctx.timeZone);
+    movedMs.add(ridMs);
+    if (ridMs < ctx.fromMs - 14 * DAY || ridMs >= stopMs) far.push({ ex, ridTzid, ridMs });
   }
 
-  const stopMs = ctx.toMs + 7 * DAY; // 옮긴 날이 기간 앞으로 당겨진 경우를 위해 한 주 여유
+  let done = false;
   if (!slow && ctx.simpleRules) {
-    let done = false;
     try {
       done = simpleOccurrences(event, tzid, series, durationMs, movedMs, stopMs, ctx);
     } catch {
       dropSeries(ctx, series.uid); // 날짜 셈에서 문제가 나면 ical.js 길로 다시
     }
-    if (done) {
-      expandStats.simple++;
-      return;
+  }
+  if (done) expandStats.simple++;
+  else {
+    expandStats.iterator++;
+    try {
+      iterateSeries(event, tzid, series, durationMs, movedMs, stopMs, slow, ctx);
+    } catch {
+      // ical.js가 못 푸는 규칙(BYDAY와 BYMONTHDAY를 같이 쓴 매달 등): 캘린더 전체를 버리지 않고 이 일정만 첫 번째 한 번으로
+      dropSeries(ctx, series.uid);
+      emitTimes(ctx, series, startMs, startMs + durationMs, null);
     }
   }
-  expandStats.iterator++;
 
-  try {
-    iterateSeries(event, tzid, series, durationMs, movedMs, stopMs, slow, ctx);
-  } catch {
-    // ical.js가 못 푸는 규칙(BYDAY와 BYMONTHDAY를 같이 쓴 매달 등): 캘린더 전체를 버리지 않고 이 일정만 첫 번째 한 번으로
-    dropSeries(ctx, series.uid);
-    emitTimes(ctx, series, startMs, startMs + durationMs, null);
+  if (far.length) {
+    const skip = exdates(event.component, ctx); // 빠진 날(EXDATE)에 붙은 옮긴 날은 넣지 않는다(반복기와 같게)
+    for (const { ex, ridTzid, ridMs } of far) {
+      const rid = ex.recurrenceId;
+      if (skip.ms.has(ridMs) || skip.days.has(`${rid.year}${pad(rid.month)}${pad(rid.day)}`)) continue;
+      try {
+        emitEvent(ctx, ex, ex.startDate, ex.endDate, rid, ridTzid); // 기간과 겹칠 때만 들어간다(emitTimes)
+      } catch {
+        // 날짜 값이 깨진 옮긴 날: 반복 전체가 아니라 이것만 뺀다
+      }
+    }
   }
 }
 
@@ -337,8 +360,8 @@ function simpleOccurrences(event, tzid, series, durationMs, movedMs, stopMs, ctx
       const occ = event.getOccurrenceDetails(rid);
       emitEvent(ctx, occ.item, occ.startDate, occ.endDate, rid, tzid);
     } else {
-      const key = allDay ? wallDate(day).map((v, i) => (i ? pad(v) : v)).join('') : new Date(ridMs).toISOString().replace(/[-:]|\.\d{3}/g, '');
-      emitTimes(ctx, series, ridMs, ridMs + durationMs, key);
+      const [year, month, date] = allDay ? wallDate(day) : [];
+      emitTimes(ctx, series, ridMs, ridMs + durationMs, recurrenceKey({ isDate: allDay, year, month, day: date }, ridMs)); // ical.js 길과 같은 열쇠
     }
     return true;
   };
@@ -458,7 +481,7 @@ function recurrenceKey(rid, ridMs) {
   return new Date(ridMs).toISOString().replace(/[-:]|\.\d{3}/g, '');
 }
 
-function clean(value) {
+export function clean(value) {
   return value == null ? '' : String(value).replace(/\s+/g, ' ').trim().slice(0, 500);
 }
 
@@ -561,14 +584,15 @@ export function prefilter(text, fromMs, toMs) {
 export function assertIcs(text) {
   const body = String(text).replace(/^\uFEFF/, '');
   if (!/^\s*BEGIN:VCALENDAR/i.test(body)) {
-    throw new IcsError('캘린더 주소가 아니에요. 주소를 다시 복사해 주세요');
+    throw new IcsError('캘린더 주소가 아니에요. 캘린더에서 주소를 다시 복사해 붙여 주세요', true);
   }
   return body;
 }
 
+// 줄 머리의 BEGIN:·END:만 찾는다. 제목·설명 글 속의 'END:VEVENT' 같은 글자에서 자르지 않게(ICS 글은 콜론을 이스케이프하지 않는다)
 function cutBlocks(text, name) {
-  const begin = `BEGIN:${name}`;
-  const end = `END:${name}`;
+  const begin = `\nBEGIN:${name}`;
+  const end = `\nEND:${name}`;
   const blocks = [];
   let pos = 0;
   for (;;) {
@@ -576,23 +600,31 @@ function cutBlocks(text, name) {
     if (a < 0) break;
     const b = text.indexOf(end, a);
     if (b < 0) break;
-    blocks.push(text.slice(a, b + end.length));
+    blocks.push(text.slice(a + 1, b + end.length));
     pos = b + end.length;
   }
   return blocks;
 }
 
 function keepBlock(block, fromKey, toKey) {
-  if (/\n(RRULE|RDATE)[;:]/.test(block)) {
-    const until = /UNTIL=(\d{8})/.exec(block.replace(/\r?\n[ \t]/g, ''));
-    return !until || until[1] >= fromKey;
-  }
+  if (/\nRDATE[;:]/.test(block)) return true; // 따로 더한 날은 UNTIL과 상관없이 남는다(드물어 날짜를 보지 않고 남긴다)
+  const rrule = /\nRRULE[;:]/.test(block);
+  const until = rrule && /\nRRULE[;:][^\r\n]*UNTIL=(\d{8})/.exec(block.replace(/\r?\n[ \t]/g, '')); // RRULE 줄의 것만(설명 글 속 'UNTIL=' 말고)
+  if (rrule && !until) return true; // 끝이 없거나 COUNT로 끝나는 반복은 남긴다
   const start = /\nDTSTART[^:\n]*:(\d{8})/.exec(block);
   if (!start) return true;
   const end = /\nDTEND[^:\n]*:(\d{8})/.exec(block);
   const rid = /\nRECURRENCE-ID[^:\n]*:(\d{8})/.exec(block);
   const s = start[1];
-  const e = end && end[1] > s ? end[1] : s;
+  let e = end && end[1] > s ? end[1] : s;
+  // DTEND 대신 DURATION으로 길이를 적은 일정: 주·날·시간으로 끝 날짜를 어림한다(시간은 하루로 올림)
+  const dur = !end && /\nDURATION[^:\n]*:\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(\d+)H)?/.exec(block);
+  if (dur) {
+    const days = (Number(dur[1]) || 0) * 7 + (Number(dur[2]) || 0) + Math.ceil((Number(dur[3]) || 0) / 24);
+    e = ymd(ymdMs(s) + days * DAY);
+  }
+  // 끝난 반복: 마지막 한 번(UNTIL 날 시작)도 한 번의 길이만큼 이어지니, 그 끝이 기간에 닿으면 남긴다(학기·방학처럼 여러 날인 반복)
+  if (until) return ymd(ymdMs(until[1]) + ymdMs(e) - ymdMs(s)) >= fromKey;
   const inRange = s <= toKey && e >= fromKey;
   // 옮긴 날은 원래 날짜가 기간 안이어도 남긴다(원래 자리를 지워야 하므로)
   return inRange || Boolean(rid && rid[1] >= fromKey && rid[1] <= toKey);
@@ -601,4 +633,9 @@ function keepBlock(block, fromKey, toKey) {
 function ymd(ms) {
   const d = new Date(ms);
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+}
+
+// ymd의 반대: 'YYYYMMDD' → 그날 0시(UTC) 밀리초
+function ymdMs(key) {
+  return Date.UTC(+key.slice(0, 4), +key.slice(4, 6) - 1, +key.slice(6, 8));
 }

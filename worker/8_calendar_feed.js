@@ -16,17 +16,16 @@
 
 import { deriveKey, b64url, utf8 } from './lib/secret.js';
 import { json, fail } from './lib/http.js';
-import { kstDate, DAY_MS } from './lib/time.js';
+import { kstDate } from './lib/time.js';
 import { logAction } from './lib/log.js';
 import { syncWindow } from './2_collect_ics.js';
-import { isLinked } from './12_gcal.js';
+import { isLinked, times, SKIP as SKIP_SOURCES } from './12_gcal.js'; // 빼는 출처 · 종일 끝 날짜는 구글 연동과 한 곳에서
 
-const SKIP_SOURCES = ['google', 'apple', 'naver', 'device'];
 const SIG_CHARS = 24; // 144비트
 
 export async function handle(request, env, ctx, user) {
   const url = new URL(request.url);
-  if (request.method !== 'GET') return fail(405, 'GET만 받아요');
+  if (request.method !== 'GET' && request.method !== 'HEAD') return fail(405, '그 방법으로는 안 받아요'); // HEAD = 주소가 살아 있는지 보는 도구
 
   if (url.pathname === '/api/calendar') {
     if (!user) return fail(401, '로그인이 필요해요');
@@ -72,17 +71,19 @@ function sameText(a, b) {
 
 // ── ICS 만들기 ───────────────────────────────────────────────────
 
-/** 구독 주소와 앱이 같이 쓰는 줄: 내 일정(구글·애플·폰에서 온 것, 옮긴 것 빼고)과 안 끝낸 할 일의 마감, 수집 기간 안 */
+/** 구독 주소와 앱이 같이 쓰는 줄: 내 일정(구글·애플·네이버·폰에서 온 것, 옮긴 것 빼고)과 안 끝낸 할 일의 마감, 수집 기간 안 */
 async function feedRows(env, userId, now) {
   const window = syncWindow(now);
   const from = kstDate(window.from.getTime());
   const to = kstDate(window.to.getTime());
-  // 구글 캘린더를 API로 연동했으면(12_gcal.js) 일정은 구글에 바로 들어가니 여기는 할 일 마감만(겹치지 않게)
-  const linked = await isLinked(env, userId);
+  // 구글 캘린더를 API로 연동했으면(12_gcal.js) 일정은 구글에 바로 들어가니 여기는 할 일 마감만(겹치지 않게).
+  // 연결이 끊긴 동안(error 'reconnect' — 다시 연결할 때까지 안 보냄)은 아직 구글에 안 넣은 일정(gcal_seen NULL)만 넣는다:
+  // 어디에도 안 보이는 일정이 없게, 이미 구글에 있는 것은 두 번 보이지 않게. 연동 안 한 사람은 모두 NULL(끊기가 비움)
+  const linked = await isLinked(env, userId, { live: true });
   const [events, tasks] = await Promise.all([
     linked ? { results: [] } : env.DB.prepare(
       `SELECT id, title, start, "end", place FROM events
-        WHERE user_id = ? AND moved_to IS NULL AND source NOT IN (${SKIP_SOURCES.map(() => '?').join(', ')}) AND start >= ? AND start < ?
+        WHERE user_id = ? AND moved_to IS NULL AND gcal_seen IS NULL AND source NOT IN (${SKIP_SOURCES.map(() => '?').join(', ')}) AND start >= ? AND start < ?
         ORDER BY start, id LIMIT 3000`,
     )
       .bind(userId, ...SKIP_SOURCES, from, to)
@@ -95,7 +96,12 @@ async function feedRows(env, userId, now) {
       .bind(userId, from, to)
       .all(),
   ]);
-  return { events: events.results, tasks: tasks.results };
+  // 시각을 읽을 수 없는 줄(7_items는 모양만 본다: '2026-13-01' · '…T25:00')은 뺀다 — 한 줄 때문에 구독 주소 전체가 500이 되지 않게
+  const readable = (v) => !Number.isNaN(Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T00:00:00+09:00` : v));
+  return {
+    events: events.results.filter((e) => readable(e.start) && (!e.end || readable(e.end))),
+    tasks: tasks.results.filter((t) => readable(t.due.slice(0, 10))),
+  };
 }
 
 /** 마감 할 일 → 일정 이름('마감 23:59 · 과제 이름')과 그날 */
@@ -142,7 +148,7 @@ export async function buildCalendar(env, userId, now = Date.now()) {
 /** DB 시각('…+09:00' 또는 종일 '2026-11-13') → DTSTART·DTEND 줄. 시각은 UTC로, 종일은 날짜로. */
 function timeLines(start, end) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
-    const endDay = end && /^\d{4}-\d{2}-\d{2}$/.test(end) && end > start ? end : kstDate(Date.parse(`${start}T00:00:00+09:00`) + DAY_MS);
+    const endDay = times(start, end).end;
     return [`DTSTART;VALUE=DATE:${start.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${endDay.replace(/-/g, '')}`];
   }
   const out = [`DTSTART:${utcStamp(Date.parse(start))}`];
@@ -168,16 +174,21 @@ export async function calendarItems(env, userId, now = Date.now()) {
 /** DB 시각 → { start, end, allDay } ms. 종일은 UTC 자정(안드로이드 캘린더의 종일 규칙)이고 끝은 다음 날(ICS와 같음). 끝 시각이 없으면 시작과 같다(ICS도 DTEND 없음) */
 export function msTimes(start, end) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
-    const endDay = end && /^\d{4}-\d{2}-\d{2}$/.test(end) && end > start ? end : kstDate(Date.parse(`${start}T00:00:00+09:00`) + DAY_MS);
+    const endDay = times(start, end).end;
     return { start: Date.parse(`${start}T00:00:00Z`), end: Date.parse(`${endDay}T00:00:00Z`), allDay: true };
   }
   const from = Date.parse(start);
   return { start: from, end: end && end > start ? Date.parse(end) : from, allDay: false };
 }
 
-/** RFC 5545 글 이스케이프: \ ; , 줄바꿈 */
+/** RFC 5545 글 이스케이프: \ ; , 줄바꿈(\r\n · \r · \n). 다른 제어 문자는 뺀다(TEXT에 못 넣고, 홀로 있는 \r을 줄 끝으로 읽는 프로그램은 뒤를 새 속성으로 읽는다) */
 export function escapeText(text) {
-  return String(text).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  return String(text)
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
 }
 
 /** 한 줄은 75바이트까지, 넘으면 다음 줄을 공백으로 시작한다(한글 한 글자 = 3바이트, 글자를 자르지 않음). */
@@ -186,7 +197,8 @@ export function fold(line) {
   let current = '';
   let bytes = 0;
   for (const ch of line) {
-    const size = utf8.encode(ch).length;
+    const cp = ch.codePointAt(0); // UTF-8 바이트 수(글자마다 TextEncoder를 부르면 큰 피드에서 CPU를 많이 쓴다)
+    const size = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
     const limit = parts.length ? 74 : 75; // 이어지는 줄은 맨 앞 공백 1바이트
     if (bytes + size > limit) {
       parts.push(current);

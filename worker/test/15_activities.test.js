@@ -2,15 +2,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../index.js';
-import { PER_STEP, datesIn, detailText, endOf, parseEventList, parseNoticeList, prune, step, toItem } from '../15_activities.js';
+import { PER_STEP, datesIn, detailText, endOf, parseEventList, parseNoticeList, plain, prune, step, toItem } from '../15_activities.js';
 import { makeEnv, makeCtx } from './helpers/server.js';
 
 const NOW = Date.parse('2026-11-19T04:00:00Z'); // 한국 11/19(목) 13:00
 
-// R2 흉내: get → { json() } | null, put
+// R2 흉내: get → { etag, json() } | null, put → { etag } | null(onlyIf.etagMatches가 지금 판과 다르면). etag = 글 그대로(실제 R2도 내용의 MD5)
 function fakeR2() {
   const store = new Map();
-  return { store, get: async (k) => (store.has(k) ? { json: async () => JSON.parse(store.get(k)) } : null), put: async (k, v) => void store.set(k, v) };
+  return {
+    store,
+    get: async (k) => (store.has(k) ? { etag: store.get(k), json: async () => JSON.parse(store.get(k)) } : null),
+    put: async (k, v, o) => {
+      if (o?.onlyIf && o.onlyIf.etagMatches !== store.get(k)) return null;
+      store.set(k, v);
+      return { key: k, etag: v };
+    },
+  };
 }
 
 const eventItem = (idx, title, point, sub = title) => `
@@ -60,6 +68,8 @@ test('목록 읽기: SNU 캘린더(제목 · 기간 · 설명) · 일반공지(�
   assert.ok(!text.includes('공고문.pdf') && !text.includes('이전 글'));
   assert.equal(detailText('<html>본문 칸 없음</html>'), '');
   assert.deepEqual(datesIn('2026.1.5.(월) ~ 2026. 1. 9.'), ['2026-01-05', '2026-01-09']);
+  // 없는 문자 번호 · 모르는 이름(&constructor;)은 던지거나 함수 글로 바뀌지 않고 원문 그대로
+  assert.equal(plain('a&#x110000;b&#99999999;c&constructor;d&amp;e&#x41;'), 'a&#x110000;b&#99999999;c&constructor;d&eA');
 });
 
 test('AI 답 → 카드 칸: 모르는 칸(?)은 null, 모양이 틀린 날짜 · 시각 · 종류는 버림', () => {
@@ -73,6 +83,14 @@ test('AI 답 → 카드 칸: 모르는 칸(?)은 null, 모양이 틀린 날짜 �
   assert.deepEqual([bare.kind, bare.summary, bare.apply_until, bare.tags], [null, '목록 설명', null, []]);
   assert.equal(toItem(post, { kind: '모르는 종류', apply_until: '11월 30일' }, NOW).kind, null);
   assert.equal(toItem(post, { kind: '장학', apply_until: '11월 30일' }, NOW).apply_until, null);
+  // 없는 날 · 시각(Date가 다음 달로 넘기거나 NaN)은 버리고, 공지에 흔한 24:00(그날 끝)은 받는다
+  const odd = toItem(post, { apply_until: '2026-11-30T24:00', date: '2026-11-31', end_date: '2026-02-30', time: '25:00', end_time: '23:60' }, NOW);
+  assert.deepEqual([odd.apply_until, odd.date, odd.end_date, odd.time, odd.end_time], ['2026-11-30T24:00', null, null, null, null]);
+  const late = toItem(post, { apply_until: '2026-11-31T13:00', date: '2026-12-31', time: '24:30', end_time: '24:00' }, NOW);
+  assert.deepEqual([late.apply_until, late.date, late.time, late.end_time], [null, '2026-12-31', null, '24:00']);
+  // 끝 날짜가 시작보다 앞이면 하루짜리로(거꾸로 된 기간은 버림)
+  assert.equal(toItem(post, { date: '2026-11-30', end_date: '2026-11-20' }, NOW).end_date, null);
+  assert.equal(toItem(post, { date: '2026-11-20', end_date: '2026-11-30' }, NOW).end_date, '2026-11-30');
 });
 
 test('끝나는 날 · 고르기: 어제까지 끝난 것은 빼고, 마감 가까운 순(모르면 뒤로)', () => {
@@ -85,6 +103,13 @@ test('끝나는 날 · 고르기: 어제까지 끝난 것은 빼고, 마감 가�
   assert.equal(endOf(b), '2026-11-21');
   assert.equal(endOf(d), '2026-12-01');
   assert.deepEqual(prune([a, b, c, d, e], NOW).map((i) => i.id), ['e2', 'e1', 'n4']);
+  // 어제 끝난 것은 빠지고 오늘 끝나는 것은 남는다
+  const ended = { ...base, id: 'e6', apply_until: '2026-11-18T18:00' };
+  const today = { ...base, id: 'e7', date: '2026-11-19' };
+  assert.deepEqual(prune([ended, today], NOW).map((i) => i.id), ['e7']);
+  // 신청 마감이 지났어도 행사가 남은 것은 행사 날로 줄 선다(지난 마감이 맨 앞에 오지 않게)
+  const late = { ...base, id: 'e8', apply_until: '2026-11-10', date: '2026-11-27' };
+  assert.deepEqual(prune([a, b, late, d], NOW).map((i) => i.id), ['e2', 'e1', 'e8', 'n4']);
 });
 
 test('한 걸음: 처음엔 몇 쪽 읽어 새 글을 큐에, 앞 6개는 본문 + AI 한 번 → 활동. 다음 걸음은 남은 큐부터, 본 글은 다시 안 읽음', async () => {
@@ -151,7 +176,9 @@ test('AI가 답을 못 하면 큐에 남겨 다시, 세 번째엔 AI 칸 없이 
   assert.equal(state.queue[0].tries, 2);
   state = await step(env, NOW + 2, doFetch);
   assert.deepEqual([state.items.length, state.items[0].kind, state.queue.length], [1, null, 0]);
-  assert.ok(ai >= 3);
+  assert.equal(ai, 3, '걸음마다 AI 한 번(다시 시도 없음 — 외부 요청 한도)');
+  const fails = await env.DB.prepare("SELECT count(*) AS n FROM log WHERE action = 'llm_fail' AND json_extract(detail, '$.use') = 'activities'").first();
+  assert.equal(fails.n, 3); // 관리 화면이 세는 AI 실패 기록
 
   const locked = JSON.parse(env.PHOTOS.store.get('activities/list.json'));
   locked.lock_until = NOW + 30_000;
@@ -159,6 +186,52 @@ test('AI가 답을 못 하면 큐에 남겨 다시, 세 번째엔 AI 칸 없이 
   const before = ai;
   await step(env, NOW + 3, doFetch);
   assert.equal(ai, before);
+});
+
+test('같은 틈에 두 걸음이 떠도 자물쇠는 하나만 걸린다(etag 조건부 쓰기) → AI는 한 번', async () => {
+  const env = makeEnv({ PHOTOS: fakeR2(), ANTHROPIC_API_KEY: 'test-key' });
+  const q = { id: 'e700', src: 'SNU 캘린더', url: 'https://www.snu.ac.kr/snunow/events?md=v&bbsidx=700', title: '예시 공모전', from: null, to: null, posted: null, desc: null, tries: 0 };
+  env.PHOTOS.store.set('activities/list.json', JSON.stringify({ v: 1, updated_at: '2026-11-19T09:00:00+09:00', lock_until: 0, items: [], queue: [q], seen: ['e700'] }));
+  let ai = 0;
+  const doFetch = async (url) => {
+    const u = String(url);
+    if (u.startsWith('https://api.anthropic.com')) {
+      ai += 1;
+      const items = [{ id: 'e700', kind: '공모전·대회', tags: ['예시'], summary: '예시 요약', apply_until: '?', date: '?', time: '?', end_time: '?', end_date: '?', place: '?', level: '전체', years: [], colleges: [], who: '?' }];
+      return Response.json({ id: 'msg', model: 'claude-haiku-5-5', stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't', name: 'answer', input: { items } }], usage: { input_tokens: 10, output_tokens: 5 } });
+    }
+    if (u.includes('md=v')) return new Response(detailPage('예시', '<p>본문</p>'));
+    return new Response(u.includes('/notice/') ? noticePage([]) : eventPage([]));
+  };
+  await Promise.all([step(env, NOW, doFetch), step(env, NOW, doFetch)]);
+  assert.equal(ai, 1);
+  const saved = JSON.parse(env.PHOTOS.store.get('activities/list.json'));
+  assert.deepEqual([saved.items.map((i) => i.id), saved.queue.length, saved.lock_until, 'etag' in saved], [['e700'], 0, 0, false]);
+});
+
+test('게시판이 늦었으면 AI 몫을 줄여 저장까지 30초 안에(응답 뒤 waitUntil 한도)', async () => {
+  const env = makeEnv({ PHOTOS: fakeR2(), ANTHROPIC_API_KEY: 'test-key' });
+  const realNow = Date.now;
+  const realTimeout = AbortSignal.timeout;
+  const waits = [];
+  let clock = realNow();
+  Date.now = () => clock;
+  AbortSignal.timeout = (ms) => (waits.push(ms), realTimeout.call(AbortSignal, ms));
+  try {
+    await step(env, NOW, async (url) => {
+      const u = String(url);
+      if (u.startsWith('https://api.anthropic.com')) return new Response('{}', { status: 529 });
+      clock += 10_000; // 서울대 쪽이 쪽마다 10초 걸린 셈
+      if (u.includes('/snunow/events?page=1')) return new Response(eventPage([eventItem(700, '예시 공모전', '2026.11.20.(금) ~ 2026.12.10.(목)')]));
+      if (u.includes('md=v')) return new Response(detailPage('예시', '<p>본문</p>'));
+      return new Response(u.includes('/notice/') ? noticePage([]) : eventPage([]));
+    });
+  } finally {
+    Date.now = realNow;
+    AbortSignal.timeout = realTimeout;
+  }
+  assert.ok(waits.slice(0, -1).every((ms) => ms === 6000)); // 목록 · 본문은 쪽마다 6초
+  assert.equal(waits.at(-1), 1000); // 마지막 = AI: 목록 · 본문에 40초를 써서 1초만 기다리고 다음 걸음에 다시
 });
 
 test('GET /api/activities: 로그인 없이 읽힘, 안내(행정)는 빼고, 오래됐으면 뒤에서 한 걸음 · 방금 받았으면 그대로', async () => {
@@ -184,14 +257,39 @@ test('GET /api/activities: 로그인 없이 읽힘, 안내(행정)는 빼고, �
     const again = await (await worker.fetch(new Request('https://tachyon.example.invalid/api/activities'), env, ctx2)).json();
     assert.equal(again.refreshing, true);
     await ctx2.settle();
+    // 바로 다시 열어도 또 두드리지 않는다(걸음을 돈 때 tried_at부터 잰다)
+    const ctx3 = makeCtx();
+    assert.equal((await (await worker.fetch(new Request('https://tachyon.example.invalid/api/activities'), env, ctx3)).json()).refreshing, false);
+    await ctx3.settle();
   } finally {
     globalThis.fetch = realFetch;
   }
   const after = JSON.parse(env.PHOTOS.store.get('activities/list.json'));
-  assert.notEqual(after.updated_at, '2026-01-01T00:00:00+09:00');
+  assert.deepEqual([after.updated_at, after.lock_until, typeof after.tried_at], ['2026-01-01T00:00:00+09:00', 0, 'string']); // 하나도 못 읽었으면 '… 기준'은 그대로
 
   const post = await worker.fetch(new Request('https://tachyon.example.invalid/api/activities', { method: 'POST' }), env, makeCtx());
   assert.equal(post.status, 405);
   const none = await worker.fetch(new Request('https://tachyon.example.invalid/api/activities'), makeEnv(), makeCtx());
   assert.equal(none.status, 503);
+  const said = await none.json();
+  assert.ok(said.ok === false && !said.error.includes('R2')); // 화면이 그대로 보여 주는 글이라 개발 낱말 없이
+});
+
+test('게시판을 하나도 못 읽은 걸음: 기준 시각은 그대로 두고, 다음 걸음에 처음 모으기(몇 쪽)를 다시', async () => {
+  const env = makeEnv({ PHOTOS: fakeR2() });
+  await step(env, NOW, async () => new Response('', { status: 503 }));
+  let saved = JSON.parse(env.PHOTOS.store.get('activities/list.json'));
+  assert.deepEqual([saved.updated_at, saved.lock_until, typeof saved.tried_at], [null, 0, 'string']);
+  const pages = [];
+  await step(env, NOW + 60_000, async (url) => {
+    const u = String(url).replace('https://www.snu.ac.kr', '');
+    pages.push(u);
+    if (u === '/snunow/events?page=1') return new Response(eventPage([eventItem(901, '예시 특강', '2026.11.20.(금)')]));
+    if (u === '/snunow/notice/genernal?page=1') return new Response(noticePage([noticeRow(802, '예시 모집 안내', '2026. 11. 19.')]));
+    if (u.includes('md=v')) return new Response(detailPage('예시', '<p>본문</p>'));
+    return new Response(u.includes('/notice/') ? noticePage([]) : eventPage([]));
+  });
+  assert.ok(pages.includes('/snunow/events?page=2') && pages.includes('/snunow/notice/genernal?page=2'));
+  saved = JSON.parse(env.PHOTOS.store.get('activities/list.json'));
+  assert.deepEqual([saved.updated_at, saved.items.length], [saved.tried_at, 2]);
 });

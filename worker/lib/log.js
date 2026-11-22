@@ -31,3 +31,9 @@ export async function logAction(env, userId, action, detail = null) {
     console.error('log 기록 실패', action, err && err.message);
   }
 }
+
+/** 서버 오류를 6_feedback.js(오류 자동 보고)에 넘긴다(index.js · 1_login.js). 응답은 기다리지 않고, 보고가 실패해도 원래 응답은 그대로. */
+export function reportLater(env, ctx, err, info) {
+  const job = import('../6_feedback.js').then((feedback) => feedback.reportServerError(env, err, info)).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(job);
+}

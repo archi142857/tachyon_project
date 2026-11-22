@@ -19,26 +19,30 @@ const MAX_GETS = 8; // multiget이 안 될 때 하나씩 받는 수(요청을 �
 const DAV = '(?:[\\w.-]+:)?'; // 이름표 앞 접두어(d:, D:, cal:, ns0: …)는 서버마다 달라서 아무거나 받는다
 
 export class CalDavError extends Error {
-  /** auth = 아이디·비밀번호가 안 맞음(다시 넣어야 함), permanent = 저절로 안 돌아옴 */
-  constructor(message, { status = 0, auth = false, permanent = false } = {}) {
+  /** auth = 아이디·비밀번호가 안 맞음(다시 넣어야 함), permanent = 저절로 안 돌아옴, limit = 요청 수 한도에 닿음 */
+  constructor(message, { status = 0, auth = false, permanent = false, limit = false } = {}) {
     super(message);
     this.status = status;
     this.auth = auth;
     this.permanent = permanent || auth;
+    this.limit = limit;
   }
 }
 
 /**
  * 계정의 모든 일정 캘린더에서 [from, to) 안의 일정을 받아 ICS 글 하나로 돌려준다.
  * @param {{ base?: string, user: string, password: string, from: Date, to: Date,
- *           fetchImpl?: typeof fetch, timeoutMs?: number, maxChars?: number }} opts
- * @returns {Promise<{ text: string, calendars: number }>}
+ *           fetchImpl?: typeof fetch, timeoutMs?: number, maxChars?: number, budget?: number }} opts
+ *   budget = 이번에 보낼 요청 수 한도(기본 MAX_REQUESTS). 캘린더를 읽다 닿으면 거기까지 받은 것만 돌려준다
+ * @returns {Promise<{ text: string, calendars: number, read: number, events: number, trace: string }>}
+ *   read = 다 받은 캘린더 수(건너뛰었거나 일부만 받은 것은 빼고 — calendars보다 적으면 2_collect_ics는 사라진 일정을 지우지 않는다),
+ *   events = VEVENT 수, trace = 진단(상태 번호와 개수만, readCalendar 주석)
  */
 export async function fetchCalDav({ base = NAVER_CALDAV, user, password, from, to, fetchImpl = fetch, timeoutMs = 15000, maxChars = 5_000_000, budget = MAX_REQUESTS }) {
   const auth = `Basic ${base64(`${user}:${password}`)}`;
   let used = 0; // Workers 무료 요금제는 한 번에 바깥 요청 50개까지라 아껴 쓴다(Cron은 다른 주소도 같이 받는다)
   const dav = (url, method, depth, body, extra) => {
-    if (++used > budget) throw new CalDavError('네이버 캘린더 요청이 너무 많아 이번엔 멈췄어요. 다음에 이어서 받아요');
+    if (++used > budget) throw new CalDavError(`네이버 캘린더 요청이 너무 많아 이번엔 다 받지 못했어요. ${AGAIN}`, { limit: true });
     return request(fetchImpl, url, { method, depth, body, auth, timeoutMs, maxChars }, extra);
   };
 
@@ -59,34 +63,44 @@ export async function fetchCalDav({ base = NAVER_CALDAV, user, password, from, t
   // 3. 집 안의 일정 캘린더들
   const listRes = await dav(home, 'PROPFIND', '1', PROPFIND_CALENDARS);
   const calendars = calendarsIn(listRes.text, listRes.url).slice(0, MAX_CALENDARS);
-  if (!calendars.length) throw new CalDavError('네이버 캘린더에서 일정 캘린더를 찾지 못했어요');
+  if (!calendars.length) throw new CalDavError('네이버 캘린더에서 일정 캘린더를 찾지 못했어요. 네이버 캘린더에 일정 캘린더가 있는지 확인해 주세요');
 
   // 4. 캘린더마다 일정 글(readCalendar: 기간 질의 → 기간 없는 질의 → 목록 + multiget 순서로 될 때까지)
   const datas = [];
   const trace = [];
   let size = 0;
-  let read = 0;
+  let ok = 0; // 받은 캘린더 수
+  let read = 0; // 그 가운데 다 받은 것
   for (const [i, cal] of calendars.entries()) {
-    const r = await readCalendar(dav, cal, from, to);
+    let r;
+    try {
+      r = await readCalendar(dav, cal, from, to);
+    } catch (err) {
+      if (!err?.limit) throw err;
+      trace.push(`${i + 1}:한도`); // 앞 캘린더까지 받은 것만 돌려준다(read가 calendars보다 적다)
+      break;
+    }
     trace.push(`${i + 1}:${r.trace.join('·')}`);
     if (r.auth) throw new CalDavError(AUTH_TEXT, { auth: true });
     if (!r.ok) continue; // 이 캘린더 하나만 건너뛴다(다른 캘린더는 받는다)
-    read++;
+    ok++;
+    if (!r.partial) read++;
     for (const data of r.datas) {
       size += data.length;
-      if (size > maxChars) throw new CalDavError('네이버 캘린더가 너무 커요(5MB 넘음)');
+      if (size > maxChars) throw new CalDavError(TOO_BIG, { permanent: true });
       datas.push(data);
     }
   }
-  if (!read) throw new CalDavError(`네이버 캘린더에서 일정을 받지 못했어요. 잠시 뒤에 다시 받아요(진단 ${trace.join(' ')})`);
+  if (!ok) throw new CalDavError(`네이버 캘린더에서 일정을 받지 못했어요. 잠시 뒤에 다시 받아요(진단 ${trace.join(' ')})`);
   const text = mergeCalendars(datas);
-  return { text, calendars: calendars.length, events: (text.match(/^BEGIN:VEVENT\r?$/gm) || []).length, trace: trace.join(' ') };
+  return { text, calendars: calendars.length, read, events: (text.match(/^BEGIN:VEVENT\r?$/gm) || []).length, trace: trace.join(' ') };
 }
 
 /**
  * 캘린더 하나의 일정 글들. 서버마다 되는 방법이 달라서 차례로 해 본다.
  *  q = calendar-query(기간 있음 → 없음), l = 목록(PROPFIND Depth 1), m = calendar-multiget, g = 하나씩 GET(조금만)
  * trace에는 상태 번호와 개수만 남긴다(주소·아이디·제목 없음) — 화면 '진단'으로 보여 줘도 되게.
+ * partial = 목록의 일정을 다 받지 못함(MAX_OBJECTS를 넘음 · GET으로 대신 받다 남음).
  */
 async function readCalendar(dav, cal, from, to) {
   const trace = [];
@@ -125,22 +139,24 @@ async function readCalendar(dav, cal, from, to) {
   if (!hrefs.length) return { ok: true, datas: [], trace }; // 정말 빈 캘린더
 
   const datas = [];
-  let multigetOk = true;
+  let failedAt = -1; // multiget이 실패한 묶음의 시작(앞 묶음은 이미 받았다)
   for (let i = 0; i < hrefs.length && i < MAX_OBJECTS; i += MULTIGET_BATCH) {
     const res = await dav(cal, 'REPORT', '1', multigetBody(hrefs.slice(i, Math.min(i + MULTIGET_BATCH, MAX_OBJECTS)).map((h) => h.raw)), { allowFail: true });
     if (res.auth) return { auth: true, trace };
     if (!res.ok) {
       trace.push(`m${res.status}`);
-      multigetOk = false;
+      failedAt = i;
       break;
     }
     const got = calendarDataIn(res.text);
     trace.push(`m${res.status}/${got.length}`);
     datas.push(...got);
   }
-  if (!multigetOk || !datas.length) {
+  let partial = hrefs.length > MAX_OBJECTS;
+  if (failedAt >= 0 || !datas.length) {
+    const rest = hrefs.slice(Math.max(failedAt, 0), MAX_OBJECTS); // 아직 못 받은 것부터
     let n = 0;
-    for (const h of hrefs.slice(0, MAX_GETS)) {
+    for (const h of rest.slice(0, MAX_GETS)) {
       const res = await dav(h.abs, 'GET', '0', undefined, { allowFail: true });
       if (res.auth) return { auth: true, trace };
       const data = res.ok ? asCalendar(res.text) : null;
@@ -149,12 +165,16 @@ async function readCalendar(dav, cal, from, to) {
         n++;
       }
     }
-    trace.push(`g${n}/${Math.min(hrefs.length, MAX_GETS)}`);
+    trace.push(`g${n}/${Math.min(rest.length, MAX_GETS)}`);
+    if (n < rest.length) partial = true;
   }
-  return { ok: true, datas, trace };
+  return { ok: true, datas, partial, trace };
 }
 
 const AUTH_TEXT = '네이버 아이디나 애플리케이션 비밀번호가 맞지 않아요. 네이버에서 애플리케이션 비밀번호를 새로 만들어 다시 넣어 주세요';
+const AGAIN = '잠시 뒤 저절로 다시 받아요'; // 2_collect_ics: 잠깐의 오류는 Cron이 다시 받는다
+// 크기는 저절로 줄지 않아 permanent(2_collect_ics: 넣을 때는 저장하지 않고, 저장한 칸은 Cron이 두 번 뒤 멈춘다 — 주소 칸의 5MB와 같게)
+export const TOO_BIG = '네이버 캘린더 일정이 너무 많아 받지 못했어요. 네이버에서 쓰지 않는 캘린더를 정리한 뒤 다시 넣어 주세요';
 
 const PROPFIND_PRINCIPAL =
   '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>';
@@ -194,9 +214,13 @@ export function davTime(date) {
   return new Date(date).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 }
 
-/** 요청 하나. allowFail이면 4xx·5xx도 던지지 않고 { ok:false }로 돌려준다(401·403은 auth:true). */
+/**
+ * 요청 하나. allowFail이면 4xx·5xx도 던지지 않고 { ok:false }로 돌려준다(auth:true는 401만 — 같은 비밀번호로 캘린더 찾기를
+ * 지난 뒤의 403은 그 캘린더·일정 하나를 못 읽는 것이라 건너뛴다). allowFail이 아니면(찾기 단계) 401·403 모두 비밀번호 오류.
+ */
 async function request(fetchImpl, url, { method, depth, body, auth, timeoutMs, maxChars }, { allowFail = false } = {}) {
   let res;
+  let text = '';
   try {
     res = await fetchImpl(url, {
       method,
@@ -211,19 +235,33 @@ async function request(fetchImpl, url, { method, depth, body, auth, timeoutMs, m
       redirect: 'follow',
       signal: AbortSignal.timeout(timeoutMs),
     });
+    if (res.ok && res.body) {
+      // 크기 한도는 받으면서 본다(큰 답을 통째로 Worker 메모리에 올리지 않게). UTF-8은 한 칸(text.length)에 3바이트까지
+      if (Number(res.headers.get('content-length')) > maxChars * 3) throw new CalDavError(TOO_BIG, { permanent: true });
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      for (;;) {
+        const { done, value } = await reader.read(); // 시간 초과는 본문을 받는 동안에도 걸린다
+        text += decoder.decode(value, { stream: !done });
+        if (text.length > maxChars) {
+          await reader.cancel().catch(() => {});
+          throw new CalDavError(TOO_BIG, { permanent: true });
+        }
+        if (done) break;
+      }
+    }
   } catch (err) {
-    if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) throw new CalDavError(`네이버 캘린더가 ${timeoutMs / 1000}초 안에 답하지 않았어요`);
-    throw new CalDavError('네이버 캘린더에 연결하지 못했어요');
+    if (err instanceof CalDavError) throw err;
+    if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) throw new CalDavError(`네이버 캘린더가 ${timeoutMs / 1000}초 안에 답하지 않았어요. ${AGAIN}`);
+    throw new CalDavError(`네이버 캘린더에 연결하지 못했어요. ${AGAIN}`); // 연결 실패 · 받다가 끊김
   }
   const authFail = res.status === 401 || res.status === 403;
   if (!res.ok) {
-    if (allowFail) return { ok: false, auth: authFail, status: res.status, text: '', url };
+    if (allowFail) return { ok: false, auth: res.status === 401, status: res.status, text: '', url };
     if (authFail) throw new CalDavError(AUTH_TEXT, { status: res.status, auth: true });
     if (res.status === 404 || res.status === 405) return { ok: false, status: res.status, text: '', url };
-    throw new CalDavError(`네이버 캘린더가 오류로 답했어요(HTTP ${res.status})`, { status: res.status });
+    throw new CalDavError(`네이버 캘린더가 오류로 답했어요(HTTP ${res.status}). ${AGAIN}`, { status: res.status });
   }
-  const text = await res.text();
-  if (text.length > maxChars) throw new CalDavError('네이버 캘린더가 너무 커요(5MB 넘음)');
   return { ok: true, status: res.status, text, url: res.url || url };
 }
 
@@ -232,10 +270,11 @@ async function request(fetchImpl, url, { method, depth, body, auth, timeoutMs, m
 function unescapeXml(s) {
   const cdata = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(s);
   if (cdata) return cdata[1];
+  const char = (cp) => (cp <= 0x10ffff ? String.fromCodePoint(cp) : '�'); // 범위 밖 참조(&#x110000;)는 RangeError 대신 대체 문자
   return s
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => char(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => char(Number(d)))
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')

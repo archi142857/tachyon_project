@@ -1,34 +1,34 @@
 -- Tachyon Project DB 표 (11-09 합의: 컨셉·서버·AI 세션 의견 반영)
 -- 이 파일이 일을 나누는 경계다. 칸을 바꾸면 docs/tachyon/소통.md에 '알림'으로 남긴다.
--- 시각은 한국 시간 ISO 8601 글자 한 모양(2026-11-13T15:00:00+09:00) → 글자 비교로 정렬·기간 조회가 맞다.
+-- 시각은 한국 시간 ISO 8601 글자 한 모양(2026-11-13T15:00:00+09:00) → 글자 비교로 정렬·기간 조회가 맞다(gcal 표의 ms 숫자 칸 셋만 예외).
 --   ICS의 UTC(Z)·TZID 시각은 넣기 전에 +09:00로 바꾼다. 기본값도 같은 모양(KST)으로 만든다.
 -- 종일 일정은 날짜만(2026-11-13), end는 ICS처럼 끝난 다음 날(11/12 하루 = 2026-11-12 ~ 2026-11-13).
 -- 로컬: npm run db:local · Cloudflare: npm run db:remote
 
 CREATE TABLE IF NOT EXISTS users (
-  id         INTEGER PRIMARY KEY,
+  id         INTEGER PRIMARY KEY,           -- 가입 때 1_login.js가 정한다: 지운 계정의 번호는 다시 주지 않는다(log의 account_delete 줄로 셈)
   google_sub TEXT NOT NULL UNIQUE,        -- 구글 계정 고유 번호 (이메일은 바뀔 수 있어서 이걸로 찾는다)
   email      TEXT NOT NULL,
   name       TEXT,
   dept       TEXT,                        -- 학과
   year       INTEGER,                     -- 학년
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+09:00', 'now', '+9 hours'))
-  -- 로그인 세션은 표 없이 서명 쿠키(APP_SECRET HMAC, 30일) — worker/1_login.js
+  -- 로그인 세션은 표 없이 서명 쿠키(APP_SECRET HMAC, 30일) — worker/lib/auth.js
   -- eTL 토큰은 아래 etl 표(3단계, 11-10)
 );
 
--- 캘린더 주소: 사용자 × 칸(etl·google·apple)마다 한 줄. 담당 worker/2_collect_ics.js
+-- 캘린더 주소: 사용자 × 칸(etl·google·apple·naver)마다 한 줄. 담당 worker/2_collect_ics.js
 CREATE TABLE IF NOT EXISTS feeds (
   id          INTEGER PRIMARY KEY,
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind        TEXT NOT NULL,              -- etl · google · apple (= 거기서 온 events/tasks의 source)
-  url         TEXT NOT NULL,              -- APP_SECRET으로 잠근 주소. 원문은 어디에도 안 둔다
+  kind        TEXT NOT NULL,              -- etl · google · apple · naver (= 거기서 온 events/tasks의 source)
+  url         TEXT NOT NULL,              -- APP_SECRET으로 잠근 주소(naver는 아이디·비밀번호 JSON). 원문은 어디에도 안 둔다
   last_hash   TEXT,                       -- 마지막으로 반영한 내용의 지문(같으면 건너뜀)
   last_try_at TEXT,                       -- 마지막 시도
   last_ok_at  TEXT,                       -- 마지막 성공
-  last_error  TEXT,                       -- 마지막 실패 이유(성공하면 NULL) → 화면에 '이 주소 수집 실패'
+  last_error  TEXT,                       -- 마지막 실패 이유(성공하면 NULL). 사람에게 보이는 글이라 GET /api/feeds가 그대로 화면에 보낸다
   item_count  INTEGER,                    -- 마지막 반영 때 일정·할 일 수
-  dead_count  INTEGER NOT NULL DEFAULT 0, -- 주소가 안 열린(401·403·404·410·ICS 아님) 연속 횟수. 2번이면 Cron이 멈춤
+  dead_count  INTEGER NOT NULL DEFAULT 0, -- 다시 넣어야 하는 실패(401·403·404·410·캘린더 아님·5MB 넘음·네이버 로그인 실패 등)가 마지막 성공 뒤 몇 번인지. 2번이면 Cron이 멈춤
   UNIQUE (user_id, kind)
 );
 
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS events (
   start     TEXT NOT NULL,
   end       TEXT,
   place     TEXT,
-  source    TEXT NOT NULL,                -- etl · google · apple(ICS 칸 이름) · device(앱이 읽은 폰 캘린더) · memo · timetable · kakao · notice(eTL 공지에서 찾은 시험·휴강, 고치기·지우기 됨)
+  source    TEXT NOT NULL,                -- etl · google · apple(ICS 칸 이름) · naver(네이버 캘린더 칸, CalDAV) · device(앱이 읽은 폰 캘린더) · memo · timetable · notice(eTL 공지에서 찾은 시험·휴강, 고치기·지우기 됨)
   ext_id    TEXT,                         -- ICS의 UID 등. 메모에서 나온 것은 'memo:<메모 id>'(메모 하나에 하나), 캘린더 일정을 앱에서 고친 사본은 source memo + 'edit:<원본 id>'
   important INTEGER NOT NULL DEFAULT 0,
   remind    INTEGER,                      -- 리마인드: 시작 몇 분 전에 폰 알림(0~1440, NULL = 안 함, 11-16 사람 "하고 싶은 일정에만"). 종일 일정은 그날 9시 기준. 11-16 추가: ALTER TABLE events ADD COLUMN remind INTEGER;
@@ -178,14 +178,15 @@ CREATE TABLE IF NOT EXISTS meet_marks (
   state   TEXT NOT NULL,
   PRIMARY KEY (meet_id, user_id, slot)
 );
--- 친구 코드·별명(사람 11-13 '초대 쉽게', worker/10_together.js). 남에게는 별명(없으면 이름)만 보이고 이메일은 안 보인다.
+-- 친구 코드·별명(사람 11-13 '초대 쉽게'): 아직 쓰는 코드가 없다(10_together.js는 초대 링크만, worker/migrations에도 없음).
+-- 들일지 · 지울지는 사람이 정한다. 들이면 남에게는 별명(없으면 이름)만 보이고 이메일은 안 보인다.
 CREATE TABLE IF NOT EXISTS profiles (
   user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   friend_code TEXT NOT NULL UNIQUE,        -- 8자(헷갈리는 0·O·1·I·L 뺀 대문자·숫자), '다시 만들기'로 바뀜
   nickname    TEXT UNIQUE COLLATE NOCASE,  -- 2~20자, 사람이 정함. 찾기는 정확히 같은 것만
   updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+09:00', 'now', '+9 hours'))
 );
--- 친구 요청: 코드·별명으로 보낸 것. 받으면 friends 두 줄, 거절·취소하면 지운다.
+-- 친구 요청(위 profiles와 함께 아직 쓰는 코드가 없다): 코드·별명으로 보낸 것. 받으면 friends 두 줄, 거절·취소하면 지운다.
 CREATE TABLE IF NOT EXISTS friend_requests (
   from_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   to_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

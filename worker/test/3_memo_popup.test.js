@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { handle, findWhen, mergePopup, suggestEvent, isoKst, nowLabel, looksLikeTodo, withHour, isLongMemo, taskPlan, numberTitle } from "../3_memo_popup.js";
 import { CASES, NOW } from "./fixtures/memo_cases.js";
-import { fakeD1, addUser, fakeCtx } from "./helpers/d1.js";
+import { fakeD1, addUser, fakeCtx, aiReply } from "./helpers/d1.js";
 
 // ── 날짜·시각 읽기 ──
 
@@ -13,12 +13,12 @@ test("위험 확인 문장 10개: 정규식이 날짜·시각을 기대값대로
   for (const c of CASES) {
     const w = findWhen(c.text, NOW);
     assert.ok(w, c.text);
-    if (c.want.is_schedule) {
+    if (c.want.date && c.want.date !== "?") {
+      // 일정의 시작 · 할 일의 마감
       assert.equal(w.date, c.want.date, c.text);
       assert.equal(w.time ?? "?", c.want.time, c.text);
     }
   }
-  assert.equal(findWhen("다음주 월요일까지 유기화학 과제 제출", NOW).date, "2026-11-16");
   assert.equal(findWhen("오늘 점심 맛있었다", NOW).time, null);
 });
 
@@ -56,6 +56,16 @@ test("여러 모양의 날짜·시각 (지금 = 11/9 월 17:00)", () => {
     ["내일 저녁 6-8 [예시] 밥약", "2026-11-10", "18:00", "20:00"],
     ["내일 11-1 [예시] 봉사", "2026-11-10", "11:00", "13:00"],
     ["내일 14-16 [예시] 실험", "2026-11-10", "14:00", "16:00"],
+    // 날짜 뒤 '시험'·'점심'은 날짜를 막지 않고, '11/13 시청'의 13은 시각이 아니다. '할 일 3시까지'의 일은 일요일이 아니다
+    ["11/13 시험 3시", "2026-11-13", "15:00", null],
+    ["12/3 점심 약속", "2026-12-03", null, null],
+    ["11/13 시청 견학", "2026-11-13", null, null],
+    ["할 일 3시까지 장보기", "2026-11-10", "15:00", null],
+    // 시 없는 범위 뒤 낱말의 첫 글자만 보지 않는다('회식'의 회, '세미나'의 세). 끝에 때를 안 쓴 '오전 10시~12시'는 낮 12시
+    ["내일 7-9 회식", "2026-11-10", "19:00", "21:00"],
+    ["내일 2-4 세미나", "2026-11-10", "14:00", "16:00"],
+    ["오전 10시~12시 수업", "2026-11-10", "10:00", "12:00"],
+    ["토요일 밤 11시~1시 술자리", "2026-11-14", "23:00", "01:00"], // 끝이 시작보다 이르면 다음 날(팝업 end_date)
   ];
   for (const [text, date, time, end] of cases) {
     const w = findWhen(text, NOW);
@@ -123,6 +133,14 @@ test("AI 없이: 날짜 + 시간대 말이면 일정(빈 시간 채움), 할 일
   const errand = await suggestEvent({}, "내일 저녁에 장보기", at);
   assert.deepEqual([errand.kind, errand.title, errand.date], ["task", "장보기", "2026-11-12"]);
   assert.equal((await suggestEvent({}, "오늘 밤 과제 하기", at)).title, "과제 하기");
+  // 시간대 말 뒤에 '엔'·'때'·'부터'·쉼표가 와도 시간대(lib/known.js와 같게). '저녁밥'은 아님
+  const gym = await suggestEvent({}, "내일 저녁엔 운동", at);
+  assert.deepEqual([gym.title, gym.time, gym.free], ["운동", "18:00", "저녁"]);
+  assert.equal((await suggestEvent({}, "내일 아침, 친구 만남", at)).time, "08:00");
+  assert.equal((await suggestEvent({}, "내일 저녁부터 스터디", at)).time, "18:00");
+  const bank = await suggestEvent({}, "내일 점심때 은행 가기", at);
+  assert.deepEqual([bank.kind, bank.title], ["task", "은행 가기"]);
+  assert.equal(await suggestEvent({}, "내일 저녁밥", at), null);
   assert.equal(await suggestEvent({}, "내일 1교시 휴강", at), null); // 시간대 말이 없으면 그대로 팝업 없음
   const exit = await suggestEvent({}, "토요일 오후 2시 홍대입구역 4번 출구에서 만나기", at);
   assert.equal(exit.place, "홍대입구역 4번 출구");
@@ -132,7 +150,7 @@ test("AI 없이: 날짜 + 시간대 말이면 일정(빈 시간 채움), 할 일
 });
 
 test("날짜·시각이 아닌 말은 읽지 않는다", () => {
-  for (const text of ["3시간 공부", "3.5시간 걸림", "한시적으로 운영", "한 시점에서 보면", "메일 보낼 것", "저녁에 장보기", "과제 아이디어 정리", "다음 주 수업 자료 읽기", "토익 2시간 공부", "3-1반 모임 공지", "2-3명 모일 듯", "1-2주 걸림", "11-24 메모", "ch3-4 풀기", "10-15분 걸림", "7-9시간 잠"]) {
+  for (const text of ["3시간 공부", "3.5시간 걸림", "한시적으로 운영", "한 시점에서 보면", "메일 보낼 것", "저녁에 장보기", "과제 아이디어 정리", "다음 주 수업 자료 읽기", "토익 2시간 공부", "3-1반 모임 공지", "2-3명 모일 듯", "1-2주 걸림", "11-24 메모", "ch3-4 풀기", "10-15분 걸림", "7-9시간 잠", "연습문제 2.13 풀기", "4.2절 읽기", "ch3.4 복습", "평점 4.3 넘기기", "2.5km 달리기", "1-3절 읽기", "3-4조 발표 준비", "남은 일 3시간 걸림"]) {
     assert.equal(findWhen(text, NOW), null, text);
   }
 });
@@ -141,6 +159,11 @@ test("'어제'보다 앞으로 올 날을 먼저 고르고, 지난 날만 있으
   assert.equal(findWhen("어제 못 간 스터디 내일 3시로", NOW).date, "2026-11-10");
   assert.equal(findWhen("어제 3시 회의", NOW).past, true);
   assert.equal(findWhen("지난주 금요일 7시 회식", NOW).past, true);
+  // 앞 순위 규칙의 지난 날(어제 · 지난 연월일)이 뒤 순위 규칙의 앞날(요일 · 내일)을 가리지 않는다
+  assert.equal(findWhen("어제 받은 과제 금요일까지 제출", NOW).date, "2026-11-13");
+  assert.deepEqual(pick(findWhen("어제 말한 거 금요일 2시 회의", NOW)), ["2026-11-13", "14:00"]);
+  assert.equal(findWhen("2026-11-01 회의 내용 내일까지 정리", NOW).date, "2026-11-10");
+  assert.equal(findWhen("어제(11/8) 3시 회의", NOW).past, true); // 지난 M/D도 past
 });
 
 // ── 팝업 후보 합치기 ──
@@ -152,7 +175,7 @@ test("AI 없이(규칙만): 이름·장소를 쓴 말 그대로 뽑고, 시각 �
       assert.deepEqual(p, { kind: "task", title: c.want.title, date: c.want.date, time: c.want.time, by: "rule" }, c.text);
       continue;
     }
-    if (!c.want.is_schedule || c.want.time === "?") {
+    if (c.want.kind !== "schedule" || c.want.time === "?") {
       assert.equal(p, null, c.text);
       continue;
     }
@@ -170,8 +193,8 @@ test("AI 없이(규칙만): 이름·장소를 쓴 말 그대로 뽑고, 시각 �
 
 test("AI 답과 합치기: 일정 아님 → null, 오전·오후 짐작은 AI, 날짜·끝 시각은 코드", () => {
   const w = (t) => findWhen(t, NOW);
-  const ai = (title, time, place = "?") => ({ is_schedule: true, title, time, place }); // 11-10부터 답 칸은 4개
-  assert.equal(mergePopup("내일 3시 스터디", w("내일 3시 스터디"), { is_schedule: false }, NOW), null);
+  const ai = (title, time, place = "?") => ({ kind: "schedule", title, time, place }); // SCHEMA 필수 4칸만(옛 is_schedule 답은 아래 '예전 답 모양')
+  assert.equal(mergePopup("내일 3시 스터디", w("내일 3시 스터디"), { kind: "note", title: "?", time: "?", place: "?" }, NOW), null);
 
   // 날짜를 안 쓴 "9시 영화": 규칙은 내일 09:00, AI가 21:00이라 하면 따르고 날짜는 코드가 다시 센다(지금 17:00 → 오늘)
   const movie = mergePopup("9시 영화", w("9시 영화"), ai("영화", "21:00"), NOW);
@@ -202,19 +225,16 @@ test("AI 답과 합치기: 일정 아님 → null, 오전·오후 짐작은 AI, 
 
 // ── AI 부르기 ──
 
-function aiReply(input) {
-  return new Response(
-    JSON.stringify({ model: "claude-haiku-5-5", stop_reason: "tool_use", content: [{ type: "tool_use", name: "answer", input }], usage: { input_tokens: 500, output_tokens: 40 } }),
-    { status: 200 },
-  );
-}
-
-test("날짜·시각 말이 없는 지난 일·짧은 메모는 AI를 부르지 않는다", async () => {
+test("지난 일('~었다' · 지난 날짜)·짧은 메모는 AI를 부르지 않는다", async () => {
   let calls = 0;
-  const fetch = async () => (calls++, aiReply({}));
+  const fetch = async () => (calls++, aiReply({ kind: "schedule", title: "회의", time: "15:00", place: "?" }));
   assert.equal(await suggestEvent({ ANTHROPIC_API_KEY: "k" }, "점심 맛있었다", NOW, { fetch }), null);
   assert.equal(await suggestEvent({ ANTHROPIC_API_KEY: "k" }, "ㅋ", NOW, { fetch }), null);
+  assert.equal(await suggestEvent({ ANTHROPIC_API_KEY: "k" }, "어제 3시 회의", NOW, { fetch }), null); // 지난 날짜 팝업이 뜨지 않는다(밤 정리가 읽는다)
   assert.equal(calls, 0);
+  // 둘째 키만 있어도 AI를 쓴다(llm.js는 두 키 중 있는 것으로 부른다)
+  assert.equal((await suggestEvent({ ANTHROPIC_API_KEY_2: "k" }, "내일 3시 회의", NOW, { fetch })).by, "ai");
+  assert.equal(calls, 1);
 });
 
 test("할 일 메모(11-10 사람 요청): 날짜가 없어도 AI가 할 일이라 하면 '할 일로 넣을까요?', 그냥 메모면 팝업 없음", async () => {
@@ -359,9 +379,10 @@ test("끝을 안 정한 일정은 1시간(11-13 사람 요청): 팝업 끝 칸�
   assert.equal((await save({ time: "14:00", end_time: "16:00", end_date: "2026-11-19" })).end, "2026-11-20T16:00:00+09:00");
 });
 
-test("메모 쓰기 → 목록 → 팝업 저장 → 일정 생김 → 고쳐 저장 → 지우기", async () => {
+test("메모 쓰기 → 목록 → 팝업 저장 → 일정 생김 → 고쳐 저장 → 지우기", async (context) => {
+  context.mock.timers.enable({ apis: ["Date"], now: NOW }); // 지난 날짜 메모는 팝업이 없다 → 지금을 11/9로 둔다
   const DB = fakeD1();
-  const env = { DB }; // 키 없음 → 규칙 팝업 (예시 메모는 날짜·시각을 다 써서 오늘 날짜와 상관없다)
+  const env = { DB }; // 키 없음 → 규칙 팝업
   const user = addUser(DB);
 
   const added = await call(env, user, "POST", "/api/memo", { text: "2026-11-20 14:00 301동 발표 연습" });
@@ -378,7 +399,7 @@ test("메모 쓰기 → 목록 → 팝업 저장 → 일정 생김 → 고쳐 �
   const saved = await call(env, user, "POST", `/api/memo/${memo.id}/save`, { ...popup, suggested: popup });
   await saved.ctx.settle();
   assert.equal(saved.status, 200);
-  assert.deepEqual(saved.body.event, { id: saved.body.event.id, title: "발표 연습", start: "2026-11-20T14:00:00+09:00", end: "2026-11-20T15:00:00+09:00", place: "301동", source: "memo", remind: null });
+  assert.deepEqual(saved.body.event, { id: saved.body.event.id, title: "발표 연습", start: "2026-11-20T14:00:00+09:00", end: "2026-11-20T15:00:00+09:00", place: "301동", source: "memo", important: 0, remind: null, edited: 0 }); // 7_items.js EVENT_COLUMNS와 같은 칸
   assert.equal(DB.sqlite.prepare("SELECT handled FROM memos WHERE id = ?").get(memo.id).handled, 1);
   assert.equal(DB.sqlite.prepare("SELECT ext_id FROM events").get().ext_id, `memo:${memo.id}`);
 
@@ -417,6 +438,7 @@ test("메모 모두 지우기: confirm 없으면 400, 내 메모만 지우고 �
   assert.equal((await call(env, user, "GET", "/api/memo")).body.memos.length, 0);
   assert.equal((await call(env, other, "GET", "/api/memo")).body.memos.length, 1);
   assert.equal(DB.sqlite.prepare("SELECT count(*) AS n FROM events").get().n, 1);
+  assert.equal(DB.sqlite.prepare("SELECT ext_id FROM events").get().ext_id, null); // 이름표만 뗀다(같은 번호의 새 메모에 붙지 않게)
 });
 
 test("시각 없이 저장하면 종일 일정(날짜만), 취소는 log만 남기고 메모는 그대로", async () => {
@@ -435,20 +457,29 @@ test("시각 없이 저장하면 종일 일정(날짜만), 취소는 log만 남�
   assert.equal(cancel.status, 200);
   assert.equal(DB.sqlite.prepare("SELECT handled FROM memos WHERE id = ?").get(other.body.memo.id).handled, 0);
   assert.equal(DB.sqlite.prepare("SELECT action FROM log WHERE action = 'popup_cancel'").all().length, 1);
+
+  // 앱이 쓴 메모의 팝업('이 시간에 넣기' · 모임 잡기, app: true): 메모로만 두고(handled = 1) 팝업 정확도의 취소로 세지 않는다
+  const placed = await call(env, user, "POST", "/api/memo", { text: "예시 모임" });
+  const appCancel = await call(env, user, "POST", `/api/memo/${placed.body.memo.id}/cancel`, { kind: "task", app: true });
+  await appCancel.ctx.settle();
+  assert.equal(DB.sqlite.prepare("SELECT handled FROM memos WHERE id = ?").get(placed.body.memo.id).handled, 1);
+  assert.equal(DB.sqlite.prepare("SELECT action FROM log WHERE action = 'popup_cancel'").all().length, 1);
 });
 
 test("할 일 팝업 저장 → 할 일 생김(밤 정리와 같은 줄), 다시 저장은 같은 줄, 할 일 팝업 취소는 메모로만", async () => {
   const DB = fakeD1();
   const env = { DB };
   const user = addUser(DB);
-  const added = await call(env, user, "POST", "/api/memo", { text: "다음주 월요일까지 유기화학 과제 제출" });
+  const realNow = Date.now;
+  Date.now = () => NOW.getTime(); // 지금 = 11/9 월 17:00(고정 자료) → '다음주 월요일' = 11/16. 진짜 시계면 자정에 한쪽만 한 주 밀린다
+  const added = await call(env, user, "POST", "/api/memo", { text: "다음주 월요일까지 유기화학 과제 제출" }).finally(() => (Date.now = realNow));
   const { memo, popup } = added.body;
   assert.equal(popup.kind, "task");
 
   const saved = await call(env, user, "POST", `/api/memo/${memo.id}/save`, { ...popup, suggested: popup });
   await saved.ctx.settle();
   assert.equal(saved.status, 200);
-  assert.deepEqual(saved.body.task, { id: saved.body.task.id, title: "유기화학 과제 제출", due: `${findWhen("다음주 월요일", new Date()).date}T23:59:00+09:00`, minutes: null, ready: 1, done: 0, source: "memo", remind: null });
+  assert.deepEqual(saved.body.task, { id: saved.body.task.id, title: "유기화학 과제 제출", due: "2026-11-16T23:59:00+09:00", minutes: null, ready: 1, done: 0, source: "memo", remind: null });
   assert.equal(DB.sqlite.prepare("SELECT ext_id FROM tasks").get().ext_id, `memo:${memo.id}`);
   assert.equal(DB.sqlite.prepare("SELECT handled FROM memos WHERE id = ?").get(memo.id).handled, 1);
 
@@ -511,6 +542,65 @@ test("잘못된 요청과 남의 메모", async () => {
   assert.equal((await call(env, other, "GET", "/api/memo")).body.memos.length, 0);
 });
 
+test("주소 · 본문 · 칸 지키기: /api/memo/0 · 뒤에 더 붙은 주소는 404, 본문 null · 없는 날은 400, 소수 limit, 긴 이름은 200자", async () => {
+  const DB = fakeD1();
+  const env = { DB };
+  const user = addUser(DB);
+  const { memo } = (await call(env, user, "POST", "/api/memo", { text: "[예시] 메모" })).body;
+  const del0 = await call(env, user, "DELETE", "/api/memo/0", { confirm: true });
+  assert.deepEqual([del0.status, del0.body.ok], [404, false]); // 모두 지우기로 가지 않는다
+  assert.equal((await call(env, user, "POST", `/api/memo/${memo.id}/save/x`, { title: "x", date: "2026-11-20" })).status, 404);
+  assert.equal((await call(env, user, "GET", "/api/memo?limit=2.5")).body.memos.length, 1);
+  const raw = (path) => handle(new Request(`https://x.test${path}`, { method: "POST", body: "null" }), env, fakeCtx(), user);
+  assert.equal((await raw("/api/memo")).status, 400);
+  assert.equal((await raw(`/api/memo/${memo.id}/save`)).status, 400);
+  // 없는 날(2월 30일 · 13월)은 버린다: 일정은 400(500 아님), 할 일은 마감 없이
+  for (const date of ["2026-02-30", "2026-13-01"]) {
+    assert.equal((await call(env, user, "POST", `/api/memo/${memo.id}/save`, { title: "[예시] 일정", date, time: "14:00" })).status, 400);
+  }
+  assert.equal((await call(env, user, "POST", `/api/memo/${memo.id}/save`, { kind: "task", title: "[예시] 할 일", date: "2026-02-30" })).body.task.due, null);
+  // 이름 · 장소는 줄바꿈 · 겹친 빈칸을 한 칸으로, 200자까지(7_items.js와 같게). 측정 기록의 by는 ai · rule만
+  const saved = await call(env, user, "POST", `/api/memo/${memo.id}/save`, { title: "가".repeat(300), date: "2026-11-20", time: "14:00", place: "301동\n\n  2층", suggested: { by: "x".repeat(50) } });
+  await saved.ctx.settle();
+  assert.deepEqual([saved.body.event.title.length, saved.body.event.place], [200, "301동 2층"]);
+  assert.equal(JSON.parse(DB.sqlite.prepare("SELECT detail FROM log WHERE action = 'popup_edit'").get().detail).by, null);
+});
+
+test("메모를 지우면 그 메모로 만든 일정 · 할 일은 남기고 이름표만 뗀다: 같은 번호를 다시 받은 새 메모가 옛 일정에 붙거나 덮어쓰지 않는다", async () => {
+  const DB = fakeD1();
+  const env = { DB };
+  const user = addUser(DB);
+  const first = (await call(env, user, "POST", "/api/memo", { text: "[예시] 첫 메모" })).body.memo;
+  await call(env, user, "POST", `/api/memo/${first.id}/save`, { title: "[예시] 발표", date: "2026-11-20", time: "14:00", place: "?", prep: [{ title: "[예시] 자료 만들기" }] });
+  assert.equal((await call(env, user, "DELETE", `/api/memo/${first.id}`)).status, 200);
+  const next = (await call(env, user, "POST", "/api/memo", { text: "[예시] 새 메모" })).body.memo;
+  assert.equal(next.id, first.id); // memos.id는 AUTOINCREMENT가 아니라 같은 번호를 다시 받는다
+  assert.deepEqual((await call(env, user, "GET", "/api/memo")).body.memos.map((m) => [m.event_id, m.task_id]), [[null, null]]);
+  await call(env, user, "POST", `/api/memo/${next.id}/save`, { title: "[예시] 스터디", date: "2026-11-21", time: "10:00", place: "?" });
+  const rows = (table) => DB.sqlite.prepare(`SELECT title, ext_id FROM ${table} ORDER BY id`).all().map((r) => [r.title, r.ext_id]);
+  assert.deepEqual(rows("events"), [["[예시] 발표", null], ["[예시] 스터디", `memo:${next.id}`]]);
+  assert.deepEqual(rows("tasks"), [["[예시] 자료 만들기", null]]);
+});
+
+test("같은 메모를 다시 저장하면 이번에 뺀 매주 줄 · 일정 전 할 일 · 나머지 할 일은 지운다", async () => {
+  const DB = fakeD1();
+  const env = { DB };
+  const user = addUser(DB);
+  const count = (table) => DB.sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
+  const memo = (await call(env, user, "POST", "/api/memo", { text: "[예시] 일정 메모" })).body.memo;
+  const ev = { title: "[예시] 스터디", date: "2026-11-12", time: "19:00", place: "?" };
+  await call(env, user, "POST", `/api/memo/${memo.id}/save`, { ...ev, repeat: true, prep: [{ title: "[예시] 읽기" }, { title: "[예시] 문제 풀기" }] });
+  assert.deepEqual([count("events"), count("tasks")], [5, 2]); // 학기 끝(12-14)까지 매주 + 일정 전 할 일 둘
+  await call(env, user, "POST", `/api/memo/${memo.id}/save`, { ...ev, prep: [{ title: "[예시] 읽기" }] }); // 매주를 끄고 할 일 하나를 뺌
+  assert.deepEqual([count("events"), count("tasks")], [1, 1]);
+
+  const todo = (await call(env, user, "POST", "/api/memo", { text: "[예시] 할 일 메모" })).body.memo;
+  await call(env, user, "POST", `/api/memo/${todo.id}/save`, { kind: "task", title: "[예시] 반납", also: [{ title: "[예시] 서류" }, { title: "[예시] 신청" }] });
+  assert.equal(count("tasks"), 4);
+  await call(env, user, "POST", `/api/memo/${todo.id}/save`, { kind: "task", title: "[예시] 반납" });
+  assert.deepEqual(DB.sqlite.prepare("SELECT ext_id FROM tasks ORDER BY id").all().map((r) => r.ext_id), [`memo:${memo.id}:p1`, `memo:${todo.id}`]);
+});
+
 test("시각 글자 모양", () => {
   assert.equal(isoKst(new Date("2026-11-09T08:02:03Z")), "2026-11-09T17:02:03+09:00");
   assert.equal(nowLabel(new Date("2026-11-09T15:30:00Z")), "2026-11-10 (화) 00:30");
@@ -518,7 +608,7 @@ test("시각 글자 모양", () => {
 
 // ── 아는 일정으로 채우기 (lib/known.js): AI에게는 일정을 안 보낸다 ──
 
-import { abbreviates, likeness, useKnown, suggestFree, lengthOf, useLength } from "../lib/known.js";
+import { abbreviates, likeness, useKnown, suggestFree, lengthOf, useLength, partWindow } from "../lib/known.js";
 
 // 지어낸 일정: 월·수 09:30 수업, 수요일 시험, 금요일 기말
 const weekly = (title, firstDate, n, time, end, place = null) =>
@@ -571,6 +661,12 @@ test("일정 변경: 옮길 일정을 찾고, 이름에서 '변경' 말을 뺀�
   // '변경' 말이 없으면 옮기지 않는다 · 지난 일정은 옮길 것이 아니다
   assert.equal(useKnown(base({ title: "공학수학 2 중간고사" }), "공학수학 2 중간고사 11월 16일", KNOWN, "2026-11-10").change, undefined);
   assert.equal(useKnown(base({ title: "공학수학 2 중간고사" }), "공학수학 2 중간고사 16일로 변경", KNOWN, "2026-11-12").change.title, "공학수학 2 기말");
+  // 이름이나 다른 뜻으로 쓴 '옮기기'·'변경 사항'은 일정 옮기기가 아니다(이름 그대로). 비슷한 한 번짜리 일정('책상 주문')이 있어도
+  const desk = [...KNOWN, { id: 99, title: "책상 주문", start: "2026-11-20T15:00:00+09:00", end: null, place: null }];
+  for (const [title, text, events] of [["짐 옮기기", "토요일 2시 짐 옮기기", KNOWN], ["변경 사항 공유 회의", "3시 변경 사항 공유 회의", KNOWN], ["책상 옮기기 도와주기", "토요일 2시 책상 옮기기 도와주기", desk]]) {
+    const p = useKnown(base({ title }), text, events, "2026-11-10");
+    assert.deepEqual([p.title, p.change], [title, undefined], text);
+  }
 });
 
 test("메모 → 팝업(내 일정 반영) → 옮겨 저장: 옛 일정은 달력에서 가려지고, 새 일정을 지우면 돌아온다", async () => {
@@ -585,16 +681,21 @@ test("메모 → 팝업(내 일정 반영) → 옮겨 저장: 옛 일정은 달�
   let sent;
   const fetch = async (_u, init) => {
     sent = init.body;
-    return aiReply({ is_schedule: true, title: "공학수학 2 중간고사", date: "2026-11-16", time: "?", end_time: "?", place: "?" });
+    return aiReply({ kind: "schedule", title: "공학수학 2 중간고사", time: "?", place: "?" });
   };
   const text = "공학수학 2 중간고사 11월 16일로 변경";
   const popup = await suggestEvent({ ANTHROPIC_API_KEY: "k", DB }, text, new Date("2026-11-10T15:42:00+09:00"), { userId: user.id, fetch });
   assert.ok(!sent.includes("43-1동") && !sent.includes("중간 2"), "내 일정은 AI에게 보내지 않는다");
+  // change.remind = 옮길 일정의 알림(이 일정은 알림 없음 → null)
   assert.deepEqual(popup, {
     title: "공학수학 2 중간고사", date: "2026-11-16", time: "09:30", end_time: "10:45", place: "43-1동 201호", by: "ai",
-    from: "공학수학 2", change: { id: oldId, title: "공학수학 2 중간 2", start: "2026-11-11T09:30:00+09:00" },
+    from: "공학수학 2", change: { id: oldId, title: "공학수학 2 중간 2", start: "2026-11-11T09:30:00+09:00", remind: null },
     guessed: ["time", "end_time", "place"], // 메모에 없던 시각·장소를 내 일정에서 가져옴 = 추천
   });
+  // 옮길 일정에 알림(30분 전)을 걸어 두었으면 팝업이 그 알림을 이어받는다
+  DB.sqlite.prepare("UPDATE events SET remind = 30 WHERE id = ?").run(oldId);
+  const reminded = await suggestEvent({ ANTHROPIC_API_KEY: "k", DB }, text, new Date("2026-11-10T15:42:00+09:00"), { userId: user.id, fetch });
+  assert.equal(reminded.change.remind, 30);
 
   const memo = DB.sqlite.prepare("INSERT INTO memos (user_id, text) VALUES (?, ?) RETURNING id").get(user.id, text);
   const saved = await call({ DB }, user, "POST", `/api/memo/${memo.id}/save`, { ...popup, suggested: popup, change_id: popup.change.id });
@@ -617,6 +718,28 @@ test("메모 → 팝업(내 일정 반영) → 옮겨 저장: 옛 일정은 달�
   assert.ok((await week()).includes("공학수학 2 중간 2") && !(await week()).includes("공학수학 2 중간고사"));
 });
 
+test("구글 캘린더 연동 중에 구글 일정을 옮기면 사본 없이 그 자리에서 고친다(구글에 PATCH → 설명 · 참석자 · 알림이 남음)", async () => {
+  const DB = fakeD1();
+  const user = addUser(DB);
+  DB.sqlite.prepare("INSERT INTO gcal (user_id, refresh, hook) VALUES (?, 'v1.example.sealed', 'https://tachyon.example.invalid')").run(user.id); // 연동 중(지어낸 값)
+  const add = DB.sqlite.prepare(`INSERT INTO events (user_id, title, start, "end", place, source, ext_id, gcal_id, remind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`);
+  const g = add.get(user.id, "예시 면담", "2026-11-11T15:00:00+09:00", "2026-11-11T16:00:00+09:00", "301동", "google", "gev1", "gev1", 30).id;
+  const tt = add.get(user.id, "예시 수업", "2026-11-12T09:00:00+09:00", null, null, "timetable", "tt1", null, null).id;
+  const memo = (text) => DB.sqlite.prepare("INSERT INTO memos (user_id, text) VALUES (?, ?) RETURNING id").get(user.id, text).id;
+
+  const m = memo("예시 면담 13일 4시로 변경");
+  const saved = await call({ DB }, user, "POST", `/api/memo/${m}/save`, { title: "예시 면담", date: "2026-11-13", time: "16:00", end_time: "17:00", place: "301동", change_id: g, remind: 30 });
+  await saved.ctx.settle();
+  assert.deepEqual([saved.body.event.id, saved.body.event.start, saved.body.event.source, saved.body.event.remind], [g, "2026-11-13T16:00:00+09:00", "google", 30]);
+  assert.deepEqual({ ...DB.sqlite.prepare(`SELECT start, "end", moved_to, gcal_id FROM events WHERE id = ?`).get(g) }, { start: "2026-11-13T16:00:00+09:00", end: "2026-11-13T17:00:00+09:00", moved_to: null, gcal_id: "gev1" });
+  assert.equal(DB.sqlite.prepare("SELECT count(*) AS n FROM events WHERE source = 'memo'").get().n, 0, "사본을 넣지 않는다");
+
+  // Tachyon이 넣은 일정(시간표 등)은 연동 중에도 전처럼 새 일정 + 옛 일정 가리기
+  const m2 = memo("예시 수업 14일로 변경");
+  const moved = await call({ DB }, user, "POST", `/api/memo/${m2}/save`, { title: "예시 수업", date: "2026-11-14", time: "09:00", change_id: tt });
+  assert.equal(DB.sqlite.prepare("SELECT moved_to FROM events WHERE id = ?").get(tt).moved_to, moved.body.event.id);
+});
+
 test("시간대만 쓴 메모: 그 시간대에서 비어 있는 1시간을 고른다 (없으면 종일 그대로)", () => {
   const at = (a, b) => ({ start: `2026-11-12T${a}:00+09:00`, end: b ? `2026-11-12T${b}:00+09:00` : null });
   const p = base({ title: "조 모임", date: "2026-11-12" });
@@ -637,6 +760,10 @@ test("시간대만 쓴 메모: 그 시간대에서 비어 있는 1시간을 고�
   assert.equal(pick("12일 밤샘 과제"), "?"); // 낱말 속 '밤'은 아님
   assert.equal(pick("12일 밤에 회의", [], NOW, { ...p, time: "19:00" }), "19:00"); // 시각이 이미 있으면 안 건드린다
   assert.equal(suggestFree({ ...p, title: "늦은 밤에 조 모임" }, "11월 12일 늦은 밤에 조 모임", [], NOW).title, "조 모임");
+  // 뒤에 '엔'·'때'·'부터'·쉼표가 와도, 날짜 말에 붙여 써도 시간대. '저녁밥'·'밤샘'·'군밤'·'저녁까지'(마감)는 아님
+  for (const t of ["저녁엔 운동", "점심때 은행", "아침, 약 먹기", "오늘밤에 빨래", "토요일오후에 장보기"]) assert.ok(partWindow(t), t);
+  for (const t of ["저녁밥", "밤샘", "군밤", "저녁까지 과제"]) assert.equal(partWindow(t), null, t);
+  assert.equal(suggestFree({ ...p, title: "저녁엔 운동" }, "12일 저녁엔 운동", [], NOW).title, "운동");
 });
 
 test("메모 → 팝업: 시간대만 쓰면 DB의 그날 내 일정을 피해 고른다 (남의 일정·가려진 일정은 안 본다)", async () => {
@@ -647,7 +774,7 @@ test("메모 → 팝업: 시간대만 쓰면 DB의 그날 내 일정을 피해 �
   add.run(user.id, "2026-11-12T22:00:00+09:00", "2026-11-12T22:30:00+09:00", "a", null);
   add.run(user.id, "2026-11-12T22:30:00+09:00", "2026-11-12T23:30:00+09:00", "b", 1); // 가려진 일정
   add.run(other.id, "2026-11-12T22:30:00+09:00", "2026-11-12T23:30:00+09:00", "c", null);
-  const fetch = async () => aiReply({ is_schedule: true, title: "조 모임", date: "2026-11-12", time: "?", end_time: "?", place: "?" });
+  const fetch = async () => aiReply({ kind: "schedule", title: "조 모임", time: "?", place: "?" });
   const popup = await suggestEvent({ ANTHROPIC_API_KEY: "k", DB }, "11월 12일 늦은 밤에 조 모임", new Date("2026-11-11T09:17:00+09:00"), { userId: user.id, fetch });
   assert.deepEqual(popup, { title: "조 모임", date: "2026-11-12", time: "22:30", end_time: "23:30", place: "?", by: "ai", free: "늦은 밤", guessed: ["time", "end_time"] });
 });
@@ -660,6 +787,9 @@ test("길이를 쓴 메모: '2시간'을 읽어 빈 시간도 그 길이로 고�
   assert.equal(minutes("산책 1시간 30분"), 90);
   assert.equal(minutes("40분 산책"), 40);
   assert.equal(minutes("2시간 뒤 회의"), null); // 지금부터 2시간 뒤 = 길이가 아님
+  for (const t of ["1시간 30분 뒤에 회의", "1시간 반 뒤 회의", "2시간 정도 뒤에 회의", "2시간 반 후 출발"]) assert.equal(minutes(t), null, t); // '반'·'30분'·'정도' 뒤의 '뒤·후'도
+  assert.equal(minutes("1시간 반 동안 공부"), 90);
+  assert.equal(minutes("2시간 공부"), 120);
   assert.equal(minutes("10분 전 도착"), null);
   assert.equal(minutes("3시 30분 회의"), null); // 시각
   assert.equal(minutes("24시간 카페"), null);
@@ -693,7 +823,7 @@ test("매주 메모 → 팝업에 repeat, 저장하면 학기 끝까지 주마�
   DB.sqlite
     .prepare(`INSERT INTO events (user_id, title, start, "end", source, ext_id) VALUES (?, '동아리', '2026-11-12T08:00:00+09:00', '2026-11-12T08:30:00+09:00', 'google', 'a')`)
     .run(user.id);
-  const fetch = async () => aiReply({ is_schedule: true, title: "산책 2시간", date: "2026-11-12", time: "?", end_time: "?", place: "?" });
+  const fetch = async () => aiReply({ kind: "schedule", title: "산책 2시간", time: "?", place: "?" });
   const now = new Date("2026-11-11T09:27:00+09:00"); // 수요일
   const popup = await suggestEvent({ ANTHROPIC_API_KEY: "k", DB }, "매주 목요일마다 아침에 산책 2시간", now, { userId: user.id, fetch });
   assert.deepEqual(popup, { title: "산책", date: "2026-11-12", time: "08:30", end_time: "10:30", place: "?", by: "ai", free: "아침", guessed: ["time", "end_time"], repeat: { until: "2026-12-14" } });
@@ -703,6 +833,12 @@ test("매주 메모 → 팝업에 repeat, 저장하면 학기 끝까지 주마�
   assert.deepEqual(rule, { title: "산책", date: "2026-11-12", time: "19:00", end_time: "21:00", place: "?", by: "rule", repeat: { until: "2026-12-14" } });
   assert.equal((await suggestEvent({}, "격주 목요일마다 저녁 7시 산책", now)).repeat, undefined);
   assert.equal((await suggestEvent({}, "목요일 저녁 7시 산책", now)).repeat, undefined);
+  assert.deepEqual((await suggestEvent({}, "매주 화요일 18:00 주간 회의", now)).repeat, { until: "2026-12-14" }); // '00 주간'은 '2주마다'가 아니다
+  // 종강 뒤(12/15~)에 쓴 매주 메모는 학기 끝이 지났으니 6주 뒤까지(term: false = 화면이 '(학기 끝)'을 안 붙임)
+  assert.deepEqual((await suggestEvent({}, "매주 화요일마다 7시 운동", new Date("2026-12-20T10:00:00+09:00"))).repeat, { until: "2027-02-02", term: false });
+  // 종강 날(12/14 월) 일정은 넣을 다음 주가 없어 되풀이를 묻지 않는다
+  const last = await suggestEvent({}, "매주 월요일 7시 운동", new Date("2026-12-10T10:00:00+09:00"));
+  assert.deepEqual([last.title, last.date, last.repeat], ["운동", "2026-12-14", undefined]);
 
   const env = { DB };
   const memo = (await call(env, user, "POST", "/api/memo", { text: "매주 목요일마다 저녁 7시 산책 2시간" })).body.memo;
@@ -719,6 +855,9 @@ test("매주 메모 → 팝업에 repeat, 저장하면 학기 끝까지 주마�
   assert.deepEqual(list.body.memos.map((m) => m.event_id), [saved.body.event.id]);
   await call(env, user, "POST", `/api/memo/${memo.id}/save`, { ...rule, suggested: rule, repeat: true });
   assert.equal(DB.sqlite.prepare("SELECT count(*) AS n FROM events WHERE source = 'memo'").get().n, 5);
+  // 종강 뒤 첫 날(12/22)의 매주 저장 = 첫 주 + 6주(전엔 학기 끝이 첫 날보다 앞이라 한 번만)
+  const late = (await call(env, user, "POST", "/api/memo", { text: "[예시] 겨울 운동" })).body.memo;
+  assert.equal((await call(env, user, "POST", `/api/memo/${late.id}/save`, { title: "운동", date: "2026-12-22", time: "19:00", end_time: "20:00", place: "?", repeat: true })).body.repeat, 7);
 
   // 체크를 끄고 저장(repeat 없음) → 하루만. popup을 그대로 펼쳐 보내도(repeat가 객체) 매주로 넣지 않는다
   const once = (await call(env, user, "POST", "/api/memo", { text: "매주 금요일마다 저녁 7시 독서" })).body;
@@ -752,7 +891,7 @@ test("일정 전에 끝낼 할 일(prep, 11-14 '여행 전 항공권·숙박은 
   assert.equal(DB.sqlite.prepare("SELECT count(*) AS n FROM tasks WHERE title = '2악장 연습'").get().n, 1);
 });
 
-test("메모 길이로 모델 고르기(11-14): 짧은 메모는 빠른 모델, 120자 넘거나 세 줄 넘는 메모는 똑똑한 모델", async () => {
+test("메모 길이로 모델 고르기(11-14): 짧은 메모는 빠른 모델, 120자 이상이거나 세 줄 이상인 메모는 똑똑한 모델", async () => {
   const models = [];
   const fetch = async (_u, init) => {
     const b = JSON.parse(init.body);
@@ -802,6 +941,7 @@ test("시각을 쓴 메모: 마감 말(까지·전에…)이 있으면 할 일, 
     assert.equal(kindOf("11시까지 빨래", ai), "task", `11시까지 빨래 / AI ${ai}`);
     assert.equal(kindOf("11시 전에 빨래", ai), "task");
     assert.equal(kindOf("2시부터 4시까지 빨래", ai), "schedule"); // 범위의 까지는 시각 말
+    assert.equal(kindOf("3~5시까지 실험", ai), "schedule"); // 시를 한 번만 쓴 범위도
     assert.equal(kindOf("내일 10시에 교수님께 전화", ai), "schedule");
     assert.equal(kindOf("금요일 23:59 마감 과제 제출", ai), "task");
   }
@@ -810,8 +950,38 @@ test("시각을 쓴 메모: 마감 말(까지·전에…)이 있으면 할 일, 
   assert.equal(kindOf("어제 11시에 빨래했다", "note"), null); // 그냥 메모는 그대로
 });
 
+test("종류 없는 AI 답은 규칙으로, AI가 나눈 일정 + 그 전에 할 일(prep)은 일정, 마감 말 · 줄임꼴 지난 일 · 숫자 속 쉼표, 밤을 넘는 끝", async () => {
+  const pop = (t, ai = null) => mergePopup(t, findWhen(t, NOW), ai, NOW);
+  assert.deepEqual(pick(pop("내일 3시 스터디", { title: "스터디", time: "15:00", place: "?" })), ["2026-11-10", "15:00"]); // kind · is_schedule 없음
+  const band = pop("토요일 2시 합주 전에 2악장 연습", { kind: "schedule", title: "합주", time: "14:00", place: "?", prep: [{ title: "2악장 연습", minutes: 60 }] });
+  assert.deepEqual([band.kind, band.title, band.prep.map((p) => p.title)], [undefined, "합주", ["2악장 연습"]]);
+  assert.equal(pop("금요일 기한 보고서").kind, "task"); // AI 없이: '기한'·'전에'도 마감 말
+  assert.equal(pop("내일 수업 전에 교수님께 메일").kind, "task");
+  for (const t of ["5시에 친구 만났다", "3시에 영화 봤음"]) assert.equal(pop(t), null, t);
+  assert.ok(pop("내일 3시 은행 갔다 오기")); // '갔다 오기'는 지난 일이 아니다
+  const fee = await suggestEvent({}, "동아리 회비 10,000원 내기, 책 반납", NOW);
+  assert.deepEqual([fee.title, fee.also.map((a) => a.title)], ["동아리 회비 10,000원 내기", ["책 반납"]]);
+  const night = pop("토요일 밤 11시~1시 술자리");
+  assert.deepEqual([night.date, night.time, night.end_time, night.end_date], ["2026-11-14", "23:00", "01:00", "2026-11-15"]);
+});
+
+test("24시는 그날 밤 12시(다음 날 0시), 이번 주의 지난 요일은 past, 전화번호는 장소가 아님", () => {
+  const pop = (t, now = NOW) => mergePopup(t, findWhen(t, now), null, now);
+  const due = pop("금요일 24시까지 보고서 제출");
+  assert.deepEqual([due.kind, due.title, due.date, due.time], ["task", "보고서 제출", "2026-11-14", "00:00"]); // 목요일 밤이 아니다
+  assert.deepEqual(pick(findWhen("수요일 24:00 마감 과제", NOW)), ["2026-11-12", "00:00"]);
+  const wed = new Date("2026-11-11T10:00:00+09:00");
+  assert.equal(findWhen("이번주 월요일 회의록 정리", wed).past, true); // 지난 날짜 팝업이 뜨지 않는다(밤 정리가 읽는다)
+  assert.equal(findWhen("이번 주 금요일 회의", wed).past, false);
+  assert.equal(findWhen("11/5 못 간 스터디 11/12로", wed).date, "2026-11-12");
+  const phone = pop("내일 3시 집주인 010-1234-5678 전화");
+  assert.deepEqual([phone.title, phone.place], ["집주인 010-1234-5678 전화", "?"]);
+  assert.equal(pop("내일 3시 301-118 회의").place, "301-118");
+});
+
 // 11-16 사람 "리마인드는 하고 싶은 일정에만 … 팝업에서 바로 리마인드 할지 말지"
-test("팝업 저장의 remind: 일정은 매주 줄까지, 할 일은 마감이 있을 때만, 틀린 값은 안 함", async () => {
+test("팝업 저장의 remind: 일정은 매주 줄까지, 할 일은 마감이 있을 때만, 틀린 값은 안 함", async (context) => {
+  context.mock.timers.enable({ apis: ["Date"], now: NOW }); // 예시 날짜(11/20)가 지난 날이 되지 않게
   const DB = fakeD1();
   const env = { DB };
   const user = addUser(DB);
@@ -839,12 +1009,15 @@ test("번호 없이 쓴 퀴즈·과제는 내 것 중 가장 큰 번호 + 1, 과
   assert.equal(numberTitle("퀴즈 3 공부", mine), "퀴즈 3 공부"); // 번호를 썼으면 그대로
   assert.equal(numberTitle("실습", mine), "실습"); // 번호 붙은 실습이 없으면 그대로
   assert.equal(numberTitle("동아리 모임", mine), "동아리 모임");
+  for (const t of ["실습실 청소", "과제를 제출", "과제하기"]) assert.equal(numberTitle(t, [...mine, "실습 2"]), t, t); // 낱말 속에 번호를 끼우지 않는다
+  assert.equal(numberTitle("퀴즈", ["퀴즈 11월 공지", "퀴즈 1", "과제 11/20 마감"]), "퀴즈 2"); // 날짜 숫자는 번호가 아니다
 });
 
 test("메모 팝업: '25일 예시과목 퀴즈' → 내 할 일의 퀴즈 1·2를 보고 '퀴즈 3'", async () => {
   const DB = fakeD1();
   const user = addUser(DB);
   for (const t of ["퀴즈 1", "퀴즈2"]) DB.sqlite.prepare("INSERT INTO tasks (user_id, title, done, source) VALUES (?, ?, 1, 'etl')").run(user.id, t);
+  DB.sqlite.prepare("INSERT INTO tasks (user_id, title, done, source, due) VALUES (?, '예시과목 퀴즈 7', 1, 'etl', '2026-04-20')").run(user.id); // 지난 학기 것은 세지 않는다
   const fetch = async () => aiReply({ kind: "task", title: "예시과목 퀴즈", date: "2026-11-25", time: "?", place: "?" });
   const p = await suggestEvent({ ANTHROPIC_API_KEY: "k", DB }, "25일 예시과목 퀴즈", NOW, { ctx: fakeCtx(), userId: user.id, fetch });
   assert.equal(p.title, "예시과목 퀴즈 3");

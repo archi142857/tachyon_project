@@ -8,7 +8,7 @@ compatibility_date = "2026-10-01"
 # 화면 주소에 없는 길은 index.html(한 페이지 앱).
 [build]
 command = "npm --prefix web install --no-audit --no-fund && npm --prefix web run build"
-watch_dir = "web/src"
+watch_dir = ["web/src", "web/public", "web/index.html"] # dist에 들어가는 것만. web/ 전체를 주면 빌드 결과(dist)까지 지켜봐 끝없이 다시 빌드한다
 
 [assets]
 directory = "web/dist"
@@ -22,19 +22,23 @@ database_id = "2c6de759-4b5c-44e2-9d07-b81a1236a0d5"
 
 # Cron (UTC). worker/index.js가 번호 파일로 보낸다. 파일이 아직 없으면 건너뛴다.
 #   */15 * * * *  → 2_collect_ics.js  ICS 15분마다 수집
-#   30 16 * * *   → 4_night.js        한국 01:30 밤 정리
+#   30,40,50 16-20 * * *  → 4_night.js  한국 01:30~05:50에 15번 밤 정리(한 번에 4명 → 하루 60명)
 #   */10 * * * *  → 9_etl.js          eTL API 수집(한 번에 요청 ETL_REQUESTS_PER_RUN개 안에서)
+#   */30 * * * *  → 12_gcal.js        구글 캘린더 알림 채널 새로 열기 · 놓친 알림 메우기
 [triggers]
-crons = ["*/15 * * * *", "30 16 * * *", "*/10 * * * *", "*/30 * * * *"]
+crons = ["*/15 * * * *", "30,40,50 16-20 * * *", "*/10 * * * *", "*/30 * * * *"]
 
 [vars]
-FEEDS_PER_RUN = "20"   # Cron 한 번에 받는 캘린더 주소 수 (무료 요금제: 한 번에 외부 요청 50개·DB 질의 50개까지)
+FEEDS_PER_RUN = "15"   # Cron 한 번에 받는 캘린더 주소 수 (무료 요금제: 한 번에 외부 요청 50개·DB 질의 50개까지, 주소마다 DB 질의 최대 3번이라 코드 상한도 15)
 POPUP_AI_MS = "2500"   # 즉시 팝업이 AI를 기다리는 시간(ms) — AI 세션 요청
+POPUP_AI_LONG_MS = "8000" # 긴 메모일 때 팝업이 AI를 기다리는 시간(ms) (3_memo_popup.js)
 DAILY_TASK_MIN = "180" # 하루에 할 일에 쓰는 시간(분), 밀도 계산 — AI 세션 요청
 ETL_REQUESTS_PER_RUN = "40" # eTL Cron 한 번에 eTL·AI 요청 수 (무료 요금제 한 번 50개)
+STUDY_READS_PER_DAY = "60" # 공부방 자료 읽기 하루 한도(한 번 = Claude API 한 번, 14_study.js)
 GITHUB_REPO = "archi142857/tachyon_project" # 의견·오류 이슈가 쌓이는 저장소 (토큰은 비밀값 GITHUB_TOKEN)
+# MODEL_FAST · MODEL_SMART: worker/llm.js의 기본 모델을 바꿀 때만 여기에 둔다
 
-# 시간표 사진 저장 (5_timetable_photo.js). 버킷은 dhsrua555가 만듦(11-09).
+# 교내 활동 목록 저장(15_activities.js, activities/list.json) · 예전 시간표 사진 지우기(5_timetable_photo.js · 계정 지우기). 버킷은 dhsrua555가 만듦(11-09).
 [[r2_buckets]]
 binding = "PHOTOS"
 bucket_name = "tachyon-photos"

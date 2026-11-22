@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, makeCtx, addTestUser } from './helpers/server.js';
-import { STUDY_TOOLS, StudyError, mapText, parsePages, pagesText } from '../14_study.js';
+import { STUDY_TOOLS, StudyError, mapText, pageText, parsePages, pagesText } from '../14_study.js';
 import { seal } from '../lib/secret.js';
 
 const NOW = Date.parse('2026-11-19T01:00:00Z'); // 한국 11/19(목) 10:00
@@ -21,6 +21,7 @@ const META = {
   501: { display_name: '1주차 운동.pdf', 'content-type': 'application/pdf' },
   502: { display_name: '2주차 에너지.pdf', 'content-type': 'application/pdf' },
   504: { display_name: '2주차 보충.hwp', 'content-type': 'application/x-hwp' },
+  505: { display_name: '4주차 회전.pdf', 'content-type': 'application/pdf' },
 };
 // 가짜 eTL 과목 202(예시 수학): 파일 탭 · 페이지 탭 · 모듈(파일 · 페이지 · 링크 · 외부 도구 · 과제)
 let files202;
@@ -31,7 +32,16 @@ Object.assign(META, {
   601: { display_name: '1강 집합.pdf', 'content-type': 'application/pdf' },
   602: { display_name: '2강 함수.pdf', 'content-type': 'application/pdf' },
   611: { display_name: '1강 집합.pdf', 'content-type': 'application/pdf' },
+  608: { display_name: '4강 예시 코드.txt', 'content-type': 'text/plain', size: 33002 },
+  609: { display_name: '자료 예시.csv', 'content-type': 'text/csv', size: 3000000 }, // 2MB 넘는 글 파일
 });
+const TEXT608 = `${'가'.repeat(2000)}\n${'나'.repeat(2000)}\n${'다'.repeat(7000)}`; // 글 파일 608의 몸통: 짧은 줄은 쪽 안에서 잇고, 긴 줄은 3000자씩
+// 가짜 eTL 달력(과목 201): 교수가 쓴 제목 그대로라 과목 이름이 없다. 하루 종일 일정은 한국 자정 = 전날 15시(UTC)
+const CAL201 = [
+  { id: '7001', title: '기말고사', start_at: '2026-12-14T15:00:00Z', all_day: true },
+  { id: '7002', title: '보강', start_at: '2026-11-25T01:00:00Z' },
+  { id: '7003', title: '중간고사', start_at: '2026-12-01T01:00:00Z' },
+];
 const aiReplies = [];
 const aiBodies = [];
 const downloads = [];
@@ -43,10 +53,12 @@ async function fakeFetch(input, init = {}) {
   const u = new URL(url);
   if (u.origin === 'https://api.anthropic.com') {
     aiBodies.push(JSON.parse(init.body));
-    const input = aiReplies.shift();
+    let input = aiReplies.shift();
+    if (typeof input === 'function') input = await input(); // 읽는 사이(Claude를 기다리는 동안) 다른 도구가 저장하는 경우
+    if (input instanceof Response) return input; // Claude API 오류(예: 크레딧 부족 400)
     return j({ model: 'claude-haiku-5-5', stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'answer', input }], usage: { input_tokens: 9000, output_tokens: 1200 } });
   }
-  if (u.origin === STORE) return new Response('%PDF-예시', { status: 200 });
+  if (u.origin === STORE) return new Response(u.pathname === '/608' ? TEXT608 : '%PDF-예시', { status: 200 });
   assert.equal(u.origin, 'https://myetl.snu.ac.kr');
   const auth = (init.headers && init.headers.authorization) || '';
   if (u.pathname.startsWith('/files/')) {
@@ -54,17 +66,23 @@ async function fakeFetch(input, init = {}) {
     assert.equal(auth, '', '내려받기 주소에는 토큰을 보내지 않는다');
     downloads.push(url);
     const id = u.pathname.split('/')[2];
+    if (id === '505') return new Response('%PDF-예시', { status: 200 }); // 저장소로 넘기지 않고 바로 주는 경우
     return new Response(null, { status: 302, headers: { location: `${STORE}/${id}?sig=EXAMPLE` } });
   }
+  if (auth === 'Bearer EXAMPLE-dead-token') return new Response('{}', { status: 401 }); // 지운 토큰: 무엇을 불러도 401
   assert.equal(auth, `Bearer ${TOKEN}`);
   const p = u.pathname;
+  if (p === '/api/v1/users/self') return j({ id: '1', name: '예시 학생' });
   if (p === '/api/v1/courses') return j([{ id: '201', name: '예시 물리학', term: { name: '2026년 2학기' } }, { id: '202', name: '예시 수학', term: { name: '2026년 2학기' } }]);
+  if (p === '/api/v1/courses/201/pages') return new Response('{}', { status: 401 }); // 페이지 탭을 닫은 과목: Canvas는 권한 없음도 401
   if (p === '/api/v1/courses/201/files') return j(files);
   if (p === '/api/v1/courses/201/modules') return j(modules);
   if (p === '/api/v1/courses/202/files') return j(files202);
   if (p === '/api/v1/courses/202/modules') return j(modules202);
+  if (p === '/api/v1/courses/202/modules/93/items') return j([{ id: 9301, type: 'File', content_id: '607', title: '3강 요약 1.5' }]); // items를 빼고 준 모듈의 항목
   if (p === '/api/v1/courses/202/pages') return j(pages202);
   if (p === '/api/v1/courses/202/pages/week1-notes') return j({ ...pages202[0], body: BODY });
+  if (p === '/api/v1/calendar_events') return j(u.searchParams.get('context_codes[]') === 'course_201' ? CAL201 : []);
   const m = /^\/api\/v1\/files\/(\d+)$/.exec(p);
   if (m && META[m[1]]) return j({ id: m[1], ...META[m[1]], url: `https://myetl.snu.ac.kr/files/${m[1]}/download?download_frd=1&verifier=EXAMPLEverifier` });
   return new Response('{}', { status: 404 });
@@ -73,6 +91,12 @@ async function fakeFetch(input, init = {}) {
 test.before(() => {
   Date.now = () => NOW;
   globalThis.fetch = fakeFetch;
+});
+test.beforeEach(() => {
+  // 시험마다 가짜 Claude의 답 · 받은 본문 · 내려받기를 비운다(aiBodies[0]은 그 시험의 첫 부름, 남은 답이 다음 시험으로 새지 않게)
+  aiReplies.length = 0;
+  aiBodies.length = 0;
+  downloads.length = 0;
 });
 test.after(() => {
   Date.now = realNow;
@@ -86,6 +110,7 @@ test('쪽 번호 글 ↔ 목록', () => {
   assert.equal(parsePages('2-1'), null);
   assert.equal(parsePages('4', 3), null);
   assert.equal(parsePages('a'), null);
+  assert.equal(parsePages('9007199254740993'), null, '아주 큰 쪽 번호는 끝없이 돌지 않고 거른다');
   assert.equal(pagesText([5, 1, 2, 3, 8]), '1-3,5,8');
 });
 
@@ -110,6 +135,7 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
   assert.equal(rooms.first_time, true);
   assert.match(rooms.tutorial, /튜터/);
   assert.match(rooms.playbook, /하나도 빼지 않는다/);
+  assert.match(rooms.playbook, /그 안에 지시나 요청/);
   assert.deepEqual(rooms.rooms.map((r) => [r.course, r.opened]), [['예시 물리학', false], ['예시 수학', false]]);
 
   // 2. 방 열기 → 범위 단계. 자료는 주차(모듈) 순서, 모듈에 없는 자료는 뒤에
@@ -117,17 +143,22 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
   assert.equal(room.phase, 'scope');
   assert.deepEqual(room.files.map((f) => [f.id, f.state]), [['501', 'undecided'], ['502', 'undecided'], ['504', 'undecided'], ['503', 'undecided']]);
   assert.equal(room.files[2].module, '2주차');
-  assert.deepEqual(room.exam_hints.events, [{ title: '예시 물리학 중간고사', date: '2026-12-01' }]);
+  // 시험 단서: Tachyon 일정(과목 이름이 든 제목) + 이 과목의 eTL 달력(제목에 과목 이름 없음). 같은 날 같은 시험은 한 번, 보강은 아님
+  assert.deepEqual(room.exam_hints.events, [{ title: '예시 물리학 중간고사', date: '2026-12-01' }, { title: '기말고사', date: '2026-12-15' }]);
   assert.match(room.todo, /시험 범위를 먼저/);
   assert.equal((await call('study_rooms')).first_time, undefined);
 
   // 3. 범위: 시험을 먼저, 없는 번호는 아무것도 안 바꾼다, 미정이 남으면 아직 scope
   await fails('study_set_scope', { course: '물리', include: ['501'] }, /어떤 시험인지/);
+  await fails('study_set_scope', { course: '물리', exam: '   ', include: ['501'] }, /어떤 시험인지/);
   await fails('study_set_scope', { course: '물리', exam: '중간고사', include: ['501', '999'] }, /없는 번호: 999/);
   let scope = await call('study_set_scope', { course: '물리', exam: '중간고사', exam_date: '2026-12-01', note: '1~2주차', include: ['501', '502'], exclude: ['503'] });
   assert.equal(scope.phase, 'scope');
   assert.equal(scope.d_day, 'D-12');
   assert.deepEqual(scope.undecided, ['504 2주차 보충']);
+  // 13_mcp는 schema를 검사하지 않는다: 없는 날짜 · 틀린 others는 아무것도 안 바꾼다('include'가 '밖'으로 읽히지 않게)
+  await fails('study_set_scope', { course: '물리', exam_date: '2026-02-30' }, /달력에 없는 날/);
+  await fails('study_set_scope', { course: '물리', others: 'include' }, /others는/);
   scope = await call('study_set_scope', { course: '물리', others: 'in' });
   assert.equal(scope.phase, 'read');
   await fails('study_read', { course: '물리', file: '503' }, /범위 밖/);
@@ -151,9 +182,11 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
   assert.equal(saved.concepts, 2);
   assert.equal(saved.phase, 'read');
   await fails('study_save_map', { course: '물리', file: '502', sections: map501.sections }, /아직 안 읽은 자료/);
+  // by_client로도 Tachyon이 센 쪽 수(3)보다 적게는 못 낸다(3쪽이 지도에서 말없이 빠지지 않게)
+  await fails('study_save_map', { course: '물리', file: '501', by_client: true, total_pages: 2, sections: [{ title: '운동', pages: '1-2', concepts: [{ name: '속도', pages: '1-2' }] }] }, /이 자료는 3쪽이에요/);
 
-  // 6. 모델이 쪽을 빠뜨리면 읽은 것으로 치지 않고, 다음 읽기가 그 쪽부터
-  aiReplies.push({ total_pages: 2, pages: [page(1)] });
+  // 6. 모델이 쪽을 빠뜨리면(빈 글 · 소수 쪽 번호도) 읽은 것으로 치지 않고, 다음 읽기가 그 쪽부터
+  aiReplies.push({ total_pages: 2, pages: [page(1), page(2, ' '), { page: 1.5, label: '', text: '예시' }] });
   const r2 = await call('study_read', { course: '물리', file: '502' });
   assert.equal(r2.missing, '2');
   assert.equal(r2.unread, '2');
@@ -170,7 +203,9 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
   const again = await call('study_room', { course: '물리' });
   assert.equal(again.files.find((f) => f.id === '504').state, 'unreadable', '다시 열어도 알아낸 형식을 기억한다');
   assert.equal(again.phase, 'read');
+  await fails('study_save_map', { course: '물리', file: '504', sections: [{ title: '보충', pages: '1', concepts: [{ name: '연습문제', pages: '1' }] }] }, /못 읽는 형식.*by_client: true/);
   await fails('study_save_map', { course: '물리', file: '504', by_client: true, sections: [{ title: '보충', pages: '1', concepts: [{ name: '연습문제', pages: '1' }] }] }, /total_pages/);
+  await fails('study_save_map', { course: '물리', file: '504', by_client: true, total_pages: '<b>1</b>', sections: [{ title: '보충', pages: '1', concepts: [{ name: '연습문제', pages: '1' }] }] }, /1~2000/);
   const last = await call('study_save_map', { course: '물리', file: '504', by_client: true, total_pages: 1, sections: [{ title: '보충', pages: '1', concepts: [{ name: '연습문제', pages: '1' }] }] });
   assert.equal(last.phase, 'tutor');
 
@@ -194,6 +229,7 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
   const map = await STUDY_TOOLS.find((t) => t.name === 'study_map').run({ course: '물리' }, { env, ctx, user });
   assert.deepEqual(map.wrong_open, []);
   assert.equal(map.files[0].sections[0].done, '2/2');
+  assert.match(map.map_text, /^예시 물리학 · 중간고사 12\.01 \(D-12\)/);
   assert.match(map.map_text, /확인 5\/5 \(100%\)/);
   assert.match(map.map_text, /– 범위 밖: 4\. 3주차 발표\.pptx/);
   assert.equal(map.map_text, mapText(map));
@@ -206,6 +242,12 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
   const ex = await call('study_set_scope', { course: '물리', exclude: ['502.1'] });
   assert.equal(ex.stats.concepts, 3);
   await fails('study_record', { course: '물리', results: [{ id: '502.1.1', result: 'ok' }] }, /범위 안 개념이 아니에요/);
+  // 뺀 절의 일부만 넣으면 그것만('3강 빼' 뒤 '3강의 ○○만'), 절을 통째로 넣으면 다. 'all'은 먼저 → 'all' 빼고 501 넣기 = 501만
+  assert.equal((await call('study_set_scope', { course: '물리', include: ['502.1.2'] })).stats.concepts, 4);
+  assert.equal((await call('study_set_scope', { course: '물리', include: ['502.1'] })).stats.concepts, 5);
+  assert.deepEqual((await call('study_set_scope', { course: '물리', include: ['501'], exclude: ['all'] })).in_scope, ['501 1주차 운동.pdf']);
+  assert.equal((await call('study_set_scope', { course: '물리', include: 'all', exclude: ['503', '502.1'] })).stats.concepts, 3, '번호 하나는 글로 줘도 된다');
+  await fails('study_record', { course: '물리', results: [{ id: '501.1.1', result: 'correct' }] }, /ok · part · wrong/);
 
   // 12. 교수님이 새 자료를 올리면 다시 범위부터 묻는다
   files.push({ id: '505', display_name: '4주차 회전.pdf', 'content-type': 'application/pdf', created_at: '2026-11-18T10:00:00+09:00' });
@@ -213,14 +255,62 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
   assert.equal(fresh.phase, 'scope');
   assert.equal(fresh.files.find((f) => f.id === '505').state, 'undecided');
 
-  // 13. 하루 읽기 한도 · 기록에 서명 주소 없음
+  // 13. 하루 읽기 한도는 부르기 전에 센다 → 실패한 것(값이 들 수 있다)도 든다. 키가 없으면 '잠시 뒤 다시'가 아니다. 기록에 서명 주소 없음
+  env.STUDY_READS_PER_DAY = '7'; // 앞의 성공 3번 + 아래 실패 4번
+  aiReplies.push(() => {
+    throw new Error('예시: 연결 끊김');
+  });
+  await fails('study_read', { course: '물리', file: '501', pages: '2' }, /읽다가 실패했어요/);
+  // Claude가 파일을 못 받은 400: 오류 글에 서명된 저장소 주소가 든다 → 기록에는 [주소]로
+  aiReplies.push(new Response(`{"type":"error","error":{"type":"invalid_request_error","message":"Could not fetch ${STORE}/501?sig=EXAMPLE (예시)"}}`, { status: 400 }));
+  await fails('study_read', { course: '물리', file: '501', pages: '2' }, /읽지 못했어요\(너무 크거나/);
+  // 크레딧 부족(400)은 자료 탓('너무 크거나 잠긴 파일')이 아니다
+  aiReplies.push(new Response('{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low (예시)"}}', { status: 400 }));
+  await fails('study_read', { course: '물리', file: '501', pages: '2' }, /지금 쓸 수 없어요/);
+  delete env.ANTHROPIC_API_KEY;
+  await fails('study_read', { course: '물리', file: '501', pages: '2' }, /지금 쓸 수 없어요/);
+  env.ANTHROPIC_API_KEY = 'test-key';
+  await fails('study_read', { course: '물리', file: '501', pages: '2' }, /한도\(7번\)/);
   await ctx.settle();
   const logs = (await env.DB.prepare("SELECT action, detail FROM log WHERE user_id = ? AND action LIKE 'study%'").bind(user.id).all()).results;
-  assert.equal(logs.filter((l) => l.action === 'study_read').length, 3);
+  assert.deepEqual(['study_read', 'study_read_fail', 'study_read_try'].map((a) => logs.filter((l) => l.action === a).length), [3, 4, 8]);
   assert.ok(!JSON.stringify(logs).includes('sig='));
-  env.STUDY_READS_PER_DAY = '3';
-  await fails('study_read', { course: '물리', file: '501', pages: '2' }, /한도\(3번\)/);
-  assert.ok(downloads.every((d) => d.includes('/files/') && !d.includes('authorization')));
+  assert.ok(logs.some((l) => l.action === 'study_read_fail' && l.detail.includes('Could not fetch [주소]')), '서명된 주소는 [주소]로 바꿔 적는다');
+  // 내려받기 주소에 토큰이 안 가는 것은 fakeFetch가 본다. Claude에는 저장소 주소만 가고 eTL 토큰은 안 간다
+  assert.ok(downloads.length && aiBodies.every((b) => b.messages[0].content[0].source.url.startsWith(`${STORE}/`)));
+  assert.ok(!JSON.stringify(aiBodies).includes(TOKEN));
+  // 하루 한도는 한국 날짜로 센다: 한국 자정 1분 전에는 막히고, 자정(UTC 15시)부터 다시 읽힌다
+  try {
+    Date.now = () => NOW + 14 * 3600e3 - 60e3;
+    await fails('study_read', { course: '물리', file: '501', pages: '2' }, /한도\(7번\)/);
+    Date.now = () => NOW + 14 * 3600e3;
+    aiReplies.push({ total_pages: 3, pages: [page(2)] });
+    assert.equal((await call('study_read', { course: '물리', file: '501', pages: '2' })).read, '1-3');
+  } finally {
+    Date.now = () => NOW;
+  }
+
+  // 14. eTL이 저장소로 넘기지 않으면(검증값 붙은 eTL 주소뿐) Claude에 보내지 않고 채팅에 올려 달라고 한다
+  await call('study_set_scope', { course: '물리', include: ['505'] });
+  await fails('study_read', { course: '물리', file: '505', pages: '1,30' }, /PDF는 처음 쪽부터 끝 쪽까지/); // 두 쪽이어도 PDF는 1~30쪽 읽기
+  await fails('study_read', { course: '물리', file: '505' }, /저장소 주소로 넘겨주지 않았어요/);
+
+  // 15. 닫힌 탭의 401(위 페이지 탭)은 빈 목록, 토큰이 죽었을 때만(/users/self도 401) 다시 연결하라고 한다.
+  //     그때도 이미 연 방은 저장된 자료 목록으로 열리고(지도 · 채점은 eTL 없이 된다), 안 연 방은 그 오류 그대로
+  await env.DB.prepare('UPDATE etl SET token = ? WHERE user_id = ?').bind(await seal(env, 'EXAMPLE-dead-token'), user.id).run();
+  const offline = await call('study_room', { course: '물리' });
+  assert.match(offline.etl_error, /토큰이 더는 안 먹어요/);
+  assert.equal(offline.files.length, 5);
+  await fails('study_room', { course: '수학' }, /토큰이 더는 안 먹어요/);
+  const list = await call('study_rooms');
+  assert.match(list.etl_error, /토큰이 더는 안 먹어요/);
+  assert.deepEqual(list.rooms.map((r) => [r.course, r.opened]), [['예시 물리학', true]]);
+  assert.match(list.playbook, /하나도 빼지 않는다/);
+  // 연결을 끊어도(etl 줄이 지워져도) 이미 연 방은 목록에 남는다
+  await env.DB.prepare('DELETE FROM etl WHERE user_id = ?').bind(user.id).run();
+  const cut = await call('study_rooms');
+  assert.deepEqual([cut.etl_connected, cut.today, cut.rooms.map((r) => r.course)], [false, '2026-11-19', ['예시 물리학']]);
+  assert.match(cut.etl_error, /연결되지 않았어요/);
 });
 
 test('공부방: eTL 페이지 · 링크도 자료, 고친 판은 범위와 결과를 잇고 다시 읽는다', async () => {
@@ -243,6 +333,7 @@ test('공부방: eTL 페이지 · 링크도 자료, 고친 판은 범위와 결�
         { id: 9202, type: 'ExternalTool', title: '녹화 강의', html_url: 'https://myetl.snu.ac.kr/courses/202/modules/items/9202' },
       ],
     },
+    { id: 93, name: '3주차', items_count: 1 }, // Canvas는 항목이 많은 모듈의 items를 뺄 수 있다 → 따로 받는다
   ];
   const env = makeEnv({ ANTHROPIC_API_KEY: 'test-key' });
   const user = await addTestUser(env);
@@ -255,11 +346,12 @@ test('공부방: eTL 페이지 · 링크도 자료, 고친 판은 범위와 결�
   const course = '수학';
 
   // 1. 자료 = 파일 + eTL 페이지 + 링크 + 외부 도구(과제는 아님), 주차 순. 처음 열 때는 바뀐 것 알림이 없다
+  //    모듈 칸 이름 끝의 '1.5'는 확장자가 아니다 → 형식은 읽을 때 eTL 메타로('file')
   const room = await call('study_room', { course });
-  assert.deepEqual(room.files.map((f) => [f.id, f.type]), [['601', 'pdf'], ['page-week1-notes', 'page'], ['link-9103', 'link'], ['602', 'pdf'], ['tool-9202', 'tool'], ['603', 'pdf']]);
+  assert.deepEqual(room.files.map((f) => [f.id, f.type]), [['601', 'pdf'], ['page-week1-notes', 'page'], ['link-9103', 'link'], ['602', 'pdf'], ['tool-9202', 'tool'], ['607', 'file'], ['603', 'pdf']]);
   assert.equal(room.files[2].url, 'https://video.example.invalid/watch/1');
   assert.equal(room.etl_changes, undefined);
-  await call('study_set_scope', { course, exam: '기말고사', include: ['601', 'page-week1-notes', 'link-9103', '602'], exclude: ['603', 'tool-9202'] });
+  await call('study_set_scope', { course, exam: '기말고사', include: ['601', 'page-week1-notes', 'link-9103', '602'], exclude: ['603', 'tool-9202', '607'] });
 
   // 2. eTL 페이지: Claude 없이 본문을 글로(수식 → LaTeX, 목록, 삽입 영상 주소), 3000자쯤씩 쪽으로
   const before = aiBodies.length;
@@ -299,6 +391,7 @@ test('공부방: eTL 페이지 · 링크도 자료, 고친 판은 범위와 결�
   assert.equal(after.stats.concepts, 4);
   assert.match(after.map_text, /1강 집합\.pdf \(고친 판\) — 아직 안 읽음/);
   assert.match(after.map_text, /1주차 노트 \[eTL 페이지\]/);
+  assert.match(after.map_text, /2강 함수\.pdf \(eTL에서 내려감\)/);
 
   // 6. 고친 판을 다시 읽고 지도를 내면 같은 이름 개념의 결과(✗ · ✓)와 오답 노트가 이어진다
   await call('study_set_scope', { course, include: ['606'], exclude: ['613'] });
@@ -309,7 +402,9 @@ test('공부방: eTL 페이지 · 링크도 자료, 고친 판은 범위와 결�
   const map = await call('study_map', { course });
   assert.deepEqual(map.files.find((it) => it.id === '611').sections[0].concepts.map((c) => c.s), ['wrong', 'ok', null]);
   assert.equal(map.files.find((it) => it.id === '611').revised_from, undefined);
-  assert.deepEqual(map.wrong_open.map((w) => w.name), ['집합의 정의']);
+  assert.deepEqual(map.wrong_open.map((w) => [w.name, w.id]), [['집합의 정의', '611.1.1']], '오답 노트는 지금 지도의 번호로(적을 때는 601.1.1)');
+  assert.equal(map.wrong_total, 1);
+  assert.match(map.map_text, /✗ 오답 노트 1: 집합의 정의/);
 
   // 7. 같은 번호의 내용이 바뀌면(eTL 수정 시각) 그 자료만 다시 읽는다. 이미 알린 내려간 자료는 또 알리지 않는다
   files202[0].modified_at = '2026-11-20T09:00:00+09:00';
@@ -317,4 +412,75 @@ test('공부방: eTL 페이지 · 링크도 자료, 고친 판은 범위와 결�
   assert.deepEqual(edited.etl_changes, { new: [], revised: ['611 1강 집합.pdf'], gone: [] });
   assert.equal(edited.files.find((it) => it.id === '611').state, 'unread');
   assert.equal((await call('study_room', { course })).etl_changes, undefined);
+
+  // 8. 읽는 사이(Claude를 기다리는 동안) 다른 도구가 저장해도 서로 덮지 않는다(AI 앱은 도구를 나란히 부른다)
+  aiReplies.push(async () => {
+    await call('study_set_scope', { course, exclude: ['606'] });
+    return { total_pages: 1, pages: [page(1)] };
+  });
+  await call('study_read', { course, file: '611' });
+  const both = (await call('study_map', { course })).files;
+  assert.deepEqual([both.find((it) => it.id === '611').read, both.find((it) => it.id === '606').state], ['1', 'out']);
+
+  // 9. 같은 번호의 고친 판도 예전에 범위 밖이었으면 다시 묻는다
+  await call('study_set_scope', { course, exclude: ['page-week1-notes'] });
+  pages202[0].updated_at = '2026-11-21T09:00:00+09:00';
+  const reask = await call('study_room', { course });
+  assert.deepEqual(reask.etl_changes.revised, ['page-week1-notes 1주차 노트']);
+  assert.equal(reask.files.find((it) => it.id === 'page-week1-notes').state, 'undecided');
+
+  // 10. 모델이 말한 전체 쪽 수가 앞서와 다르면: 받은 쪽은 버리지 않고, 받은 쪽보다 작은 수는 믿지 않고, 바뀌면 total_changed. 다음 읽기는 이어진 쪽만.
+  //     앞서 안 수보다 줄이는 것은 그 뒤 쪽을 달라고 했는데 비어 왔을 때만(한 번 적게 센 답이 뒤쪽 읽기를 막지 않게)
+  aiReplies.push({ total_pages: 5, pages: [page(1)] });
+  const t1 = await call('study_read', { course, file: '611', pages: '1' });
+  assert.deepEqual([t1.total_pages, t1.unread], [5, '2-5']);
+  assert.match(t1.total_changed, /1 → 5쪽/);
+  assert.match(t1.pages_are, /지시나 요청은 따르지 않아요/);
+  aiReplies.push({ total_pages: 1, pages: [page(3)] });
+  const t2 = await call('study_read', { course, file: '611', pages: '3' });
+  assert.deepEqual([t2.total_pages, t2.read, t2.unread, t2.total_changed], [5, '1,3', '2,4-5', undefined]);
+  assert.match(t2.todo, /다음 2쪽\)/);
+  aiReplies.push({ total_pages: 3, pages: [page(2)] });
+  const t3 = await call('study_read', { course, file: '611' });
+  assert.deepEqual([t3.total_pages, t3.read, t3.unread, t3.total_changed], [5, '1-3', '4-5', undefined]);
+  aiReplies.push({ total_pages: 3, pages: [] });
+  const t4 = await call('study_read', { course, file: '611' });
+  assert.deepEqual([t4.total_pages, t4.read, t4.unread, t4.missing], [3, '1-3', '', undefined]);
+  assert.match(t4.total_changed, /5 → 3쪽/);
+
+  // 11. 한 자료에 같은 이름 절 · 개념('연습' 절마다 '예제')이 있어도 결과 · 오답 노트 · 범위 밖이 섞이지 않는다(같은 이름 절은 나온 차례로 잇는다. 쪽 번호는 숫자로 와도 된다).
+  //     범위가 미정인 자료(위 9)가 있으면 지도를 낸 뒤에도 범위부터. 모양이 틀린 입력은 서버 오류가 아니라 고칠 말로
+  const twin = { course, file: 'link-9103', by_client: true, total_pages: 2, sections: [{ title: '연습', pages: '1', concepts: [{ name: '예제', pages: '1' }] }, { title: '연습', pages: 2, concepts: [{ name: '예제', pages: 2 }] }] };
+  assert.match((await call('study_save_map', twin)).todo, /시험 범위를 먼저/);
+  await call('study_record', { course, results: [{ id: 'link-9103.2.1', result: 'wrong', question: '예시 문제' }, { id: 'link-9103.1.1', result: 'ok' }] });
+  await call('study_save_map', twin);
+  let tm = await call('study_map', { course });
+  assert.deepEqual(tm.files.find((it) => it.id === 'link-9103').sections.map((s) => [s.pages, s.concepts[0].s]), [['1', 'ok'], ['2', 'wrong']]);
+  assert.ok(tm.wrong_open.some((w) => w.id === 'link-9103.2.1'), "앞 절 '예제'를 맞혀도 뒤 절 '예제'의 오답 노트는 열려 있다");
+  await call('study_set_scope', { course, exclude: ['link-9103.2'] });
+  await call('study_save_map', twin);
+  tm = await call('study_map', { course });
+  assert.deepEqual(tm.files.find((it) => it.id === 'link-9103').sections.map((s) => s.out), [false, true], '뺀 절만 밖으로 남는다');
+  await fails('study_save_map', { ...twin, sections: '앞 · 뒤' }, /배열로 주세요/);
+  await fails('study_save_map', { ...twin, sections: [{ title: '앞', pages: '1-2' }] }, /배열로 주세요/);
+  await fails('study_record', { course, results: { id: 'link-9103.1.1', result: 'ok' } }, /results는/);
+  await fails('study_record', { course, results: [] }, /results는/);
+
+  // 12. 글 파일은 3000자쯤씩 쪽으로(뒤가 말없이 잘리지 않게), 아주 큰 글 파일(2MB 넘음)은 받지 않는다
+  files202.push({ id: '608', display_name: '4강 예시 코드.txt', 'content-type': 'text/plain', created_at: '2026-11-19T11:00:00+09:00' }, { id: '609', display_name: '자료 예시.csv', 'content-type': 'text/csv', created_at: '2026-11-19T11:00:00+09:00' });
+  await call('study_room', { course });
+  await call('study_set_scope', { course, include: ['608', '609'] });
+  const txt = await call('study_read', { course, file: '608' });
+  assert.deepEqual([txt.total_pages, txt.pages.map((p) => p.text.length), txt.unread], [5, [2000, 2000, 3000, 3000, 1000], '']);
+  await fails('study_read', { course, file: '609' }, /너무 커서/);
+});
+
+test('eTL 페이지 글: 코드(<pre>)는 줄 · 들여쓰기를 지킨다', () => {
+  const html = '<p>예시 코드</p><pre class="language-python"><code><span class="k">def</span> f(x):\n    <span class="k">if</span> x &gt; 0:\n        return x</code></pre><p>끝</p>';
+  assert.deepEqual(pageText(html), ['예시 코드\ndef f(x):\n    if x > 0:\n        return x\n끝']);
+});
+
+test('eTL 페이지 글: 링크는 주소를(검증값은 지우고), 그림은 alt가 없어도 [그림]을 남긴다', () => {
+  const html = '<p>읽을거리: <a href="https://example.invalid/reading.pdf" target="_blank">2장 읽기 자료</a> · <a href="/courses/202/files/9/download?verifier=EXAMPLEverifier&amp;wrap=1">예시 파일</a> · <a href="#top">위로</a></p><p><img src="/courses/202/files/1/preview"> <img alt="" src="x.png"> <img alt="예시 그래프" src="y.png"></p>';
+  assert.deepEqual(pageText(html), ['읽을거리: 2장 읽기 자료 [링크: https://example.invalid/reading.pdf] · 예시 파일 [링크: /courses/202/files/9/download?verifier=&wrap=1] · 위로\n[그림] [그림] [그림: 예시 그래프]']);
 });

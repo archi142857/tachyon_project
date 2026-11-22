@@ -3,9 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, makeCtx, addTestUser } from './helpers/server.js';
+import { withFetch } from './helpers/d1.js'; // 바깥 응답을 이 시험 동안만 바꾼다(본문 스트림 · 머리 · 다른 주소로 넘기기)
 import { calendar, vevent } from './ics_fixtures.js';
-import { handle, scheduled, collectDue, collectUser, normalizeUrl, syncWindow, urlHint } from '../2_collect_ics.js';
+import { handle, scheduled, collectDue, collectUser, syncFeed, fetchIcs, normalizeUrl, syncWindow, urlHint } from '../2_collect_ics.js';
 import { seal } from '../lib/secret.js';
+import { forgetLimit, DB_PROBLEM_REPLY } from '../lib/dberror.js';
+import { TOO_BIG as NAVER_TOO_BIG } from '../lib/caldav.js';
 
 const NOW = Date.parse('2026-11-09T08:00:00Z'); // 한국 17:00
 const MIN = 60 * 1000;
@@ -141,10 +144,16 @@ test('기간 밖 지난 일정은 지우지 않고, 빈 캘린더(잠깐 오류)
   await env.DB.prepare('INSERT INTO events (user_id, title, start, "end", source, ext_id) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(user.id, '예시 지난 일정', '2026-09-01T10:00:00+09:00', '2026-09-01T11:00:00+09:00', 'google', 'gone@example')
     .run();
+  // 기간(10/10부터) 앞에 시작해 기간 안까지 이어지는 긴 일정, 10/10 0시에 끝난(기간 밖) 하루 종일 일정
+  for (const [ext, start, end] of [['long@example', '2026-09-25', '2026-10-20'], ['edge@example', '2026-10-01', '2026-10-10']]) {
+    await env.DB.prepare('INSERT INTO events (user_id, title, start, "end", source, ext_id) VALUES (?, ?, ?, ?, ?, ?)').bind(user.id, '예시 긴 일정', start, end, 'google', ext).run();
+  }
   web.set(GOOGLE_URL, googleCalendar({ withParty: false }));
   await collectUser(env, user.id, { force: true, now: NOW });
   assert.equal(await count(env, 'events', "ext_id = 'party@example'"), 0); // 기간 안에서 사라짐 → 지움
+  assert.equal(await count(env, 'events', "ext_id = 'long@example'"), 0); // 기간과 겹치다 사라짐 → 지움
   assert.equal(await count(env, 'events', "ext_id = 'gone@example'"), 1); // 기간 밖 → 그대로
+  assert.equal(await count(env, 'events', "ext_id = 'edge@example'"), 1);
 
   const before = await count(env, 'events', "source = 'google'");
   web.set(GOOGLE_URL, calendar());
@@ -158,18 +167,24 @@ test('받기 실패: 오류 문장에 주소가 없고 feeds.last_error와 log�
   web.set(ETL_URL, 401);
   const [etl] = await collectUser(env, user.id, { force: true, kinds: ['etl'], now: NOW });
   assert.equal(etl.ok, false);
-  assert.match(etl.error, /HTTP 401/);
-  assert.ok(!etl.error.includes('example.invalid'));
-  assert.match((await env.DB.prepare("SELECT last_error FROM feeds WHERE kind = 'etl'").first()).last_error, /HTTP 401/);
+  assert.match(etl.error, /오류로 답했어요\. 주소가 바뀌었거나 공개를 껐어요/);
+  const lastError = (await env.DB.prepare("SELECT last_error FROM feeds WHERE kind = 'etl'").first()).last_error;
+  const logDetail = (await env.DB.prepare("SELECT detail FROM log WHERE action = 'ics_fail'").first()).detail;
+  for (const text of [etl.error, lastError, logDetail]) assert.ok(!text.includes('EXAMPLEtoken') && !text.includes('myetl.snu.ac.kr/feeds'), text); // 주소 · 토큰 조각
+  assert.match((await env.DB.prepare("SELECT last_error FROM feeds WHERE kind = 'etl'").first()).last_error, /주소가 바뀌었거나 공개를 껐어요/);
   assert.equal(await count(env, 'log', "action = 'ics_fail'"), 1);
+  assert.ok(!etl.error.includes('HTTP')); // 상태 번호는 화면 글이 아니라 기록에만
+  assert.equal((await env.DB.prepare("SELECT json_extract(detail, '$.status') AS s FROM log WHERE action = 'ics_fail'").first()).s, 401);
   assert.equal(await count(env, 'tasks'), 2); // 실패해도 있던 할 일은 그대로
 
   web.set(GOOGLE_URL, '<!doctype html><title>로그인</title>');
   const [g] = await collectUser(env, user.id, { force: true, kinds: ['google'], now: NOW });
   assert.match(g.error, /캘린더 주소가 아니에요/);
+  assert.ok(!g.error.includes('EXAMPLEsecret1234'));
 
   const feeds = (await (await handle(req('/api/feeds'), env, makeCtx(), user)).json()).feeds;
-  assert.match(feeds.find((f) => f.kind === 'etl').error, /HTTP 401/);
+  assert.match(feeds.find((f) => f.kind === 'etl').error, /주소가 바뀌었거나 공개를 껐어요/);
+  assert.ok(feeds.every((f) => !String(f.error ?? '').includes('EXAMPLE'))); // 목록의 오류 글에도 주소 · 토큰 조각이 없다
 });
 
 test('받다가 멈춘 주소(처리 시간 한도 등)는 목록에 멈춤으로 보인다', async () => {
@@ -194,6 +209,17 @@ test('주소 지우기: 그 칸의 일정·할 일도 지운다', async () => {
   assert.equal(await count(env, 'tasks'), 0);
   assert.equal(await count(env, 'events', "source = 'etl'"), 0);
   assert.ok((await count(env, 'events', "source = 'google'")) > 0);
+});
+
+test('eTL 토큰을 연결한 채 eTL 주소 칸을 지우면 과제는 남는다(토큰이 맡음, 끝냄 · 리마인드 그대로), 일정은 지운다', async () => {
+  const { env, user } = await setup();
+  await saveBoth(env, user);
+  await env.DB.prepare("INSERT INTO etl (user_id, token) VALUES (?, 'v1.example.sealed')").bind(user.id).run();
+  await env.DB.prepare("UPDATE tasks SET done = 1, remind = 60 WHERE ext_id = 'event-assignment-101'").run();
+  await handle(req('/api/feeds', { method: 'PUT', body: JSON.stringify({ etl: null }) }), env, makeCtx(), user);
+  assert.equal(await count(env, 'tasks'), 2);
+  assert.deepEqual({ ...(await env.DB.prepare("SELECT done, remind FROM tasks WHERE ext_id = 'event-assignment-101'").first()) }, { done: 1, remind: 60 });
+  assert.equal(await count(env, 'events', "source = 'etl'"), 0);
 });
 
 test('모양이 틀린 주소는 저장하지 않고 칸마다 알아듣는 문장, 로그인 안 하면 401', async () => {
@@ -230,7 +256,7 @@ test('붙이자마자 받아 보기: 이미 안 열리는 주소는 저장 안 �
   web.set(ETL_URL, 404);
   let r = await put({ etl: ETL_URL });
   assert.equal(r.saved, false);
-  assert.match(r.error, /HTTP 404.*다시 복사/);
+  assert.match(r.error, /오류로 답했어요\..*다시 복사/);
 
   web.set(ETL_URL, '<!doctype html><title>로그인</title>');
   r = await put({ etl: ETL_URL });
@@ -241,7 +267,7 @@ test('붙이자마자 받아 보기: 이미 안 열리는 주소는 저장 안 �
   web.set(ETL_URL, 503);
   r = await put({ etl: ETL_URL });
   assert.equal(r.saved, true);
-  assert.match(r.error, /HTTP 503.*다시 받아요/);
+  assert.match(r.error, /오류로 답했어요\. 잠시 뒤 저절로 다시 받아요 — 연결은 저장했어요$/); // '다시 받아요'를 두 번 붙이지 않는다
   assert.equal(await count(env, 'feeds'), 1);
   web.set(ETL_URL, etlCalendar());
   assert.equal((await collectDue(env, NOW + 20 * MIN)).changed, 1); // Cron이 다시 받아 채움
@@ -337,11 +363,28 @@ test("'지금 받기'를 거듭 눌러도 같은 주소는 1분에 한 번만 �
     const later = await collect();
     assert.ok(later.results.every((r) => r.ok && !r.recent));
     assert.equal(fetched, 2);
+
+    // 방금 실패한 주소는 1분 안에 또 눌러도 그 오류를 그대로 돌려준다(성공처럼 '바뀐 것 없어요'로 보이지 않게)
+    web.set(ETL_URL, 503);
+    clock = NOW + 4 * MIN;
+    await collect();
+    clock = NOW + 4 * MIN + 30 * 1000;
+    const failed = (await collect()).results.find((r) => r.kind === 'etl');
+    assert.deepEqual([failed.ok, failed.recent], [false, true]);
+    assert.match(failed.error, /오류로 답했어요/);
+
+    // 두 번 누르거나 두 기기에서 같이 눌러도 같은 주소는 한 번만 받는다
+    web.set(ETL_URL, etlCalendar());
+    clock = NOW + 6 * MIN;
+    const before = fetched;
+    await Promise.all([collect(), collect()]);
+    assert.equal(fetched - before, 2); // 칸 둘 × 한 번
   } finally {
     globalThis.fetch = inner;
   }
   assert.equal((await handle(req('/api/feeds/collect'), env, makeCtx(), user)).status, 405);
   assert.equal((await handle(req('/api/feeds', { method: 'DELETE' }), env, makeCtx(), user)).status, 405);
+  assert.equal((await handle(req('/api/feeds/device'), env, makeCtx(), user)).status, 405);
   assert.equal((await handle(req('/api/feeds/nothing'), env, makeCtx(), user)).status, 404);
 });
 
@@ -384,16 +427,20 @@ test('폰 캘린더: 앱이 보낸 일정을 넣고, 빠진 것은 지우고, �
     { title: '예시 약속', start: '2026-11-11T14:00:00+09:00', end: '2026-11-11T15:00:00+09:00', place: '예시 장소' },
     { title: '예시 종일', start: '2026-11-13', end: '2026-11-14', place: null },
   ]);
-  // 다시 보내도 그대로(쓰기 0줄: 겹치는 일정은 넣었다 지우지 않고 처음부터 뺀다), 폰에서 지운 것은 사라진다
+  // 다시 보내도 그대로(쓰기 0줄: 겹치는 일정은 넣었다 지우지 않고 처음부터 뺀다), 폰에서 지운 것은 사라진다.
+  // 6시간이 지나게 해서(같은 날·같은 기간) 건너뛰기가 아닌 쓰기 길을 탄다. 기록(log)은 batch 밖에서 쓴다
+  clock = NOW + 6 * 60 * MIN + MIN;
   const batch = env.DB.batch.bind(env.DB);
   let written = 0;
+  let batches = 0;
   env.DB.batch = async (list) => {
     const results = await batch(list);
-    written += results.reduce((n, r) => n + (r.meta.changes || 0), 0) - 1; // log 한 줄은 빼고 센다
+    batches++;
+    written += results.reduce((n, r) => n + (r.meta.changes || 0), 0);
     return results;
   };
   assert.equal((await send(list)).data.count, 2);
-  assert.equal(written, 0);
+  assert.deepEqual([batches, written], [1, 0]);
   env.DB.batch = batch;
   assert.equal((await send(list.slice(1))).data.count, 1);
   assert.equal(await count(env, 'events', "source = 'google'"), 1);
@@ -430,6 +477,94 @@ test('폰 캘린더: 6시간 안에 같은 목록이 다시 오면 DB에 넣지 
   assert.equal(await count(env, 'events', "source = 'device' AND title = '예시 새 일정'"), 1);
 });
 
+test('폰 캘린더: 건너뛴 기록은 기준이 되지 않아, 앱을 자주 열어도 넣은 지 6시간이 지나면 다시 맞춘다', async () => {
+  const { env, user } = await setup();
+  const send = async (events) => (await handle(req('/api/feeds/device', { method: 'POST', body: JSON.stringify({ events }) }), env, makeCtx(), user)).json();
+  const list = [{ id: '1', title: '예시 혼자', start: Date.parse('2026-11-20T01:00:00Z') }];
+  assert.equal((await send(list)).unchanged, undefined);
+  clock = NOW + 3 * 60 * MIN;
+  assert.equal((await send(list)).unchanged, true);
+  clock = NOW + 6 * 60 * MIN + MIN; // 3시간 전 건너뛴 기록이 아니라 6시간 전 넣은 기록을 본다
+  assert.equal((await send(list)).unchanged, undefined);
+});
+
+test('폰 캘린더: 주소 칸을 붙이거나 지우면 같은 목록이어도 다시 맞추고, 제목은 주소 일정처럼 다듬어 겹침을 찾는다', async () => {
+  const { env, user } = await setup();
+  const send = async (events) => (await handle(req('/api/feeds/device', { method: 'POST', body: JSON.stringify({ events }) }), env, makeCtx(), user)).json();
+  const put = (body) => handle(req('/api/feeds', { method: 'PUT', body: JSON.stringify(body) }), env, makeCtx(), user);
+  const party = Date.parse('2026-11-28T09:00:00Z'); // googleCalendar()의 '예시 모임'과 같은 시작
+  const list = [
+    { id: '1', title: ' 예시  모임\n', start: party },
+    { id: '2', title: '예시 혼자', start: Date.parse('2026-11-20T01:00:00Z') },
+  ];
+  assert.deepEqual(await send(list), { ok: true, count: 2, same: 0 });
+  await put({ google: GOOGLE_URL });
+  assert.deepEqual(await send(list), { ok: true, count: 1, same: 1 }); // 구글 칸이 생겨 다시 맞춤: 겹친 '예시 모임'은 뺀다
+  await put({ google: '' });
+  assert.deepEqual(await send(list), { ok: true, count: 2, same: 0 }); // 구글 칸을 지우면 폰의 '예시 모임'이 돌아온다
+  assert.equal(await count(env, 'events', "source = 'device' AND title = '예시 모임'"), 1);
+});
+
+test('폰 캘린더: 종일 일정은 UTC 0시로 와도 그 지역(한국) 자정으로 와도 같은 한국 날짜로 넣는다', async () => {
+  const { env, user } = await setup();
+  const events = [
+    { id: '1', title: '예시 종일 UTC', start: Date.parse('2026-11-25T00:00:00Z'), end: Date.parse('2026-11-26T00:00:00Z'), allDay: true },
+    { id: '2', title: '예시 종일 한국', start: Date.parse('2026-11-25T00:00:00+09:00'), end: Date.parse('2026-11-26T00:00:00+09:00'), allDay: true },
+  ];
+  await handle(req('/api/feeds/device', { method: 'POST', body: JSON.stringify({ events }) }), env, makeCtx(), user);
+  const rows = env.DB.sqlite.prepare("SELECT start, \"end\" FROM events WHERE source = 'device'").all().map((r) => ({ ...r }));
+  assert.deepEqual(rows, [{ start: '2026-11-25', end: '2026-11-26' }, { start: '2026-11-25', end: '2026-11-26' }]);
+});
+
+test('폰 캘린더: 리마인드 · 중요는 폰에서 시각을 옮겨도 따라가고(되풀이는 빼고), 겹친 일정 지우기에도 남는다, 앱에서 고쳐 가린 원본도 남는다', async () => {
+  const { env, user } = await setup();
+  const db = env.DB.sqlite;
+  const send = async (events) => (await handle(req('/api/feeds/device', { method: 'POST', body: JSON.stringify({ events }) }), env, makeCtx(), user)).json();
+  const at = (iso) => Date.parse(iso);
+  const list = [
+    { id: '1', title: '예시 모임', start: at('2026-11-28T09:00:00Z') }, // googleCalendar()의 '예시 모임'과 같은 시작
+    { id: '2', title: '예시 약속', start: at('2026-11-20T01:00:00Z') },
+    { id: '3', title: '예시 동아리', start: at('2026-11-21T01:00:00Z') }, // 되풀이(id가 같은 둘)
+    { id: '3', title: '예시 동아리', start: at('2026-11-28T01:00:00Z') },
+    { id: '4', title: '예시 고침', start: at('2026-11-22T01:00:00Z') },
+  ];
+  await send(list);
+  db.prepare("UPDATE events SET remind = 30, important = 1 WHERE source = 'device' AND title IN ('예시 모임', '예시 약속', '예시 동아리')").run();
+  // '예시 고침'은 앱에서 장소만 고친 것처럼: 이름 · 시작이 같은 사본(memo)을 넣고 원본을 가린다(7_items.js editCopy)
+  const copy = db.prepare("INSERT INTO events (user_id, title, start, place, source, ext_id) SELECT user_id, title, start, '예시 새 장소', 'memo', 'edit:' || id FROM events WHERE title = '예시 고침' RETURNING id").get().id;
+  db.prepare("UPDATE events SET moved_to = ? WHERE source = 'device' AND title = '예시 고침'").run(copy);
+  // 폰에서 '예시 약속'과 되풀이 한 번의 시각을 옮긴다
+  await send([list[0], { ...list[1], start: at('2026-11-20T05:00:00Z') }, { ...list[2], start: at('2026-11-21T05:00:00Z') }, list[3], list[4]]);
+  const rows = (where) => db.prepare(`SELECT start, remind, important, moved_to FROM events WHERE source = 'device' AND ${where}`).all().map((r) => ({ ...r }));
+  assert.deepEqual(rows("title = '예시 약속'"), [{ start: '2026-11-20T14:00:00+09:00', remind: 30, important: 1, moved_to: null }]);
+  assert.deepEqual(rows("title = '예시 동아리' ORDER BY start").map((r) => r.remind), [null, 30]); // 되풀이는 어느 것을 옮겼는지 몰라 넘기지 않는다
+  assert.equal(rows("title = '예시 고침'")[0].moved_to, copy); // 사본과 이름 · 시작이 같아도 원본은 남는다 → 사본을 지우면 다시 보인다
+  // 구글 주소를 붙여 '예시 모임'이 겹쳐도 리마인드가 있는 폰 일정은 남는다(달력 · 알림에서는 lib/twins.js가 하나로 합침)
+  await handle(req('/api/feeds', { method: 'PUT', body: JSON.stringify({ google: GOOGLE_URL }) }), env, makeCtx(), user);
+  assert.deepEqual(rows("title = '예시 모임'").map((r) => r.remind), [30]);
+  assert.equal(await count(env, 'events', "source = 'google' AND title = '예시 모임'"), 1);
+});
+
+test('폰 캘린더: 기간 안 일정이 3000개를 넘으면 시작이 이른 것부터 넣고 cut으로 알린다, 끝이 터무니없으면 끝만 버린다, 본문이 너무 크면 413', async () => {
+  const { env, user } = await setup();
+  const post = (body, headers = {}) => handle(req('/api/feeds/device', { method: 'POST', body, headers }), env, makeCtx(), user);
+  const base = Date.parse('2026-11-10T00:00:00Z');
+  // 늦은 것부터 3001개 + 기간 밖 하나(세지 않음). 가장 이른 일정은 끝이 1e20(날짜로 못 바꾸는 값)
+  const events = Array.from({ length: 3001 }, (_, i) => ({ id: String(i), title: `예시 일정 ${i}`, start: base + (3000 - i) * MIN }));
+  events[3000].end = 1e20;
+  events.push({ id: 'far', title: '예시 먼 일정', start: Date.parse('2028-01-01T00:00:00Z') });
+  const res = await post(JSON.stringify({ events }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, count: 3000, same: 0, cut: 1 });
+  assert.equal(await count(env, 'events', "source = 'device' AND title = '예시 일정 0'"), 0); // 가장 늦은 것이 빠짐
+  assert.equal((await env.DB.prepare("SELECT \"end\" FROM events WHERE title = '예시 일정 3000'").first()).end, null);
+
+  const big = JSON.stringify({ events: [{ id: '1', title: 'x'.repeat(1100 * 1000), start: base }] });
+  const tooBig = await post(big, { 'content-length': String(big.length) });
+  assert.equal(tooBig.status, 413);
+  assert.match((await tooBig.json()).error, /너무 많아/);
+});
+
 test('폰 캘린더·주소 수집의 겹침 확인은 (user_id, start) 색인으로 찾는다(그 사람 일정 전체를 훑지 않게)', async () => {
   // 11-12: 색인 없이 한 번에 D1 읽기 83만 줄 → 무료 하루 한도 초과. 같은 일이 다시 생기지 않게 실행 계획을 본다.
   const { env, user } = await setup();
@@ -450,6 +585,10 @@ test('폰 캘린더·주소 수집의 겹침 확인은 (user_id, start) 색인�
     const inner = plan.filter((line) => /^(SEARCH|SCAN) x\b/.test(line));
     assert.ok(inner.length > 0 && inner.every((line) => /^SEARCH x .*start=\?/.test(line)), `${sql}\n${plan.join('\n')}`);
   }
+  // 주소에서 사라진 일정 지우기(기간과 겹침)도 시작 범위(기간 첫날 1년 전 ~ 기간 끝)로 찾는다
+  const gone = [...seen].find((sql) => sql.includes("date(?3, '-1 year')"));
+  const plan = env.DB.sqlite.prepare(`EXPLAIN QUERY PLAN ${gone}`).all().map((r) => r.detail).join('\n');
+  assert.match(plan, /^SEARCH events USING INDEX events_user_start \(user_id=\? AND start>\? AND start<\?\)/m, plan);
 });
 
 test('eTL 주소를 처음 붙일 때 이미 마감이 지난 과제는 끝낸 것으로 넣는다(eTL 토큰이 없을 때만, 있는 줄은 그대로)', async () => {
@@ -484,4 +623,264 @@ test('eTL 주소를 처음 붙일 때 이미 마감이 지난 과제는 끝낸 �
   await other.env.DB.prepare("INSERT INTO etl (user_id, token) VALUES (?, 'v1.example.sealed')").bind(other.user.id).run();
   await handle(req('/api/feeds', { method: 'PUT', body: JSON.stringify({ etl: ETL_URL }) }), other.env, makeCtx(), other.user);
   assert.deepEqual(await doneOf(other.env), { 201: 0, 202: 0, 203: 0 });
+
+  // 토큰이 멈췄으면(dead_count 2, 만료 등) API가 제출 여부를 넣지 않으니 토큰이 없을 때처럼 지난 과제는 끝냄
+  const dead = await setup();
+  web.set(ETL_URL, pastCal());
+  await dead.env.DB.prepare("INSERT INTO etl (user_id, token, dead_count) VALUES (?, 'v1.example.sealed', 2)").bind(dead.user.id).run();
+  await handle(req('/api/feeds', { method: 'PUT', body: JSON.stringify({ etl: ETL_URL }) }), dead.env, makeCtx(), dead.user);
+  assert.deepEqual(await doneOf(dead.env), { 201: 1, 202: 1, 203: 0 });
+});
+
+test('구글 캘린더를 API로 연동한 사람: 구글 주소 칸을 지우거나 다시 넣어도 연동 일정은 남고(구글에서도 안 지움), 주소로는 받지 않는다', async () => {
+  const { env, user } = await setup();
+  await saveBoth(env, user); // 연동 전에 붙인 구글 주소
+  env.DB.sqlite.prepare("INSERT INTO gcal (user_id, refresh, hook) VALUES (?, 'v1.example.sealed', 'https://tachyon.example.invalid')").run(user.id);
+  env.DB.sqlite.prepare("INSERT INTO events (user_id, title, start, source, ext_id, gcal_id) VALUES (?, '예시 연동 일정', '2026-11-15T10:00:00+09:00', 'google', 'gid1', 'gid1')").run(user.id);
+  const put = async (body) => (await handle(req('/api/feeds', { method: 'PUT', body: JSON.stringify(body) }), env, makeCtx(), user)).json();
+
+  assert.equal((await put({ google: '' })).results[0].removed, true);
+  assert.equal(await count(env, 'events', "source = 'google'"), 1); // 주소로 받은 일정만 지우고 연동 일정은 남는다
+  const again = await put({ google: GOOGLE_URL });
+  assert.deepEqual(again.results, [{ kind: 'google', ok: true, saved: true, linked: true }]); // 저장만, 주소로 받지 않음
+  assert.equal(await count(env, 'events', "source = 'google'"), 1);
+
+  // 다른 길로 주소 일정이 반영돼도 연동 일정은 '주소에서 사라진 일정'으로 지우지 않는다
+  await syncFeed(env, await env.DB.prepare("SELECT * FROM feeds WHERE kind = 'google'").first(), { force: true, now: NOW });
+  assert.equal(await count(env, 'events', "ext_id = 'gid1'"), 1);
+  assert.equal(await count(env, 'gcal_gone'), 0); // 구글에서 지울 목록도 비어 있다
+
+  // Cron은 연동한 구글 주소를 고르지도 않고(자리 · 시도 시각 그대로), 목록에는 '다 받지 못했어요' 대신 연동 표시
+  assert.equal((await collectDue(env, NOW + 20 * MIN)).feeds, 1); // eTL만
+  assert.equal((await env.DB.prepare("SELECT last_try_at FROM feeds WHERE kind = 'google'").first()).last_try_at, '2026-11-09T17:00:00+09:00');
+  clock = NOW + 30 * MIN;
+  const g = (await (await handle(req('/api/feeds'), env, makeCtx(), user)).json()).feeds.find((f) => f.kind === 'google');
+  assert.equal(g.linked, true);
+  assert.equal(g.error, null);
+});
+
+test('Cron은 바깥 요청 한도 안에서만 받는다: 네이버 칸(요청 최대 30개)은 한 차례에 하나, 못 받은 칸은 다음 차례 맨 앞', async () => {
+  const env = makeEnv();
+  web.clear();
+  web.set(ETL_URL, etlCalendar());
+  const naver = (n) => seal(env, JSON.stringify({ caldav: 'naver', id: `exampleuser${n}`, password: 'EXAMPLEPW123' }));
+  const add = async (n, kind, url, at) => {
+    const user = await addTestUser(env, { sub: `sub-example-${n}`, email: `student${n}@example.invalid` });
+    await env.DB.prepare('INSERT INTO feeds (user_id, kind, url, last_try_at) VALUES (?, ?, ?, ?)').bind(user.id, kind, url, at).run();
+  };
+  await add(1, 'naver', await naver(1), '2026-11-09T16:00:00+09:00');
+  await add(2, 'naver', await naver(2), '2026-11-09T16:01:00+09:00');
+  await add(3, 'etl', await seal(env, ETL_URL), '2026-11-09T16:02:00+09:00');
+  const tried = async () => (await env.DB.prepare('SELECT last_try_at FROM feeds ORDER BY id').all()).results.map((r) => r.last_try_at);
+
+  assert.equal((await collectDue(env, NOW)).feeds, 2); // 네이버 하나(30) + eTL 하나(1), 둘째 네이버는 한도 밖
+  assert.deepEqual(await tried(), ['2026-11-09T17:00:00+09:00', '2026-11-09T16:01:00+09:00', '2026-11-09T17:00:00+09:00']);
+  await collectDue(env, NOW + 15 * MIN); // 다음 차례에는 밀린 네이버가 먼저
+  assert.equal((await tried())[1], '2026-11-09T17:15:00+09:00');
+});
+
+test('여러 칸을 한 번에 저장하다 한 칸에서 뜻밖의 오류가 나도 다른 칸은 저장되고 그 칸만 실패로 알린다, D1 한도는 그대로 던진다(503 안내)', async () => {
+  const { env, user } = await setup();
+  const prepare = env.DB.prepare.bind(env.DB);
+  let failWith = null;
+  env.DB.prepare = (sql) => {
+    const st = prepare(sql);
+    if (!/^\s*INSERT INTO feeds/.test(sql)) return st;
+    const bind = (...args) => {
+      if (failWith && args[1] === 'google') throw new Error(failWith); // 구글 칸 저장만 실패
+      return st.bind(...args);
+    };
+    return { ...st, bind };
+  };
+  const realError = console.error;
+  console.error = () => {};
+  try {
+    failWith = '예시 뜻밖의 오류';
+    const { res, data } = await saveBoth(env, user);
+    assert.equal(res.status, 200);
+    assert.deepEqual(data.results.map((r) => [r.kind, r.saved]), [['etl', true], ['google', false]]);
+    assert.match(data.results[1].error, /저장하지 못했어요/);
+    failWith = "D1_ERROR: Exceeded D1's free tier daily row write limit";
+    await assert.rejects(saveBoth(env, user), /free tier/);
+  } finally {
+    console.error = realError;
+    forgetLimit();
+  }
+});
+
+test('받는 사이 칸을 지우거나 주소를 바꾸면 늦게 끝난 받기는 쓰지 않는다(지운 일정이 주인 없이 되살아나지 않게)', async () => {
+  const { env, user } = await setup();
+  await saveBoth(env, user);
+  const google = await env.DB.prepare("SELECT * FROM feeds WHERE kind = 'google'").first();
+  await handle(req('/api/feeds', { method: 'PUT', body: JSON.stringify({ google: null }) }), env, makeCtx(), user);
+  const late = await syncFeed(env, google, { force: true, now: NOW }); // 지우기 전에 시작한 받기가 이제 끝남
+  assert.equal(late.ok, false);
+  assert.match(late.error, /그사이 연결이 바뀌어/);
+  assert.equal(await count(env, 'events', "source = 'google'"), 0);
+
+  const etl = await env.DB.prepare("SELECT * FROM feeds WHERE kind = 'etl'").first();
+  await env.DB.prepare("UPDATE feeds SET url = 'v1.example.other', last_hash = '예시-새-주소' WHERE id = ?").bind(etl.id).run(); // 그사이 다른 주소를 붙임
+  assert.equal((await syncFeed(env, etl, { force: true, now: NOW })).ok, false);
+  assert.equal((await env.DB.prepare('SELECT last_hash FROM feeds WHERE id = ?').bind(etl.id).first()).last_hash, '예시-새-주소'); // 옛 글로 덮지 않음
+});
+
+test('캘린더를 일부만 받았을 때(partial, 네이버 캘린더 하나가 실패)는 빠진 일정을 지우지 않는다', async () => {
+  const { env, user } = await setup();
+  await saveBoth(env, user);
+  const feed = await env.DB.prepare("SELECT * FROM feeds WHERE kind = 'google'").first();
+  const party = () => count(env, 'events', "ext_id = 'party@example'");
+  await syncFeed(env, feed, { force: true, now: NOW, text: googleCalendar({ withParty: false }), partial: true });
+  assert.equal(await party(), 1);
+  await syncFeed(env, feed, { force: true, now: NOW, text: googleCalendar({ withParty: false }) });
+  assert.equal(await party(), 0); // 다 받았으면 지운다
+});
+
+test('네이버 칸: 요청 수 한도로 일부만 받으면 그렇다고 알리고(0개 글이 먼저), 너무 커서 멈춘 칸은 비밀번호 글 대신 크기 글을 보인다', async () => {
+  const env = makeEnv();
+  const user = await addTestUser(env);
+  const url = await seal(env, JSON.stringify({ caldav: 'naver', id: 'exampleuser', password: 'EXAMPLEPW123' }));
+  await env.DB.prepare("INSERT INTO feeds (user_id, kind, url) VALUES (?, 'naver', ?)").bind(user.id, url).run();
+  const feed = await env.DB.prepare("SELECT * FROM feeds WHERE kind = 'naver'").first();
+  const diag = '캘린더 3개 · 일정 글 2개 · 1:q207/2/2 2:q207/0/0 3:한도'; // 예시: 셋째 캘린더에서 요청 수 한도(lib/caldav.js)
+  assert.match((await syncFeed(env, feed, { force: true, now: NOW, text: googleCalendar(), diag, partial: true })).note, /일부만 받았어요/);
+  assert.match((await syncFeed(env, feed, { force: true, now: NOW, text: calendar(), diag, partial: true })).note, /받은 일정이 없어요/);
+
+  const errorWhenStopped = async (lastError) => {
+    await env.DB.prepare('UPDATE feeds SET dead_count = 2, last_error = ? WHERE id = ?').bind(lastError, feed.id).run();
+    return (await (await handle(req('/api/feeds'), env, makeCtx(), user)).json()).feeds.find((f) => f.kind === 'naver').error;
+  };
+  assert.equal(await errorWhenStopped(NAVER_TOO_BIG), NAVER_TOO_BIG);
+  assert.match(await errorWhenStopped('네이버 아이디나 애플리케이션 비밀번호가 맞지 않아요'), /비밀번호를 새로 만들어/);
+});
+
+test('쓰다가 D1 한도에 걸리면 주소 탓으로 적지 않고(오류 칸 · 멈춤 횟수 그대로) 정해 둔 안내만 돌려준다', async () => {
+  const { env, user } = await setup();
+  await saveBoth(env, user);
+  const feed = await env.DB.prepare("SELECT * FROM feeds WHERE kind = 'google'").first();
+  const batch = env.DB.batch;
+  env.DB.batch = async () => {
+    throw new Error("D1_ERROR: Exceeded D1's free tier daily row write limit");
+  };
+  try {
+    const r = await syncFeed(env, feed, { force: true, now: NOW });
+    assert.deepEqual([r.ok, r.error], [false, DB_PROBLEM_REPLY.limit.error]);
+  } finally {
+    env.DB.batch = batch;
+    forgetLimit();
+  }
+  assert.deepEqual({ ...(await env.DB.prepare("SELECT last_error, dead_count FROM feeds WHERE kind = 'google'").first()) }, { last_error: null, dead_count: 0 });
+  assert.equal(await count(env, 'log', "action = 'ics_fail'"), 0);
+});
+
+test('글을 해석하지 못하면(깨진 줄) 잠깐 오류처럼: Cron이 멈추지 않고 다음 차례에 다시 받는다', async () => {
+  const { env, user } = await setup();
+  await saveBoth(env, user);
+  web.set(GOOGLE_URL, calendar(vevent(['UID:broken@example', 'SUMMARY예시 깨진 줄', 'DTSTART:20261120T010000Z', 'DTEND:20261120T020000Z'])));
+  await collectDue(env, NOW + 20 * MIN);
+  await collectDue(env, NOW + 40 * MIN);
+  assert.equal((await env.DB.prepare("SELECT dead_count FROM feeds WHERE kind = 'google'").first()).dead_count, 0);
+  clock = NOW + 41 * MIN;
+  const g = (await (await handle(req('/api/feeds'), env, makeCtx(), user)).json()).feeds.find((f) => f.kind === 'google');
+  assert.equal(g.stopped, false);
+  assert.match(g.error, /캘린더 내용을 읽지 못했어요/);
+  // 깨진 줄 원문(일정 내용)은 화면 · feeds.last_error · log 어디에도 남기지 않는다
+  const lastError = (await env.DB.prepare("SELECT last_error FROM feeds WHERE kind = 'google'").first()).last_error;
+  const logDetail = (await env.DB.prepare("SELECT detail FROM log WHERE action = 'ics_fail'").first()).detail;
+  for (const text of [g.error, lastError, logDetail]) assert.ok(!text.includes('깨진 줄') && !text.includes('invalid line'), text);
+});
+
+test('받기: 본문을 받다가 시간이 다 되면 잠깐 오류(저장하고 다시), 5MB를 넘으면(머리로 알리거나 받는 중에) 저장하지 않고, 안 읽는 본문은 닫는다', async () => {
+  const { env, user } = await setup();
+  const put = async (body) => (await (await handle(req('/api/feeds', { method: 'PUT', body: JSON.stringify(body) }), env, makeCtx(), user)).json()).results[0];
+  let cancelled = 0;
+  // 읽으면 바로 끝나고(멈추지 않게), 닫으면 센다
+  const body = () =>
+    new ReadableStream(
+      {
+        pull(c) {
+          c.enqueue(new TextEncoder().encode(calendar()));
+          c.close();
+        },
+        cancel() {
+          cancelled++;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+
+  const slow = new ReadableStream({ start: (c) => c.error(new DOMException('예시 시간 초과', 'TimeoutError')) }); // 머리는 왔는데 본문이 15초 안에 다 안 옴
+  let r = await withFetch(async () => new Response(slow, { status: 200 }), () => put({ etl: ETL_URL }));
+  assert.equal(r.saved, true);
+  assert.match(r.error, /초 안에 답하지 않았어요/);
+
+  r = await withFetch(async () => new Response(body(), { status: 200, headers: { 'content-length': '6000000' } }), () => put({ google: GOOGLE_URL }));
+  assert.match(r.error, /너무 커요/);
+  assert.equal(r.saved, false); // 크기는 저절로 줄지 않으니 저장해 두고 다시 받지 않는다
+  assert.equal(cancelled, 1);
+
+  // content-length 없이 나눠 오는 큰 본문: 받은 바이트로 세어 5MB를 넘는 자리에서 끊는다(한글 2백만 자 = 6MB)
+  let chunks = 0;
+  const chunked = new ReadableStream(
+    {
+      pull(c) {
+        if (chunks++ < 4) c.enqueue(new TextEncoder().encode('가'.repeat(500_000)));
+        else c.close();
+      },
+      cancel() {
+        cancelled++;
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  r = await withFetch(async () => new Response(chunked, { status: 200 }), () => put({ google: GOOGLE_URL }));
+  assert.match(r.error, /너무 커요/);
+  assert.deepEqual([r.saved, cancelled], [false, 2]);
+
+  await assert.rejects(withFetch(async () => new Response(body(), { status: 503 }), () => fetchIcs(ETL_URL, 'etl')), /오류로 답했어요/);
+  assert.equal(cancelled, 3);
+});
+
+test('받기: 저장해 둔 캘린더가 5MB를 넘게 커지면 Cron이 두 번 뒤 멈추고 크기 글을 보인다(15분마다 통째로 다시 받지 않게)', async () => {
+  const { env, user } = await setup();
+  await saveBoth(env, user);
+  const big = async (input) => {
+    const url = typeof input === 'string' ? input : input.url;
+    if (url === GOOGLE_URL) return new Response('BEGIN:VCALENDAR', { status: 200, headers: { 'content-length': '6000000' } });
+    return new Response(web.get(url), { status: 200 });
+  };
+  await withFetch(big, async () => {
+    await collectDue(env, NOW + 20 * MIN);
+    await collectDue(env, NOW + 40 * MIN);
+  });
+  clock = NOW + 41 * MIN;
+  const g = (await (await handle(req('/api/feeds'), env, makeCtx(), user)).json()).feeds.find((f) => f.kind === 'google');
+  assert.equal(g.stopped, true);
+  assert.match(g.error, /너무 커요\(5MB 넘음\)\. 일정이 적은 캘린더의 주소를 넣어 주세요/);
+  assert.deepEqual(await withFetch(big, () => collectDue(env, NOW + 60 * MIN)), { feeds: 1, changed: 0, same: 1, failed: 0 }); // 구글은 건너뛰고 eTL만
+});
+
+test('받기: 다른 주소로 넘기면 그 칸 모양일 때만 3번까지 따라간다(아이클라우드 p01 → p52), 다른 곳으로는 요청하지 않는다', async () => {
+  const { env, user } = await setup();
+  const put = async (body) => (await (await handle(req('/api/feeds', { method: 'PUT', body: JSON.stringify(body) }), env, makeCtx(), user)).json()).results[0];
+  const from = 'https://p01-caldav.icloud.com/published/2/EXAMPLEapple';
+  let moveTo = 'https://p52-caldav.icloud.com/published/2/EXAMPLEapple';
+  const asked = [];
+  const fake = async (url) => {
+    asked.push(url);
+    return url === from ? new Response(null, { status: 301, headers: { location: moveTo } }) : new Response(googleCalendar(), { status: 200 });
+  };
+
+  let r = await withFetch(fake, () => put({ apple: from }));
+  assert.deepEqual([r.ok, r.saved], [true, true]);
+  assert.deepEqual(asked, [from, moveTo]);
+
+  for (const [to, tries] of [['https://evil.example/published/2/x.ics', 1], [from, 4]]) {
+    moveTo = to;
+    asked.length = 0;
+    r = await withFetch(fake, () => put({ apple: from }));
+    assert.equal(r.saved, false);
+    assert.match(r.error, /다른 주소로 넘겨서/);
+    assert.equal(asked.length, tries); // 다른 곳: 넘긴 곳에 요청 안 함. 제자리로 넘기기: 처음 1번 + 따라간 3번
+    assert.ok(!asked.includes('https://evil.example/published/2/x.ics'));
+  }
 });

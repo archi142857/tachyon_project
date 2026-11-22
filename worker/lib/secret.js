@@ -1,10 +1,12 @@
 // 비밀값 다루기 (담당: 서버 세션)
 //
 // Cloudflare 비밀값 APP_SECRET 하나에서 용도별 키를 만든다(HKDF-SHA256).
-//   'session'  → 로그인 쿠키 서명(HMAC)
-//   'calendar' → 캘린더 구독 주소 서명(HMAC, 8_calendar_feed.js)
-//   'seal'     → DB에 넣는 ICS 주소·(3단계) eTL 토큰 잠금(AES-GCM)
-// APP_SECRET을 바꾸면 모두 로그아웃되고, 잠근 주소는 다시 넣어야 한다.
+//   'session'  → 서명(HMAC): 로그인 쿠키(lib/auth.js), 로그인 도중 쿠키 · 티켓(1_login.js signFlow, 12_gcal.js도 씀)
+//   'calendar' → 폰 캘린더 구독 주소 서명(HMAC, 8_calendar_feed.js)
+//   'seal'     → 잠금(AES-GCM): DB의 ICS 주소 · 네이버 아이디 · 비밀번호(2_collect_ics.js), eTL 토큰(9_etl.js · 14_study.js),
+//                구글 refresh token(12_gcal.js), AI 앱 연결의 client_id · code · token(13_mcp.js)
+// APP_SECRET을 바꾸면: 모두 다시 로그인, 폰 캘린더 구독 주소 새로 받기, ICS 주소 · 네이버 · eTL 토큰 다시 넣기,
+//   구글 캘린더 · AI 앱 다시 연결.
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();

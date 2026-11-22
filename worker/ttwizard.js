@@ -12,12 +12,12 @@ export const LINK_VERSION = 1;
 const LINK_MAX = 64 * 1024; // 받은 글이 이보다 길면 읽지 않는다(TT Wizard와 같다)
 const OUT_MAX = 256 * 1024; // 풀어 낸 JSON이 이보다 크면 멈춘다(압축 폭탄)
 const ITEMS_MAX = 60;
-const KO_DAYS = '월화수목금토일';
+export const KO_DAYS = '월화수목금토일';
 
 export const PROBLEM = {
   broken: 'TT Wizard 시간표 링크가 아니거나 깨졌어요. TT Wizard에서 공유 → 링크 복사로 다시 받아 주세요',
-  newer: '더 새 TT Wizard에서 만든 링크예요. Tachyon을 새로 고친 뒤 다시 해 주세요',
-  empty: '이 링크에는 넣을 수업이 없어요',
+  newer: '더 새 TT Wizard에서 만든 링크라 아직 읽지 못해요. 의견 보내기로 알려 주시면 고칠게요', // 판은 서버가 보므로 새로 고쳐도 같다
+  empty: '이 링크에는 넣을 수업이 없어요. TT Wizard에서 시간표에 수업을 넣은 뒤 링크를 다시 복사해 주세요',
 };
 
 // 붙여 넣은 글(링크 전체, '#t=…', '#ttw=…', 글만) → 글. 없으면 null
@@ -75,16 +75,18 @@ export async function readCode(code) {
   return { link: { sem, title: typeof title === 'string' ? title.trim().slice(0, 60) : '', items: items.slice(0, ITEMS_MAX) } };
 }
 
-// 수업 칸 다듬기: 요일 0~6, 0 ≤ 시작 < 끝 ≤ 1440, 건물·호실은 글자만
+// 수업 칸 다듬기: 요일 0~6, 0 ≤ 시작 < 끝 ≤ 1440(분은 반올림한 뒤에 본다 — 1439.6분이 '24:00' 시작이 되지 않게), 건물·호실은 글자만
 function tuples(list) {
   if (!Array.isArray(list)) return [];
   return list
-    .filter((m) => Array.isArray(m) && Number.isInteger(m[0]) && m[0] >= 0 && m[0] <= 6 && Number.isFinite(m[1]) && Number.isFinite(m[2]) && m[1] >= 0 && m[2] > m[1] && m[2] <= 1440)
-    .slice(0, 14)
-    .map(([d, s, e, b, r]) => [d, Math.round(s), Math.round(e), typeof b === 'string' ? b.trim().slice(0, 12) : '', typeof r === 'string' ? r.trim().slice(0, 24) : '']);
+    .filter((m) => Array.isArray(m) && Number.isInteger(m[0]) && m[0] >= 0 && m[0] <= 6 && Number.isFinite(m[1]) && Number.isFinite(m[2]))
+    .map(([d, s, e, b, r]) => [d, Math.round(s), Math.round(e), typeof b === 'string' ? b.trim().slice(0, 12) : '', typeof r === 'string' ? r.trim().slice(0, 24) : ''])
+    .filter(([, s, e]) => s >= 0 && e > s && e <= 1440)
+    .slice(0, 14);
 }
 
-const clip = (v, fallback) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 60) : fallback);
+// 이름 → 수업 제목(60자). 이름이 없으면 대신 쓰는 글(교과목번호 등)도 자른다 — 링크 글은 길이를 믿을 수 없다
+const clip = (v, fallback) => (typeof v === 'string' && v.trim() ? v : fallback).trim().slice(0, 60) || '수업';
 
 /**
  * 링크 → 수업 목록. book = 그 학기 Tachyon 편람(없으면 null — 그러면 배열 항목은 '바꾼 수업'이 있을 때만 시각을 안다)
@@ -118,7 +120,7 @@ export function linkClasses(link, book) {
   return out;
 }
 
-const hm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+export const hm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`; // 분 → '09:30'(9_etl.js 수업 일정도 씀)
 
 // TT Wizard 건물·호실 → 장소 글('26동 101호', '301동', 모르면 null)
 export function placeOf(building, room) {

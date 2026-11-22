@@ -1,6 +1,6 @@
 // 14. 공부방 — 학습 지도 창. AI 앱(Claude · ChatGPT …)이 study_map 도구 결과를 받아 대화 안에 그리는 HTML 한 장(MCP Apps, 2026-01-26 규격).
 //
-// 그리는 것: 시험 범위 → 자료(주차 순) → 절 → 개념. 개념 색 = 결과(✓ 확인 · △ 애매 · ✗ 빈틈 · ○ 아직 · – 범위 밖), 절 옆 % = 그 절 수준.
+// 그리는 것: 시험 범위 → 자료(주차 순) → 절 → 개념. 개념 색 = 결과(✓ 확인 · △ 애매 · ✗ 빈틈 · ○ 아직 · – 범위 밖), 절 옆 N/M = 그 절에서 확인한 개념 / 범위 안 개념.
 // 맨 위 = 진도(확인한 개념 %)와 '다음 문제'. 개념을 누르면 채팅에 "튜터, … 문제 내줘"를 보낸다(ui/message).
 // SDK 없이 postMessage(JSON-RPC)로: ui/initialize → ui/notifications/initialized → ui/notifications/tool-result를 받아 그린다.
 // ChatGPT 옛 방식(window.openai.toolOutput)도 받는다. 밖의 주소를 하나도 부르지 않는다(CSP 빈 목록).
@@ -17,7 +17,7 @@ export const MAP_HTML = `<!doctype html>
 <style>
 :root {
   --bg: #ffffff; --panel: #f6f7f9; --line: #e3e6eb; --text: #1b1f24; --muted: #69707a;
-  --ok: #2e9d68; --part: #d8961b; --wrong: #d64545; --none: #c9ced6; --out: #e9ecf0; --accent: #3b5bdb; --on-accent: #ffffff;
+  --ok: #23784f; --part: #d8961b; --wrong: #c53030; --none: #c9ced6; --out: #e9ecf0; --accent: #3b5bdb; --on-accent: #ffffff;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -63,7 +63,7 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
 .file:last-child::before { display: none; }
 .node { position: absolute; left: 0; top: 2px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--panel); border: 2px solid var(--none); color: var(--muted); }
 .node.mapped { border-color: var(--accent); color: var(--accent); }
-.node.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+.node.done { background: var(--ok); border-color: var(--ok); color: var(--bg); }
 .node.warn { border-color: var(--wrong); color: var(--wrong); }
 .ftitle { font-weight: 650; overflow-wrap: anywhere; }
 .fmeta { color: var(--muted); font-size: 12px; }
@@ -75,6 +75,7 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
 .sec .st { overflow-wrap: anywhere; }
 .sec.out .st { color: var(--muted); text-decoration: line-through; }
 .dots { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; max-width: 160px; }
+@media (max-width: 420px) { .dots { max-width: 72px; } }
 .dot { width: 9px; height: 9px; border-radius: 2px; background: var(--none); }
 .ok { --c: var(--ok); } .part { --c: var(--part); } .wrong { --c: var(--wrong); } .none { --c: var(--none); } .out { --c: var(--out); }
 .dot.ok, .dot.part, .dot.wrong, .dot.out { background: var(--c); }
@@ -89,13 +90,13 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
 .rest { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; color: var(--muted); font-size: 12px; }
 .rest p { margin: 4px 0; overflow-wrap: anywhere; }
 .rest b { color: var(--text); font-weight: 600; }
-.sent { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 6px 12px; border-radius: 8px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.sent { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: var(--text); color: var(--bg); padding: 6px 12px; border-radius: 8px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .sent.on { opacity: 1; }
 </style>
 </head>
 <body>
 <div id="app"><p class="empty">학습 지도를 불러오는 중…</p></div>
-<div class="sent" id="sent">채팅에 보냈어요</div>
+<div class="sent" id="sent" role="status" aria-live="polite"></div>
 <script>
 (function () {
   var app = document.getElementById('app');
@@ -105,7 +106,7 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
   var rid = 0;
   var waiting = {};
   var MARK = { ok: '✓', part: '△', wrong: '✗', out: '–' };
-  var STATE = { unread: '아직 안 읽음', reading: '읽는 중', unreadable: '못 읽음 — 내용을 채팅에 올려 주세요', mapped: '' };
+  var STATE = { unread: '아직 안 읽음', reading: '읽는 중', unreadable: '못 읽음 — 내용(PDF · 슬라이드 · 자막)을 채팅에 올리거나 범위 밖인지 말해 주세요', mapped: '' };
   var KIND = { page: 'eTL 페이지', link: '링크', tool: '외부 도구' };
 
   function post(msg) { if (window.parent !== window) window.parent.postMessage(msg, '*'); }
@@ -127,17 +128,28 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
       }
     }
     if (d && d.files) { data = d; draw(); }
+    else if (result.isError && result.content && result.content[0]) { app.innerHTML = '<p class="empty">' + esc(result.content[0].text) + '</p>'; resize(); }
   }
 
-  function say(text) {
-    if (window.openai && window.openai.sendFollowUpMessage) window.openai.sendFollowUpMessage({ prompt: text });
-    else request('ui/message', { role: 'user', content: [{ type: 'text', text: text }] });
-    var s = document.getElementById('sent'); s.classList.add('on'); setTimeout(function () { s.classList.remove('on'); }, 1400);
+  function say(text, b) {
+    var sent = window.openai && window.openai.sendFollowUpMessage
+      ? new Promise(function (ok) { ok(window.openai.sendFollowUpMessage({ prompt: text })); }).then(function () { return true; }, function () { return false; })
+      : request('ui/message', { role: 'user', content: [{ type: 'text', text: text }] });
+    sent.then(function (r) { toast(r && !r.isError ? '채팅에 보냈어요' : '보내지 못했어요. 채팅에 직접 적어 주세요', b); });
+  }
+
+  function toast(msg, b) {
+    var s = document.getElementById('sent');
+    clearTimeout(s.t);
+    s.textContent = msg; // 글이 바뀌어야 화면 낭독기가 읽는다(role="status")
+    s.style.top = Math.max(4, b.getBoundingClientRect().top - 34) + 'px'; // 창이 지도 길이만큼 늘어나 아래 끝은 안 보일 수 있다 → 누른 단추 위에
+    s.classList.add('on');
+    s.t = setTimeout(function () { s.classList.remove('on'); s.t = setTimeout(function () { s.textContent = ''; }, 300); }, 1400);
   }
 
   function ring(p) {
     var r = 26, c = 2 * Math.PI * r, on = c * p / 100;
-    return '<div class="ring" aria-label="확인한 개념 ' + p + '%"><svg viewBox="0 0 64 64" width="64" height="64">' +
+    return '<div class="ring" role="img" aria-label="확인한 개념 ' + p + '%"><svg viewBox="0 0 64 64" width="64" height="64">' +
       '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="var(--none)" stroke-width="7"/>' +
       '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="var(--ok)" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + on + ' ' + c + '" transform="rotate(-90 32 32)"/>' +
       '</svg><b>' + p + '%</b></div>';
@@ -159,7 +171,7 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
     if (d.exam_date) h += '<span class="chip">' + esc(d.exam_date.slice(5).replace('-', '.')) + '</span>';
     if (d.d_day) h += '<span class="chip d">' + esc(d.d_day) + '</span>';
     h += '<span class="chip">자료 ' + inScope.length + ' · 개념 ' + (s.concepts || 0) + '</span>';
-    if (s.pages_total) h += '<span class="chip">읽은 쪽 ' + s.pages_read + '/' + s.pages_total + '</span>';
+    if (s.pages_total) h += '<span class="chip">읽은 쪽 ' + esc(s.pages_read) + '/' + esc(s.pages_total) + (s.pages_unknown ? ' · 쪽 수 모르는 자료 ' + esc(s.pages_unknown) + '개' : '') + '</span>';
     h += '</div></div>' + ring(s.percent || 0) + '</div>';
     var n = s.concepts || 0;
     var pct = function (k) { return n ? (100 * (s[k] || 0) / n) : 0; };
@@ -178,6 +190,7 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
     h += '<div class="tabs" role="group" aria-label="보기">' +
       ['all:전체', 'gaps:빈틈', 'new:안 본 것'].map(function (t) { var k = t.split(':'); return '<button data-f="' + k[0] + '" aria-pressed="' + (filter === k[0]) + '">' + k[1] + '</button>'; }).join('') + '</div>';
 
+    var drawn = 0;
     h += '<ol class="path">';
     inScope.forEach(function (f) {
       var cs = [];
@@ -189,10 +202,11 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
       if (f.module) meta.push(esc(f.module));
       if (KIND[f.type]) meta.push(KIND[f.type]);
       if (f.revised_from) meta.push('고친 판 · 다시 읽기');
-      if (f.pages) meta.push(f.pages + '쪽');
+      if (f.gone) meta.push('eTL에서 내려감');
+      if (f.pages) meta.push(esc(f.pages) + '쪽');
       if (f.state !== 'mapped') {
         var got = 0; String(f.read || '').split(',').forEach(function (p) { var m = /^(\\d+)(?:-(\\d+))?$/.exec(p); if (m) got += (m[2] ? +m[2] : +m[1]) - +m[1] + 1; });
-        meta.push('<span class="' + (f.state === 'unreadable' ? 'bad' : '') + '">' + STATE[f.state] + (f.state === 'reading' && f.pages ? ' ' + got + '/' + f.pages + '쪽' : '') + '</span>');
+        meta.push('<span class="' + (f.state === 'unreadable' ? 'bad' : '') + '">' + STATE[f.state] + (f.state === 'reading' && f.pages ? ' ' + got + '/' + esc(f.pages) + '쪽' : '') + '</span>');
       } else if (cs.length) {
         meta.push(cs.filter(function (c) { return c.s === 'ok'; }).length + '/' + cs.length + ' 확인');
       }
@@ -203,29 +217,35 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
         var cons = shown.map(function (c) {
           return '<button class="con ' + (c.s || 'none') + '" data-ask="' + esc(c.id) + '"' + (c.s === 'out' ? ' disabled' : '') + '><span>' + (MARK[c.s] || '○') + ' ' + esc(c.name) + '</span><small>p.' + esc(c.pages) + (c.n ? ' · ' + c.n + '번' : '') + '</small></button>';
         }).join('');
-        var isOpen = open[sec.id] || (filter !== 'all');
+        var isOpen = sec.id in open ? open[sec.id] : filter !== 'all';
         return '<div class="sec' + (sec.out ? ' out' : '') + (isOpen ? ' open' : '') + '"><button data-sec="' + esc(sec.id) + '" aria-expanded="' + !!isOpen + '">' +
           '<span class="st">' + esc(sec.title) + '</span><span class="dots">' + dots + '</span><span class="lv">' + (sec.out ? '범위 밖' : sec.done || '') + '</span></button>' +
           '<div class="cons">' + cons + '</div></div>';
       }).join('');
       if (filter !== 'all' && !secs) return;
+      drawn++;
       h += '<li class="file"><span class="node ' + cls + '">' + f.n + '</span><div class="ftitle">' + esc(f.title) + '</div><div class="fmeta">' + meta.join(' · ') + '</div>' +
         (secs ? '<div class="secs">' + secs + '</div>' : '') + '</li>';
     });
     h += '</ol>';
-    if (!inScope.length) h += '<p class="empty">아직 시험 범위를 정하지 않았어요. 튜터에게 시험과 범위를 말해 주세요.</p>';
-
     var und = files.filter(function (f) { return f.state === 'undecided'; });
+    if (!inScope.length) h += '<p class="empty">' + (und.length ? '아직 시험 범위를 정하지 않았어요. 튜터에게 시험과 범위를 말해 주세요.' : files.length ? '범위 안 자료가 없어요. 범위를 바꾸려면 튜터에게 말해 주세요.' : 'eTL에 올라온 강의자료가 아직 없어요.') + '</p>';
+    else if (!drawn) h += '<p class="empty">' + (filter === 'gaps' ? '빈틈인 개념이 없어요.' : '안 본 개념이 없어요.') + '</p>';
+
     var out = files.filter(function (f) { return f.state === 'out'; });
     var wrong = d.wrong_open || [];
     if (und.length || out.length || wrong.length) {
       h += '<div class="rest">';
       if (und.length) h += '<p><b>범위 미정 ' + und.length + '</b> · ' + und.map(function (f) { return f.n + '. ' + esc(f.title); }).join(', ') + '</p>';
       if (out.length) h += '<p><b>범위 밖 ' + out.length + '</b> · ' + out.map(function (f) { return f.n + '. ' + esc(f.title); }).join(', ') + '</p>';
-      if (wrong.length) h += '<p><b>오답 노트 ' + wrong.length + '</b> · ' + wrong.map(function (w) { return esc(w.name); }).join(', ') + '</p>';
+      if (wrong.length) h += '<p><b>오답 노트 ' + (Number(d.wrong_total) || wrong.length) + '</b> · ' + wrong.map(function (w) { return esc(w.name); }).join(', ') + '</p>';
       h += '</div>';
     }
+    var a = document.activeElement || {};
+    var back = a.dataset && (a.dataset.f ? '[data-f="' + a.dataset.f + '"]' : a.dataset.sec ? '[data-sec="' + CSS.escape(a.dataset.sec) + '"]' : '');
     app.innerHTML = h;
+    var el = back && app.querySelector(back);
+    if (el) el.focus(); // 다시 그려도 누른 단추에 초점이 남게(키보드)
     resize();
   }
 
@@ -239,10 +259,10 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
     var b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.f) { filter = b.dataset.f; draw(); return; }
-    if (b.dataset.sec) { open[b.dataset.sec] = !open[b.dataset.sec]; draw(); return; }
+    if (b.dataset.sec) { open[b.dataset.sec] = b.getAttribute('aria-expanded') !== 'true'; draw(); return; }
     if (b.dataset.ask) {
       var hit = find(b.dataset.ask);
-      if (hit) say('튜터, ' + data.course + ' 공부방에서 "' + hit.c.name + '"(' + hit.f.title + ' p.' + hit.c.pages + ', id ' + hit.c.id + ') 문제 하나 내줘');
+      if (hit) say('튜터, ' + data.course + ' 공부방에서 "' + hit.c.name + '"(' + hit.f.title + ' p.' + hit.c.pages + ', id ' + hit.c.id + ') 문제 하나 내줘', b);
     }
   });
 
@@ -254,6 +274,7 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
   if (window.ResizeObserver) new ResizeObserver(resize).observe(document.body);
 
   window.addEventListener('message', function (e) {
+    if (e.source !== window.parent) return; // 호스트(부모 창)가 보낸 것만 받는다
     var m = e.data;
     if (!m || m.jsonrpc !== '2.0') return;
     if (m.id != null && !m.method && waiting[m.id]) { var ok = waiting[m.id]; delete waiting[m.id]; ok(m.result || null); return; }
