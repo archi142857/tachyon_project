@@ -74,14 +74,17 @@
 | Tachyon-33 | 2026-11-16 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5) | 달력 좌우 굴리기: 멈출 때 끊기던 것 | [Tachyon-33-달력-멈출-때-끊김.md](Tachyon-33-달력-멈출-때-끊김.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-34 | 2026-11-18 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5) | 구글 캘린더 실시간 양방향 연동(노션 캘린더 포함) | [Tachyon-34-구글-캘린더-실시간-연동.md](Tachyon-34-구글-캘린더-실시간-연동.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-35 | 2026-11-19 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5) | AI 에이전트 연결(Claude · ChatGPT · Gemini, 원격 MCP 서버) | [Tachyon-35-AI-에이전트-연결-MCP.md](Tachyon-35-AI-에이전트-연결-MCP.md) | 사용자 직접 지시 | 사용자 → Claude Code |
+| Tachyon-36 | 2026-11-19 | Claude Code (VS Code 확장, Claude Opus 5.5), 헤드리스 Chrome(CDP node 스크립트), ffmpeg, python, vitest, vite | 테마 새로 짜기(입자 빛 되살림 · 태양계 · 오선지 · 뉴모피즘), 원자 모형 빼기 | [Tachyon-36-테마-새로-입자-빛.md](Tachyon-36-테마-새로-입자-빛.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-37 | 2026-11-19 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5) | AI 앱 공부방 튜터(MCP, eTL 자료 빠짐없이) | [Tachyon-37-AI-앱-공부방-튜터.md](Tachyon-37-AI-앱-공부방-튜터.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-38 | 2026-11-19 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5) | 달력: 위아래 · 옆 방향 잠금, 한 화면씩 탄성 넘기기 | [Tachyon-38-달력-방향-잠금-탄성-넘기기.md](Tachyon-38-달력-방향-잠금-탄성-넘기기.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-39 | 2026-11-19 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5) | 달력: 보기 고르기 접기, 날 수 직접 조절 | [Tachyon-39-달력-보기-접기-날-수-직접.md](Tachyon-39-달력-보기-접기-날-수-직접.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-40 | 2026-11-19 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5) | 달력: 하루씩 넘기기, 모션 약하게 | [Tachyon-40-달력-하루씩-넘기기-모션-약하게.md](Tachyon-40-달력-하루씩-넘기기-모션-약하게.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-41 | 2026-11-19 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5) | 퀴즈 번호 자동, 강의자료 과목 폴더로 저장 | [Tachyon-41-퀴즈-번호-자동-강의자료-과목-폴더-저장.md](Tachyon-41-퀴즈-번호-자동-강의자료-과목-폴더-저장.md) | 사용자 직접 지시 | 사용자 → Claude Code |
+| Tachyon-42 | 2026-11-19 | Claude Code (VS Code 확장, Claude Opus 5.5), 헤드리스 Chrome(CDP Tracing · 화면 찍기), ffmpeg, vitest, vite | 넓은 화면 공간 더 쓰기, 움직임 렉 줄이기(바우하우스 밖 네 테마) | [Tachyon-42-넓은-화면-공간-렉-줄이기.md](Tachyon-42-넓은-화면-공간-렉-줄이기.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-43 | 2026-11-19 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5), Tachyon MCP 연결 | 달력: 여러 캘린더에서 겹쳐 온 일정 합치기 | [Tachyon-43-달력-겹친-일정-합치기.md](Tachyon-43-달력-겹친-일정-합치기.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-44 | 2026-11-20 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5) | 공부방: eTL 고친 판 따라가기, eTL 페이지 · 링크도 자료로 | [Tachyon-44-공부방-eTL-고친-판-페이지-링크.md](Tachyon-44-공부방-eTL-고친-판-페이지-링크.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-45 | 2026-11-20 | Claude Code (Claude 데스크톱 앱, Claude Opus 5.5), Claude in Chrome, 내장 브라우저 | 달력: 컴퓨터에서 비던 것 고침 · 주간 달력 가독성 대폭 개선 | [Tachyon-45-달력-비던-것-고침-가독성-대폭-개선.md](Tachyon-45-달력-비던-것-고침-가독성-대폭-개선.md) | 사용자 직접 지시 | 사용자 → Claude Code |
+| Tachyon-45 | 2026-11-20 | Claude Code (VS Code 확장, Claude Opus 5.5), 서브에이전트(web-digest · screen-check), curl, node --test, vitest, 헤드리스 Chrome(CDP), vite, GitHub Actions | 달력 연동 · eTL 토큰 원터치(로그인만 하면 나머진 알아서) — 바로 위 줄과 번호가 같은 다른 세션 기록 | [Tachyon-45-달력-eTL-원터치.md](Tachyon-45-달력-eTL-원터치.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-46 | 2026-11-20 | Claude Code (VS Code 확장, Claude Opus 5.5) | AI 에이전트 연결도 원터치(앱마다 단추 하나) | [Tachyon-46-AI-에이전트-연결-원터치.md](Tachyon-46-AI-에이전트-연결-원터치.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-47 | 2026-11-21 | Claude Code (Claude 데스크톱 앱 Code 탭, Claude Fable 5.2), 서브에이전트 11개, 내장 브라우저 | 편의 · 알림 · 문구 · 테마 다듬기(앱 · PC · 브라우저 훑기) | [Tachyon-47-편의-알림-문구-테마-다듬기.md](Tachyon-47-편의-알림-문구-테마-다듬기.md) | 사용자 직접 지시 | 사용자 → Claude Code |
 | Tachyon-48 | 2026-11-21 | Claude Code (Claude 데스크톱 앱 Code 탭, Claude Fable 5.2), 머리 없는 Chrome, ImageMagick | 테마 다듬기 되돌리고 테마마다 제 특성으로 다시 | [Tachyon-48-테마-특성-되살리기.md](Tachyon-48-테마-특성-되살리기.md) | 사용자 직접 지시 | 사용자 → Claude Code |
@@ -187,6 +190,12 @@
 | Document-07 | 2026-11-07 | Codex | 작업3 결과 대조·문서 통합·마감 보고 | [원문·처리](Document-07-작업3-검증결과-통합.md) | AI 세션 간 지시·보고 | Frontend·Planner·Concept → Document → Concept; 보조 검토 포함 |
 | Concept-AI-05 | 2026-11-07 | Codex | 작업3 푸시·작업4 오프라인 묶음과 초안 실제 배정 | [원문·전송](Concept-AI-05-작업3푸시와-작업4배정.md) | AI 세션 간 지시·보고 | Concept → Planner·Frontend·Document |
 | Document-08 | 2026-11-07 | Codex | 작업3 푸시 대조·작업4 배정과 착수 반영 | [확인·처리](Document-08-작업3푸시와-작업4착수-반영.md) | AI 세션 간 지시·보고 | Concept → Document → Concept; 보조 검토 포함 |
+| Backend-Planner-15 | 2026-11-07 | Codex | 작업4 로컬 오프라인 묶음 배정 | [배정 원문](Backend-Planner-15-작업4-배정.md) | AI 세션 간 지시·보고 | Project / Concept → Project / Backend / Planner |
+| Backend-Planner-16 | 2026-11-07 | Codex | 작업4 묶음 계약·독립 검증 협의 | [원문·처리](Backend-Planner-16-작업4-내부협업.md) | AI 세션 간 지시·보고 | Frontend ↔ Planner |
+| Backend-Planner-17 | 2026-11-07 | Codex | 작업4 오프라인 실행 템플릿 보조 협업 | [원문·처리](Backend-Planner-17-묶음실행-보조협업.md) | AI 세션 간 지시·보고 | Planner ↔ 묶음 실행 보조 |
+| Backend-Planner-18 | 2026-11-07 | Codex | 작업4 묶음 독립 검사·재현·격리 테스트 보조 협업 | [원문·처리](Backend-Planner-18-묶음검사-보조협업.md) | AI 세션 간 지시·보고 | Planner ↔ 묶음 검사 보조 |
+| Backend-Planner-19 | 2026-11-07 | Codex | 작업4 묶음 의존파일·입력 검증·개인정보 경계 검토 보조 협업 | [원문·처리](Backend-Planner-19-묶음검토-보조협업.md) | AI 세션 간 지시·보고 | Planner ↔ 묶음 읽기 검토 보조 |
+| Frontend-09 | 2026-11-07 | Codex | 작업4 GPT 지침 초안과 오프라인 묶음 검증 | [원문·처리](Frontend-09-GPT지침-묶음검증.md) | AI 세션 간 지시·보고 | Concept → Frontend |
 
 ## 미실행 제안과 미확보 원문
 
