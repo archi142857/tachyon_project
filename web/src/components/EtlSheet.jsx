@@ -6,6 +6,7 @@
 // 원터치(11-20 사람 "로그인만 하면 나머진 알아서"): 앱 = eTL 로그인 창 하나로 끝, PC = 북마크 한 번 끌어다 놓고 로그인 뒤 한 번 누르기(etlToken.js).
 //   토큰이 들어가면 서버가 eTL 캘린더 주소도 같이 넣는다. 폰 웹 브라우저만 아래 '직접 토큰 넣기'가 기본.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import BookmarkletDemo, { useDemoStep } from './BookmarkletDemo.jsx';
 import * as api from '../api.js';
 import { ETL_ORIGIN, bookmarklet, giftFrom, maskToken, tokenFrom } from '../etlToken.js';
 import { appBrowser, canEtlLogin, etlLogin, inApp, openOutside } from '../native.js';
@@ -52,6 +53,7 @@ function OneTouch({ kind, busy, onGift, auto }) {
   const mark = useRef(null);
   const gift = useRef(onGift);
   gift.current = onGift;
+  const demo = useDemoStep(kind === 'pc'); // PC 북마크 3단계 움직이는 그림(11-23 사람 "3단계 다 애니메이션이나 뭐든 써서 시각화") — 지금 그림의 단계 글 줄을 진하게
 
   // PC: 북마크 주소는 React가 javascript: 를 막아서 직접 넣는다. 'eTL 열기'로 연 eTL 탭이 보낸 것만 받는다(보낸 곳 · 탭 · 모양 확인)
   useEffect(() => {
@@ -113,14 +115,15 @@ function OneTouch({ kind, busy, onGift, auto }) {
       ) : (
         <>
           <p className="one-touch-title">컴퓨터에서 한 번에</p>
+          <BookmarkletDemo demo={demo} />
           <ol className="etl-steps">
-            <li>
+            <li className={demo.step === 1 ? 'on' : undefined}>
               처음 한 번만: 이 단추를 즐겨찾기 줄로 끌어다 놓아요{' '}
               <a ref={mark} className="btn-line bookmarklet" draggable onClick={(e) => (e.preventDefault(), setNote('누르지 말고 즐겨찾기 줄로 끌어다 놓아 주세요. 줄이 안 보이면 Ctrl+Shift+B(맥은 ⌘+Shift+B)'))}>
                 Tachyon eTL 연결
               </a>
             </li>
-            <li>
+            <li className={demo.step === 2 ? 'on' : undefined}>
               {/* 'popup' 창에는 즐겨찾기 줄이 없어 북마크를 못 누른다 → 보통 새 탭(이름이 있어 opener · postMessage는 그대로) */}
               <button
                 type="button"
@@ -133,7 +136,7 @@ function OneTouch({ kind, busy, onGift, auto }) {
               </button>{' '}
               → 로그인
             </li>
-            <li>로그인한 eTL 창에서 즐겨찾기의 ‘Tachyon eTL 연결’을 누르면 끝. 과제 · 공지 · 강의자료와 eTL 캘린더까지 연결돼요.</li>
+            <li className={demo.step === 3 ? 'on' : undefined}>로그인한 eTL 창에서 즐겨찾기의 ‘Tachyon eTL 연결’을 누르면 끝. 과제 · 공지 · 강의자료와 eTL 캘린더까지 연결돼요.</li>
           </ol>
         </>
       )}
