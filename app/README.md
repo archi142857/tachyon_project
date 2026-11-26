@@ -13,6 +13,7 @@
 | 알림(아침 브리핑 · 리마인드 · 마감 임박, 서버 푸시 없이 폰이 띄움) | `web/src/native.js` `planReminders` | `GET /api/reminders` |
 | 강의자료 폰 저장(11-19, `Download/Tachyon 강의자료/<과목>/`) | `web/src/saveFiles.js` → `TachyonWidget.download()` | `GET /api/etl/files/:id` |
 | 홈 화면 위젯(할 일 · 오늘 일정, 아래 칸) | `web/src/api.js` `widgetsChanged` | 있던 `/api/tasks` · `/api/events` 그대로 |
+| 메신저에서 일정 찾기(11-26, 아래 칸): 사람이 켜고 폰 '알림 접근'을 허용하면 카톡 · 문자 등 고른 앱 알림에서 날짜 · 시각 · 마감 말이 있는 메시지만 폰 안에 담음 | `web/src/chatFind.js` · 내 설정 `ChatFindRow.jsx` | `POST /api/chat/find`(`worker/16_chat.js`, 저장 안 함) |
 
 ## 만들기
 
@@ -54,6 +55,27 @@ cd app && npm install && npx cap add android
 python3 android-native/apply.py android
 cd android && ./gradlew assembleDebug
 ```
+
+## 메신저에서 일정 찾기 (`android-native/kotlin/.../chat/`, 11-26)
+
+사람 11-26 "카톡 같은 거 자동으로 켜놓으면 수집하게 못하나? 설정으로 켜거나 끌 수 있게 하고". 안드로이드 '알림 접근'(NotificationListenerService)으로 만든다. 아이폰은 다른 앱 알림을 읽는 길이 없다.
+
+- **켜고 끄기:** Tachyon 내 설정 '메신저에서 일정 찾기'(기본 끔). 켜면 폰 설정의 Tachyon '알림 접근'을 허용하러 가는 단추. 끄면 폰 안에 담은 것도 지운다. 로그아웃 · 계정 지우기도 끈다.
+- **읽는 것:** 고른 앱(기본 카카오톡 · 문자, 그 밖에 에브리타임 · 슬랙 · 디스코드 · 팀즈 · 텔레그램 · 라인 · 인스타그램)의 알림만 연다. 다른 앱 알림은 열지 않고 돌아간다.
+- **담는 것:** 날짜 · 시각 · 마감 말이 있는 메시지만(`ChatRead.keep`) 폰 안(SharedPreferences, 50개 · 7일)에. 나머지는 바로 버린다. 서버로는 보내지 않는다 — 앱을 열 때 화면이 글 · 받은 시각만 서버에 보내 후보를 받고, 폰 안 것은 지운다. 방 이름 · 보낸 사람 이름은 폰 화면에만.
+- **찾으면 알림:** 내 설정에서 켜면(기본 끔) Tachyon 알림 하나 — 개수만, 메시지 글은 안 보인다.
+- **못 읽는 것:** 알림이 안 오는 메시지(알림 끈 방 · 보고 있는 방 · 내가 보낸 것). 카톡은 설정 → 알림 → 알림 표시 → 알림 내용이 '이름 + 메시지'여야 글이 있다.
+- **파일로 깐 APK(안드로이드 13+):** 알림 접근 허용이 '제한된 설정'으로 막힌다 → 앱 정보 → 오른쪽 위 ⋮ → '제한된 설정 허용' 뒤 다시 허용(내 설정에 단추 · 안내가 있다).
+
+| 파일 | 하는 일 |
+|---|---|
+| `chat/ChatCaptureService.kt` | 알림을 받는 서비스(manifest 조각에 등록). 켜짐 · 고른 앱 · 묶음 요약 아님 → 읽기 → 거르기 → 담기 → (켰으면) 알림 |
+| `chat/ChatRead.kt` | 알림 → 메시지(대화 모양 알림은 메시지마다 받은 시각, 아니면 제목 · 부제 · 본문). 거르는 말(`keep`) |
+| `chat/ChatStore.kt` | 켜기 · 고른 앱 · 알림 여부, 담은 것(같은 메시지는 한 번 · 오래된 것 버림) |
+| `chat/ChatPlugin.kt` | 화면 다리 `TachyonChat`: `status` · `set` · `openAccess` · `openAppInfo` · `list` · `remove` · `clear` |
+| `chat/ChatNotice.kt` | '찾으면 알림'(개수만) |
+
+11-26 이 노트북(컨테이너)에서 CI와 같은 순서로 APK를 만들어 봤고(빌드 됨), Robolectric 시험으로 알림 읽기 · 거르기 · 담기 · 서비스 흐름을 봤다(시험 파일은 저장소에 넣지 않음). 실제 폰 · 카톡에서는 아직 안 봤다.
 
 ## 설치
 

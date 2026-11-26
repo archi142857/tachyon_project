@@ -4,6 +4,7 @@ import * as api from './api.js';
 import Dashboard from './screens/Dashboard.jsx';
 import { catchHashGift } from './etlToken.js';
 import { BACK, clearEtlLogin, clearNotify, forgetNotify, inApp, listenAppLogin, listenAppResume, listenBack, listenNotify, morningOn, pushOn, pushToDevice, setDeviceUser, turnMorningOff, turnPushOff } from './native.js';
+import { canChat, chatOff } from './chatFind.js';
 import Logo from './components/Logo.jsx';
 import { ThemeBackdrop } from './components/art/Backdrop.jsx';
 import Login from './screens/Login.jsx';
@@ -53,8 +54,10 @@ function takeSetupResume() {
 }
 
 // 로그아웃 · 계정 지우기: 이 폰에 남은 그 계정 것을 지운다 — 잡아 둔 알림 · 폰 'Tachyon' 캘린더 · 아침 브리핑 켬 · 마감 임박 끔(다음 계정에 이어지지 않게)
+// 메신저에서 일정 찾기(11-26)도 끄고 폰 안에 담긴 메시지 · 찾은 후보를 지운다(chatFind.js chatOff)
 function clearDevice() {
   clearNotify().catch(() => null);
+  if (canChat()) chatOff();
   if (!inApp()) return;
   if (pushOn()) turnPushOff().catch(() => null);
   if (morningOn()) turnMorningOff().catch(() => null);

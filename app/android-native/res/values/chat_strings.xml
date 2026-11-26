@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 메신저에서 일정 찾기(chat/, 11-26). 폰 설정 '알림 접근' 목록에 보이는 이름 -->
+<resources>
+    <string name="chat_service_label">Tachyon 메신저 일정 찾기</string>
+</resources>

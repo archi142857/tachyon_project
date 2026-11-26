@@ -1,0 +1,22 @@
+/* 메신저에서 일정 찾기(11-26 사람 "카톡 같은 거 자동으로 켜놓으면 수집하게 못하나? 설정으로 켜거나 끌 수 있게 하고").
+   내 설정 줄(components/ChatFindRow.jsx) · 대시보드 머리 줄 '메신저 N' · 메모 팝업의 출처 줄(MemoPopup Source).
+   색 · 모서리는 테마 값만(--line · --text · --text2 · --text3 · --accent · --r-btn) — 모든 테마에 맞는다. */
+.chat-find { display: grid; gap: 8px; }
+.chat-find .hint { margin: 0; }
+.chat-steps { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-btn, 8px); }
+.chat-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-acts .btn, .chat-acts .btn-line { height: 44px; padding: 0 16px; font-size: 15px; }
+.chat-apps { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat-apps .chip-btn { height: 36px; border-color: var(--line); color: var(--text3); }
+/* 고른 앱: 채움 + ✓ (굵기만으로는 고른 것이 잘 안 보여서) */
+.chat-apps .chip-btn[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent-text); font-weight: 700; }
+.chat-apps .chip-btn[aria-pressed='true']::before { content: '✓'; margin-right: 4px; }
+.chat-find .btn-text { height: auto; padding: 0; font-size: inherit; }
+
+/* 머리 줄: 찾은 후보가 있을 때만 */
+.topbar .chat-found { font-weight: 700; color: var(--accent-text); }
+
+/* 메모 팝업 위 출처 · 메시지 글(길면 세 줄까지) */
+.popup-source { margin: 0 0 10px; padding: 8px 10px; border-left: 3px solid var(--accent); border-radius: 4px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.popup-source-line { margin: 0 0 2px; font-size: 12px; line-height: 16px; color: var(--text3); }
+.popup-source-text { margin: 0; font-size: 14px; line-height: 20px; color: var(--text2); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

@@ -2,7 +2,7 @@
 
 화면이 서버에 보내는 것은 거의 [`src/api.js`](src/api.js)에 있다(앱 로그인 둘은 `native.js`, 강의자료 파일 받기는 `saveFiles.js`가 바로 부른다). 이 문서는 그 목록이다. **있음**은 이미 main에 올라온 것, **바람**은 화면 세션이 바라는 모양이라 맡은 세션이 정하면 이 문서와 `api.js`를 같이 고친다.
 
-주소 길 나눔(`worker/index.js` `ROUTES`): `/api/health` → `index.js`가 바로 답함, `/api/login*` → `worker/1_login.js`, `/api/feeds*` → `2_collect_ics.js`, `/api/memo*` → `3_memo_popup.js`, `/api/briefing*` → `4_night.js`, `/api/timetable*` → `5_timetable_photo.js`, `/api/feedback*` → `6_feedback.js`, `/api/tasks*`·`/api/events*`·`/api/reminders` → `7_items.js`, `/api/calendar*` → `8_calendar_feed.js`, `/api/etl*` → `9_etl.js`, `/api/together*` → `10_together.js`, `/api/admin*` → `11_admin.js`, `/api/gcal*` → `12_gcal.js`, `/mcp`·`/oauth/*`·`/.well-known/*`·`/api/ai*` → `13_mcp.js`, `/api/activities` → `15_activities.js`.
+주소 길 나눔(`worker/index.js` `ROUTES`): `/api/health` → `index.js`가 바로 답함, `/api/login*` → `worker/1_login.js`, `/api/feeds*` → `2_collect_ics.js`, `/api/memo*` → `3_memo_popup.js`, `/api/briefing*` → `4_night.js`, `/api/timetable*` → `5_timetable_photo.js`, `/api/feedback*` → `6_feedback.js`, `/api/tasks*`·`/api/events*`·`/api/reminders` → `7_items.js`, `/api/calendar*` → `8_calendar_feed.js`, `/api/etl*` → `9_etl.js`, `/api/together*` → `10_together.js`, `/api/admin*` → `11_admin.js`, `/api/gcal*` → `12_gcal.js`, `/mcp`·`/oauth/*`·`/.well-known/*`·`/api/ai*` → `13_mcp.js`, `/api/activities` → `15_activities.js`, `/api/chat*` → `16_chat.js`.
 
 - 같은 주소에서 `/api/*`·`/mcp`·`/oauth/*`·`/.well-known/*`(AI 앱 연결)는 Worker, 나머지는 `web/dist`의 화면 파일이다.
 - 로그인은 쿠키 세션(`credentials: 'same-origin'`). 401이면 화면은 로그인 화면으로 간다.
@@ -127,7 +127,7 @@
 | 요청 | 보냄 | 받음 |
 | --- | --- | --- |
 | `GET /api/memo?limit=50` | `limit` 1~200(기본 50), `before` = 이 번호보다 앞 메모만(더 오래된 것) | `{ memos: [{ id, text, created_at, handled, event_id, task_id }] }` 최근 `limit`개를 오래된 것부터. `event_id`가 있으면 '달력에 넣었어요', `task_id`(팝업 · 밤 정리)면 '할 일에 넣었어요' |
-| `POST /api/memo` | `{ text }` | `{ memo, popup }` · `popup` = `null`(그냥 메모), 일정 `{ title, date, time, end_time, end_date?, place, by, guessed?, from?, free?, change?, repeat?, usual?, prep? }`, 할 일 `{ kind: 'task', title, date, time, minutes?, also?, plan?, by }`(마감, 모르면 `'?'`, 11-10). `?` 붙은 칸은 있을 때만 — 뜻은 아래 줄 · `3_memo_popup.js` 머리말 |
+| `POST /api/memo` | `{ text, suggest? }` · `suggest: false` = 팝업을 만들지 않음(AI 안 부름, `popup` null — 메신저에서 찾은 후보를 '저장'할 때, 11-26) | `{ memo, popup }` · `popup` = `null`(그냥 메모), 일정 `{ title, date, time, end_time, end_date?, place, by, guessed?, from?, free?, change?, repeat?, usual?, prep? }`, 할 일 `{ kind: 'task', title, date, time, minutes?, also?, plan?, by }`(마감, 모르면 `'?'`, 11-10). `?` 붙은 칸은 있을 때만 — 뜻은 아래 줄 · `3_memo_popup.js` 머리말 |
 | `POST /api/memo/:id/save` | `{ title, date, time, end_time, end_date?, place, suggested, change_id?, repeat?, remind?, prep?, edited? }` · `end_date` = 끝 날짜(시작 날짜보다 뒤일 때만 — 밤을 넘는 일정 · 여러 날 종일, 11-15), `suggested` = 받았던 popup 그대로, `change_id` = 옮길 일정(`popup.change.id`, 주면 그 일정은 달력에서 가려진다), `repeat: true` = 매주 넣기(`popup.repeat`가 있을 때 체크 칸을 켠 채 저장), `remind` = 시작 몇 분 전 알림(0~1440, 할 일은 마감 몇 분 전 — 마감 없으면 안 함), `prep: [{ title, minutes }]` = 일정 전에 끝낼 할 일(마감 = 일정 시작), `suggested`가 없으면 `edited`(true = 고친 것으로 셈). 할 일은 `{ kind: 'task', title, date, time, minutes?, also?, remind?, suggested, edited? }`(`also: [{ title, minutes }]` = 같은 메모의 나머지 할 일, 마감은 같게) | `{ event }`(매주로 넣었으면 `repeat: 넣은 횟수`, `event` = 첫 주 일정, `prep`을 넣었으면 `tasks`도) · 할 일은 `{ task, tasks }`(`tasks` = 넣은 할 일 모두, source `memo`, 마감 날짜만 있으면 23:59, 없으면 마감 없음) |
 | `POST /api/memo/:id/cancel` | `{ kind?, app? }` | `{ ok }` · 일정 팝업: 메모는 남고 밤 정리가 읽는다. 할 일 팝업(`kind: 'task'`, 화면 '메모로만'): 메모로만 남고 밤 정리도 할 일로 안 만든다. `app: true` = 앱이 쓴 메모의 팝업('이 시간에 넣기' · 모임 잡기): 취소 기록(`popup_cancel`)을 남기지 않아 팝업 정확도에 섞이지 않는다(handled = 1은 `kind: 'task'`로) |
 | `DELETE /api/memo/:id` | — | `{ ok }` 메모 하나 지우기(그 메모로 만든 일정·할 일은 남음). 없으면 404 |
@@ -268,6 +268,16 @@ AI 앱에서 쓰는 시험 공부방 · 튜터. 방 = 이번 학기 eTL 과목 �
 
 item = `{ id, src, url, title, from, to, posted, kind, tags, summary, apply_until('YYYY-MM-DD' 또는 'YYYY-MM-DDTHH:MM'), date, time, end_time, end_date, place, level('학부'|'대학원'|'전체'|null), years, colleges, who, seen }` — 모르는 칸은 null · 빈 배열. 마감이 가까운 순. '안내'(행정 알림)는 빼고 보냄.
 거르기(신청 가능 · 관심사 · 시간 됨)와 관심사 · 별표 · 숨기기는 화면이 이 기기에서(`web/src/activities.js`, localStorage `tachyon_activities_v1`). '일정에 넣기'는 `POST /api/events`.
+
+## 16_chat (컨셉 세션, 11-26 사람 요청) — 있음 (`worker/16_chat.js`), 화면은 내 설정 '메신저에서 일정 찾기'(`ChatFindRow.jsx`) · 머리 줄 '메신저 N'(`Dashboard.jsx`, `chatFind.js`)
+
+안드로이드 앱이 폰 알림(카톡 · 문자 · 고른 앱)에서 날짜 · 시각 · 마감 말이 있는 메시지만 폰 안에 담고(`app/android-native/.../chat/`), 화면이 앱을 열 때 그 글 · 받은 시각만 보낸다. 서버는 메모 팝업과 같은 길(`3_memo_popup.js suggestEvent`)로 후보만 만들고 **아무것도 저장하지 않는다**(로그에는 개수만). 방 이름 · 보낸 사람은 오지 않는다.
+
+| 주소 | 보내는 것 | 받는 것 |
+|---|---|---|
+| `POST /api/chat/find` | `{ items: [{ text, at }] }` — 8개까지(넘으면 400), `text` 600자까지 읽음, `at` = 받은 시각(밀리초 · ISO, '내일'은 받은 날 기준, 2주보다 오래되면 빠짐) | `{ found: [{ i, popup }] }` — `i` = items 번호, `popup` = 메모 팝업 모양. 일정 · 할 일이 아니거나 날짜가 이미 지난 것은 빠짐. 10분에 6번까지(넘으면 429) |
+
+사람이 후보에서 '저장'을 누르면 화면이 그때 메모를 넣고(`POST /api/memo { text: '[카카오톡] …', suggest: false }`) 메모 팝업 저장(`POST /api/memo/:id/save`)과 같은 길로 넣는다. '버리기'는 서버에 아무것도 보내지 않는다.
 
 ## 아직 화면이 없는 것 (2단계)
 

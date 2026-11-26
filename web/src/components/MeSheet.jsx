@@ -6,8 +6,10 @@ import { FIRSTS, FOCUSES, TEXTS, WAKES, applyText, readPrefs, savePrefs } from '
 import { setWake } from '../slots.js';
 import { dateKey } from '../density.js';
 import { focusWeek } from '../taskLocal.js';
-import { canMorning, dueSoonOn, morningOn, notifyState, planMorning, turnDueSoon, turnMorningOff, turnMorningOn } from '../native.js';
+import { canMorning, dueSoonOn, inApp, morningOn, notifyState, planMorning, turnDueSoon, turnMorningOff, turnMorningOn } from '../native.js';
 import { isExample } from '../api.js';
+import { canChat } from '../chatFind.js';
+import ChatFindRow from './ChatFindRow.jsx';
 import Sheet from './Sheet.jsx';
 
 const NO_PERM = '알림 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 알림에서 켜 주세요.';
@@ -107,6 +109,9 @@ export default function MeSheet({ start = false, onClose, onDoneList, onSetup })
           />
         </>
       )}
+      {/* 메신저에서 일정 찾기(11-26, ChatFindRow): 안드로이드 앱에서만. 그 전 APK(플러그인 없음)에는 새 앱을 깔라는 한 줄 */}
+      {!start && !isExample() && canChat() && <ChatFindRow />}
+      {!start && !isExample() && inApp() && !canChat() && <p className="hint">메신저(카톡 · 문자)에서 일정 찾기는 새 앱에서 돼요. GitHub Releases ‘앱-시험판’의 새 APK를 깔아 주세요.</p>}
       {!start && (
         <>
           <p className="hint num">이번 주 집중한 시간: {week ? `${week}분` : '아직 없어요'} (할 일을 눌러 ‘집중’을 시작하면 쌓여요)</p>

@@ -16,6 +16,7 @@
 //   /api/gcal*       → 12_gcal.js            구글 캘린더 실시간 양방향 연동(노션 캘린더는 구글 캘린더를 보여 줌). 쓰기 요청 뒤에도 부른다(아래)
 //   /mcp, /oauth/*, /.well-known/*, /api/ai* → 13_mcp.js   AI 앱(Claude·ChatGPT·Gemini) 연결: 원격 MCP 서버 + 그 로그인(OAuth)
 //   /api/activities  → 15_activities.js      활동 모아보기: 서울대 공개 게시판(SNU 캘린더 · 일반공지) → AI 카드(로그인 없이 읽힘, R2 한 파일)
+//   /api/chat*       → 16_chat.js            메신저에서 일정 찾기(안드로이드 앱이 모은 메시지 글 → 일정·할 일 후보, 저장 안 함)
 //
 // 번호 파일 약속: `export async function handle(request, env, ctx, user)`
 //   user = 로그인한 사람의 users 행(로그인 안 했으면 null). Cron이 필요하면 `export async function scheduled(event, env, ctx)`.
@@ -53,6 +54,7 @@ export const ROUTES = [
   ["/.well-known", "13_mcp"],
   ["/api/ai", "13_mcp"],
   ["/api/activities", "15_activities"],
+  ["/api/chat", "16_chat"],
 ];
 
 // wrangler.toml의 crons가 모두 여기 있어야 한다 (UTC, 없는 Cron은 건너뛴다)
@@ -64,7 +66,7 @@ export const CRONS = {
 };
 
 // 쓰기 요청이 끝나면 바뀐 일정을 구글 캘린더에 바로 보낸다(연동한 사람만, 안 한 사람은 DB 읽기 한 번). 일정을 안 건드리는 곳은 뺀다(주소로 더 가르는 것은 아래 changesEvents)
-const NO_GCAL_AFTER = new Set(["1_login", "4_night", "6_feedback", "10_together", "11_admin", "12_gcal", "13_mcp", "15_activities"]);
+const NO_GCAL_AFTER = new Set(["1_login", "4_night", "6_feedback", "10_together", "11_admin", "12_gcal", "13_mcp", "15_activities", "16_chat"]);
 // 읽기 요청. 이 밖은 쓰기라 Origin을 보고, 끝나면 구글 캘린더에 보낸다
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 // 다른 곳(AI 앱의 서버·브라우저)에서 바로 부르는 주소. 쿠키가 아니라 토큰으로 사람을 알아서 다른 사이트에서 와도 된다(13_mcp.js)
@@ -184,6 +186,7 @@ const IMPORTERS = {
   12: (rest) => import(`./12_${rest}.js`),
   13: (rest) => import(`./13_${rest}.js`),
   15: (rest) => import(`./15_${rest}.js`),
+  16: (rest) => import(`./16_${rest}.js`),
 };
 
 /** 번호 파일(예: "3_memo_popup")을 불러온다. 아직 없으면 null. */

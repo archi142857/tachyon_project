@@ -14,6 +14,7 @@
 //
 // 주소 (worker/index.js가 /api/memo* 를 여기로 보낸다. 응답은 모두 JSON)
 //   POST   /api/memo              { text }                    → { memo, popup }   popup은 일정·할 일이 아니면 null
+//                                 suggest = false면 팝업을 만들지 않는다(popup null, AI 안 부름) — 메신저에서 찾은 후보(16_chat.js)를 사람이 '넣기'로 저장할 때 화면이 씀(11-26)
 //   GET    /api/memo?before=&limit=                           → { memos }         오래된 것부터, event_id·task_id = 이 메모로 만든 일정·할 일
 //   POST   /api/memo/:id/save     { title, date, time, end_time, end_date?, place, suggested, change_id, repeat } → { event, repeat? }
 //                                 end_date = 끝 날짜(시작 날짜보다 뒤일 때만, 11-15 밤을 넘는 일정 · 여러 날 종일). 매주면 첫 날과의 날 수 그대로
@@ -78,7 +79,7 @@ async function addMemo(request, env, ctx, user) {
     env.DB.prepare("INSERT INTO memos (user_id, text, created_at) VALUES (?, ?, ?) RETURNING id, text, created_at, handled")
       .bind(user.id, text, isoKst(now))
       .first(),
-    suggestEvent(env, text, now, { ctx, userId: user.id }),
+    body.suggest === false ? null : suggestEvent(env, text, now, { ctx, userId: user.id }),
   ]);
   return json({ memo, popup });
 }

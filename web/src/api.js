@@ -473,13 +473,21 @@ export function clearMemos() {
 // 메모 하나를 보내고, 일정처럼 보이면 popup { title, date, time, end_time, place, by },
 // 할 일처럼 보이면 popup { kind: 'task', title, date, time, minutes?, also?, by }(마감, 모르면 '?')를 받는다.
 // AI 때문에 짧은 메모는 2.5초, 긴 메모(120자 이상이나 3줄 이상)는 8초까지 걸릴 수 있다.
-export function sendMemo(text) {
+// suggest: false = 팝업을 만들지 않는다(AI 안 부름, popup null) — 메신저에서 찾은 후보를 '저장'할 때(chatFind.js, 11-26)
+export function sendMemo(text, { suggest = true } = {}) {
   if (ex) {
     const memo = { id: Date.now(), text, created_at: toKstIso(new Date()), handled: 0, event_id: null };
     ex.memos.push(memo);
-    return reply({ memo, popup: examplePopup(text) }, 450);
+    return reply({ memo, popup: suggest ? examplePopup(text) : null }, 450);
   }
-  return call('POST', '/api/memo', { text });
+  return call('POST', '/api/memo', suggest ? { text } : { text, suggest: false });
+}
+
+// 메신저에서 일정 찾기(11-26, chatFind.js): 폰 안에 담긴 메시지 글 · 받은 시각([{ text, at }], 8개까지) → { found: [{ i, popup }] }.
+// 서버(worker/16_chat.js)는 아무것도 저장하지 않는다. 10분에 6번까지(429)
+export function findInChats(items) {
+  if (ex) return reply({ found: [] });
+  return call('POST', '/api/chat/find', { items });
 }
 
 // 팝업 저장. fields = { title, date, time, end_time, place }('?' 그대로), suggested = 받았던 popup.

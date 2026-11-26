@@ -29,6 +29,7 @@ test('주소 → 번호 파일', () => {
   assert.equal(routeFor('/api/gcal/sync'), '12_gcal');
   for (const path of ['/mcp', '/oauth/token', '/.well-known/oauth-authorization-server', '/api/ai']) assert.equal(routeFor(path), '13_mcp', path);
   assert.equal(routeFor('/api/activities'), '15_activities');
+  assert.equal(routeFor('/api/chat/find'), '16_chat');
   assert.equal(routeFor('/api/loginx'), null);
   assert.equal(routeFor('/'), null);
 });

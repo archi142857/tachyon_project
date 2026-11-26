@@ -10,6 +10,7 @@
 // popup.prep = 일정 전에 끝낼 할 일([{ title, minutes }], 11-14 '여행 전 항공권·숙박은 여행까지 할 일'). 켜 둔 채 저장하면 마감 = 일정 시작인 할 일로. 끌 수 있다.
 // popup.together = 주 달력의 다 같이 빈 시간 띠에서 잡은 모임이면 그 그룹 이름(11-13). 내 달력에만 넣는다고 알려 준다.
 // 리마인드(11-16 사람 "팝업에서 바로 리마인드 할지 말지"): 일정·할 일 모두 맨 아래 '리마인드' — 기본 꺼짐(옮길 일정에 걸어 둔 알림은 그 값), 켜면 저장 때 remind(몇 분 전)를 같이 보낸다(RemindRow).
+// source = 메신저에서 찾은 후보(11-26, chatFind.js)면 { line: 출처 줄, text: 메시지 글 } — 제목 아래에 보이고, '취소' · '메모로만' 대신 '버리기'(메모가 아직 없어서).
 // popup.guessed = 사람이 안 썼는데 서버가 채운 칸 이름(AI b5fe7db: date · time · end_time · place) → 그 칸만 추천처럼 점선(사람 피드백 5, 모양은 디자인이 정하면 맞춘다).
 import { useEffect, useRef, useState } from 'react';
 import { useLift } from '../lift.js';
@@ -41,6 +42,17 @@ function whenText(start) {
 }
 
 const show = (v) => (v && v !== '?' ? v : <span className="unknown">?</span>);
+
+// 메신저에서 찾은 후보의 출처: '카카오톡 · 팀플방 · 11/26(목) 19:40에 받음' + 메시지 글(길면 세 줄까지, 눌러서 펼침은 없음 — 다 보려면 메신저에서)
+function Source({ source }) {
+  if (!source) return null;
+  return (
+    <div className="popup-source">
+      <p className="popup-source-line">{source.line}</p>
+      <blockquote className="popup-source-text">{source.text}</blockquote>
+    </div>
+  );
+}
 
 // 고치기 칸이 열리면(처음부터 · '고치기'를 눌러) 첫 칸에 초점 — 누른 '고치기'가 사라져 초점이 body로 떨어지거나,
 // 막힌 '넣기' · '저장'의 autoFocus가 안 먹어 초점이 뒤에 남지 않게. ref라 작은 창 · 가운데 창 팝업도 그 창의 칸으로 간다
@@ -82,7 +94,7 @@ export function planText(items, plan, when) {
   });
 }
 
-function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing }) {
+function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing, source }) {
   const [editing, setEditing] = useState(popup.title === '?');
   const box = useEditFocus(editing, onEditing);
   const [lifted, onFocus] = useLift(); // 폰: 글자판 뜨는 칸에 초점이 가면 위로(날짜 · 시각 칸은 그대로, lift.js)
@@ -104,6 +116,7 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing }) {
   return (
     <div ref={box} className={lifted ? 'popup front lifted' : 'popup front'} onFocus={onFocus} role="dialog" aria-modal="true" aria-labelledby="memo-popup-title">
       <p className="popup-title" id="memo-popup-title">{editing ? '고쳐서 할 일로' : items.length > 1 ? `할 일 ${items.length}개로 넣을까요?` : '할 일로 넣을까요?'}</p>
+      <Source source={source} />
       {editing ? (
         <div className="form-grid">
           {form.titles.map((title, i) => (
@@ -162,7 +175,7 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing }) {
           </button>
         )}
         <button type="button" className="btn-text quiet" disabled={busy} onClick={onCancel}>
-          메모로만
+          {source ? '버리기' : '메모로만'}
         </button>
       </div>
     </div>
@@ -171,12 +184,12 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing }) {
 
 // error = 이 메모의 저장 실패 글(Dashboard, 없으면 null) — 작은 창 · 가운데 창엔 스낵바가 없어 팝업 안에 보인다
 // onEditing(on) = 고치기 칸이 열렸는지(Dashboard: 그동안은 막을 눌러도 닫지 않는다 — 고친 값을 잃지 않게)
-export default function MemoPopup({ popup, plan, busy, error = null, onSave, onCancel, onEditing }) {
-  if (popup.kind === 'task') return <TaskPopup popup={popup} plan={plan} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} />;
-  return <EventPopup popup={popup} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} />;
+export default function MemoPopup({ popup, plan, busy, error = null, onSave, onCancel, onEditing, source = null }) {
+  if (popup.kind === 'task') return <TaskPopup popup={popup} plan={plan} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} source={source} />;
+  return <EventPopup popup={popup} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} source={source} />;
 }
 
-function EventPopup({ popup, busy, error, onSave, onCancel, onEditing }) {
+function EventPopup({ popup, busy, error, onSave, onCancel, onEditing, source }) {
   const canSaveAsIs = popup.title !== '?' && popup.date !== '?';
   const [editing, setEditing] = useState(!canSaveAsIs); // 이름이나 날짜를 모르면 고치기 칸부터(머리 주석 · TaskPopup과 같게)
   const box = useEditFocus(editing, onEditing);
@@ -196,6 +209,7 @@ function EventPopup({ popup, busy, error, onSave, onCancel, onEditing }) {
   return (
     <div ref={box} className={lifted ? 'popup front lifted' : 'popup front'} onFocus={onFocus} role="dialog" aria-modal="true" aria-labelledby="memo-popup-title">
       <p className="popup-title" id="memo-popup-title">{editing ? '고쳐서 저장' : '이대로 저장할까요?'}</p>
+      <Source source={source} />
       {editing ? (
         <EventForm form={form} onChange={setForm} idPrefix="popup" />
       ) : (
@@ -261,7 +275,7 @@ function EventPopup({ popup, busy, error, onSave, onCancel, onEditing }) {
           </button>
         )}
         <button type="button" className="btn-text quiet" disabled={busy} onClick={onCancel}>
-          취소
+          {source ? '버리기' : '취소'}
         </button>
       </div>
     </div>

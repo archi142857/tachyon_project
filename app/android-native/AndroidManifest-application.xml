@@ -37,3 +37,14 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- 메신저에서 일정 찾기(11-26, chat/): 폰 알림을 받는 서비스. 사람이 폰 설정의 '알림 접근'에서 Tachyon을 켜야 돈다.
+             Tachyon 내 설정에서 켜 둔 때만, 고른 앱(카톡 · 문자 …) 알림에서 일정 같은 말만 폰 안에 담는다 -->
+        <service
+            android:name="com.tachyonproject.app.chat.ChatCaptureService"
+            android:exported="false"
+            android:label="@string/chat_service_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>

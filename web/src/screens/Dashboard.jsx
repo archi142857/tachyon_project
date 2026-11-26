@@ -10,6 +10,7 @@ import Composer from '../components/Composer.jsx';
 import { FloatMemo, FloatPopup, activeWindow, canFloat, growFloat, openCenterWindow, shrinkFloat, useFloatWindow } from '../components/MemoFloat.jsx';
 import { EventEditSheet, EventInfoSheet, TaskEditSheet } from '../components/EditSheets.jsx';
 import { onEtlLinked, takeHashGift } from '../etlToken.js';
+import { canChat, dropFound, foundList, memoText, onAppBack, sourceLine, takeChats } from '../chatFind.js';
 import InboxSheet from '../components/InboxSheet.jsx';
 import GuideSheet, { guideSeen } from '../components/GuideSheet.jsx';
 import Icon from '../components/Icon.jsx';
@@ -329,6 +330,10 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const [memos, setMemos] = useState([]);
   const [popup, setPopup] = useState(null); // { memoId, popup }
   const popupNow = useRef(null); // 지금 떠 있는 팝업 — 메모 답이 늦게 오면 그 사이 앞 팝업을 닫았는지 본다(sendMemo)
+  // 메신저에서 찾은 후보(11-26, chatFind.js): 이 기기에 적힌 목록 → 머리 줄 '메신저 N'. 저장할 때 넣은 메모(저장이 실패해 다시 누를 때 또 넣지 않게)
+  const [chatFound, setChatFound] = useState(() => (canChat() && !example ? foundList() : []));
+  const chatMemo = useRef(null);
+  const openChatRef = useRef(null);
   popupNow.current = popup;
   const [waiting, setWaiting] = useState(false);
   const [floatWin, openFloat, closeFloat] = useFloatWindow(); // 데스크탑 작은 메모 창(11-17, MemoFloat.jsx)
@@ -518,6 +523,27 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       }),
     [loadEvents, loadRank],
   );
+  // 메신저에서 일정 찾기(11-26, chatFind.js · 안드로이드 chat/): 화면을 열 때 · 앱으로 돌아올 때 폰 안에 담긴 메시지를 후보로 바꾼다
+  // → 머리 줄 '메신저 N'. 새로 찾았으면 한 줄로 알리고 '보기'로 바로 연다(떠 있는 알림 줄은 덮지 않는다). 못 바꿨으면 다음에 다시(폰 안에 그대로)
+  useEffect(() => {
+    if (!canChat() || example) return;
+    let live = true;
+    const take = () =>
+      takeChats().then(
+        (n) => {
+          if (!live) return;
+          setChatFound(foundList());
+          if (n) setSnack((s) => s ?? { text: `메신저에서 일정 같은 말 ${n}개를 찾았어요`, actionLabel: '보기', onAction: () => openChatRef.current?.() });
+        },
+        () => live && setChatFound(foundList()),
+      );
+    take();
+    const stop = onAppBack(take);
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [example]);
   // 옛 PC eTL 북마크(11-20~23판)가 이 탭을 연 경우(/#etl=…) → 주소에서 바로 지우고 eTL 창에서 연결
   const [etlGift, setEtlGift] = useState(takeHashGift);
   useEffect(() => {
@@ -789,19 +815,51 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     }
   }
 
+  // 머리 줄 '메신저 N' · 알림 줄 '보기': 찾은 후보를 오래된 것부터 하나씩 메모 팝업으로(저장 · 고치기 · 버리기). 떠 있는 창이 있으면 말만
+  function openChatFound() {
+    if (waiting) return void setSnack({ text: '앞 메모를 살펴보는 중이에요. 잠시 후 다시 눌러 주세요' });
+    if (popup) return void setSnack({ text: '아직 떠 있는 창이 있어요. 먼저 저장하거나 닫아 주세요' });
+    const list = foundList();
+    setChatFound(list);
+    if (!list.length) return;
+    setPopupWhere('main');
+    setPopup({ memoId: `chat:${list[0].key}`, chat: list[0], suggested: list[0].popup, popup: list[0].popup });
+  }
+  openChatRef.current = openChatFound;
+
   function showWeekOf(date) {
     setPage('cal');
     if (!calDays) setCal({ month: false }); // 고른 날 수는 그대로
     setWeekFrom(dayStart(date).toISOString());
   }
 
+  // 메신저 후보(popup.chat)는 '저장'을 누를 때 처음으로 메모를 넣는다(그 전에는 서버에 글이 없다) → 그 메모로 메모 팝업과 같은 길. 다른 팝업은 그 메모 그대로
+  async function memoForPopup() {
+    if (!popup.chat) return popup.memoId;
+    if (chatMemo.current?.key === popup.chat.key) return chatMemo.current.id; // 메모까지 넣고 저장만 못 했으면(다시 누름) 그 메모로
+    const { memo } = await api.sendMemo(memoText(popup.chat), { suggest: false });
+    chatMemo.current = { key: popup.chat.key, id: memo.id };
+    if (got.memo) seqs.current.memo += 1; // sendMemo와 같이: 앞서 나간 메모 목록 답은 버린다(방금 넣은 메모를 지우지 않게)
+    setMemos((m) => [...m, memo]);
+    return memo.id;
+  }
+
+  // 메신저 후보를 저장했거나 버렸다: 찾은 목록에서 빼고 머리 줄 수를 다시
+  function doneChat(key) {
+    dropFound(key);
+    chatMemo.current = null;
+    setChatFound(foundList());
+  }
+
   async function savePopup(fields, changeId, weekly) {
     setBusy(true);
     setPopupError(null);
     try {
+      const memoId = await memoForPopup();
       if (fields.kind === 'task') {
         // 할 일 팝업 → 할 일 목록에 바로(걸리는 시간은 팝업의 어림, 없으면 밤 정리가 채운다). 한 메모에 여럿이면 tasks
-        const { task, tasks = [task] } = await api.savePopup(popup.memoId, fields, 'suggested' in popup ? popup.suggested : popup.popup);
+        const { task, tasks = [task] } = await api.savePopup(memoId, fields, 'suggested' in popup ? popup.suggested : popup.popup);
+        if (popup.chat) doneChat(popup.chat.key);
         // 메모에 하기로 한 날·때를 썼으면(서버 popup.plan, 11-15 '월요일 오전에 …') 이 기기에 적어 둔다 → 그날 전엔 오늘 자리를 안 잡고 그날엔 그때 추천.
         // 고치기에서 마감 날짜를 바꿨으면 같은 날이던 계획도 따라간다
         const asked = popup.popup.plan;
@@ -810,7 +868,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           tasks.forEach((t) => planTask(t.id, when, todayKey));
           setLocalTick((n) => n + 1);
         }
-        setMemos((m) => m.map((x) => (x.id === popup.memoId ? { ...x, handled: 1, task_id: task.id } : x)));
+        setMemos((m) => m.map((x) => (x.id === memoId ? { ...x, handled: 1, task_id: task.id } : x)));
         setPopup(null);
         loadRank();
         const whenText = when && when.date !== todayKey ? ` · ${planLabel(when, now)}에` : '';
@@ -833,12 +891,13 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           return;
         }
         // 방금 넣은 것은 한 번에 되돌린다(Ctrl+Z). 메모의 '할 일에 넣었어요'도 함께 뗀다
-        setSnack({ text: added, actionLabel: '되돌리기', onAction: undoTasks(tasks, popup.memoId) });
+        setSnack({ text: added, actionLabel: '되돌리기', onAction: undoTasks(tasks, memoId) });
         return;
       }
-      const { event, repeat, tasks: prepTasks = [] } = await api.savePopup(popup.memoId, fields, 'suggested' in popup ? popup.suggested : popup.popup, changeId, weekly);
+      const { event, repeat, tasks: prepTasks = [] } = await api.savePopup(memoId, fields, 'suggested' in popup ? popup.suggested : popup.popup, changeId, weekly);
+      if (popup.chat) doneChat(popup.chat.key);
       if (prepTasks.length) loadRank(); // 일정 전에 할 일(prep)도 넣었으면 할 일 목록을 다시
-      setMemos((m) => m.map((x) => (x.id === popup.memoId ? { ...x, handled: 1, event_id: event.id } : x)));
+      setMemos((m) => m.map((x) => (x.id === memoId ? { ...x, handled: 1, event_id: event.id } : x)));
       setPopup(null);
       const shown = api.normalizeEvent(event);
       // '이 시간에 넣기': 저장된 시각으로 그 할 일을 오늘 '정함'에(고치기에서 바꿨으면 바꾼 대로, 다른 날 · 종일로 저장했으면 정하지 않는다).
@@ -892,6 +951,13 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   // 할 일 팝업 · 앱이 쓴 메모('이 시간에 넣기' · 모임 잡기 — suggested가 있음)는 메모로만 둔다(handled = 1): 밤 정리가 같은 할 일을 또 만들지 않게
   function cancelPopup() {
     if (busy) return; // 저장하는 중엔 닫지 않는다(막 · Esc · 뒤로 · 창 닫기 모두 여기를 지난다 — 저장과 취소가 같이 나가지 않게)
+    if (popup.chat) {
+      // 메신저 후보의 '버리기': 서버에는 아무것도 없다. 저장하다 실패해 메모만 생겼으면 메모로만(handled — 밤 정리가 읽지 않게)
+      if (chatMemo.current?.key === popup.chat.key) api.cancelPopup(chatMemo.current.id, 'task', true).catch(() => null);
+      doneChat(popup.chat.key);
+      setPopup(null);
+      return;
+    }
     const app = 'suggested' in popup; // 앱이 쓴 메모의 팝업 — AI가 고른 게 아니라 팝업 정확도(취소 기록)에 넣지 않는다
     const kind = popup.popup.kind === 'task' || app ? 'task' : undefined;
     api.cancelPopup(popup.memoId, kind, app).catch((err) => kind && setSnack({ text: why(err, '메모로만 두지 못했어요. 밤 정리 뒤 할 일에 생기면 지워 주세요') }));
@@ -1262,7 +1328,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   // 고치기 칸이 열린 팝업의 memoId(MemoPopup onEditing) — 그동안은 막을 눌러도 닫지 않는다(폰에서 글자판을 내리려다 고친 값을 잃지 않게)
   const editingPopup = useRef(null);
   // 추천 시간은 오늘 화면(TodayView)과 같은 목록 · 정한 자리 · 하기로 한 날로 센다 — 넣은 뒤 오늘 화면에서도 같은 자리에 오게
-  const popupView = popup && <MemoPopup key={popup.memoId} popup={popup.popup} plan={{ events: planEvents, tasks: todayTasks.slice(0, wide ? 6 : 3), fixed: fixedToday, plans: plansAhead, today, now }} busy={busy} error={popupError?.memoId === popup.memoId ? popupError.text : null} onSave={savePopup} onCancel={cancelPopup} onEditing={(on) => (editingPopup.current = on ? popup.memoId : null)} />;
+  const popupView = popup && <MemoPopup key={popup.memoId} popup={popup.popup} plan={{ events: planEvents, tasks: todayTasks.slice(0, wide ? 6 : 3), fixed: fixedToday, plans: plansAhead, today, now }} busy={busy} error={popupError?.memoId === popup.memoId ? popupError.text : null} onSave={savePopup} onCancel={cancelPopup} onEditing={(on) => (editingPopup.current = on ? popup.memoId : null)} source={popup.chat ? { line: sourceLine(popup.chat), text: popup.chat.text } : null} />;
 
   // 메모 칸에 'M/D '(일정) 또는 'M/D까지 '(할 일)를 적어 두고 초점 — 나머지는 사람이 적고 보내면 메모 → 팝업 → 저장.
   // 날 = 보이는 기간에 오늘이 있으면 오늘, 아니면 그 기간 첫날(월 보기는 그 달 1일). 지난 날을 적은 메모는 서버가 팝업 없이 메모로만 두니
@@ -1455,6 +1521,11 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
               <i />
             </button>
           )}
+          {chatFound.length > 0 && (
+            <button type="button" className="btn-text chat-found num" aria-label={`메신저에서 찾은 일정 ${chatFound.length}개 보기`} title="메신저에서 찾은 일정" onClick={() => openChatRef.current?.()}>
+              메신저 {chatFound.length}
+            </button>
+          )}
           <button type="button" className="icon-btn" aria-label="오늘 브리핑" title="오늘 브리핑" onClick={() => setSheet('inbox')}>
             <Icon name="inbox" />
           </button>
@@ -1620,7 +1691,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         {floatWin &&
           createPortal(
             popupInFloat ? (
-              <FloatPopup win={floatWin} onCancel={cancelPopup} label={popup.popup?.kind === 'task' ? '메모로만' : '취소'}>
+              <FloatPopup win={floatWin} onCancel={cancelPopup} label={popup.chat ? '버리기' : popup.popup?.kind === 'task' ? '메모로만' : '취소'}>
                 {popupView}
               </FloatPopup>
             ) : (
@@ -1630,7 +1701,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           )}
         {popupInCenter &&
           createPortal(
-            <FloatPopup win={popWin} onCancel={cancelPopup} mode="center" label={popup.popup?.kind === 'task' ? '메모로만' : '취소'}>
+            <FloatPopup win={popWin} onCancel={cancelPopup} mode="center" label={popup.chat ? '버리기' : popup.popup?.kind === 'task' ? '메모로만' : '취소'}>
               {popupView}
             </FloatPopup>,
             popWin.document.body,
