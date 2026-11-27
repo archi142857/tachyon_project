@@ -385,7 +385,21 @@ async function pullChanges(env, row, auth, now) {
                 json_extract(value, '$.end') AS e, json_extract(value, '$.place') AS place, json_extract(value, '$.seen') AS seen`;
   const userId = row.user_id;
   const whole = full && items.complete; // 기간 전체를 다 받음
+  // 바뀌거나 지워지는 구글 일정(지운 것은 seen '-' = 늘 다름). 폰 캘린더도 같은 구글 계정을 비추니
+  const touched = JSON.stringify([...live.map((g) => ({ gid: g.gid, seen: g.seen })), ...dead.map((gid) => ({ gid, seen: '-' }))]);
   const done = await env.DB.batch([
+    // 11-27: 구글에서 옮긴 일정의 폰 사본(source device)이 폰이 다시 보낼 때까지 옛 시각에 따로 남았다 →
+    // 바꾸기 전 이름·시작이 같은 폰 사본을 먼저 지운다(사람이 고른 리마인드 · 중요 · 가림이 있는 줄은 남김, deviceTwinCleanup과 같음).
+    // CROSS JOIN = 이 순서 그대로: 받은 목록 → gcal_id 색인 → (user_id, start) 색인. 그냥 JOIN이면 SQLite가 폰 일정 전체(최대 3천 줄)부터
+    // 훑어 받을 때마다 D1 읽기가 든다(EXPLAIN QUERY PLAN으로 확인)
+    env.DB.prepare(
+      `WITH j AS MATERIALIZED (SELECT json_extract(value, '$.gid') AS gid, json_extract(value, '$.seen') AS seen FROM json_each(?2))
+       DELETE FROM events WHERE id IN (
+         SELECT d.id FROM j CROSS JOIN events x CROSS JOIN events d
+          WHERE x.user_id = ?1 AND x.gcal_id = j.gid AND x.gcal_seen IS NOT j.seen
+            AND d.user_id = ?1 AND d.start = x.start AND d.title = x.title
+            AND d.source = 'device' AND d.moved_to IS NULL AND d.remind IS NULL AND d.important = 0)`,
+    ).bind(userId, touched),
     // 이미 짝이 있는 일정(어느 쪽에서 왔든)은 구글에서 바뀐 것만 고친다. MATERIALIZED: 받은 목록을 한 번만 풀고 일정은 색인으로 찾는다
     // (안 그러면 일정마다 JSON을 다시 읽어 '일정 수 × 받은 수'로 느려진다)
     env.DB.prepare(

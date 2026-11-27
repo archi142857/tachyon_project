@@ -189,6 +189,36 @@ test('구글 → Tachyon: 전체 받기(옛 ICS 구글 일정 정리) → 바뀐
   assert.equal((await ctx2.settle()).length, 0);
 });
 
+test('구글에서 옮기거나 지운 일정: 폰 캘린더 사본(옛 이름·시작)도 지운다 · 리마인드를 단 사본과 다른 일정은 남긴다', async () => {
+  const g = fakeGoogle();
+  const { env, a, event, row, all } = await setup();
+  const at = (h) => ({ dateTime: `2026-11-20T${String(h).padStart(2, '0')}:00:00Z` });
+  g.events.set('gmove', { id: 'gmove', status: 'confirmed', summary: '예시 합주', start: at(9), end: at(10) });
+  g.events.set('gdrop', { id: 'gdrop', status: 'confirmed', summary: '예시 모임', start: at(11), end: at(12) });
+  g.events.set('gkeep', { id: 'gkeep', status: 'confirmed', summary: '예시 수업', start: at(5), end: at(6) });
+  await sync(env, a.id);
+  const phone = (title, start) => event(title, start, null, 'device', `p-${title}@1`).then((r) => r.id);
+  const moved = await phone('예시 합주', '2026-11-20T18:00:00+09:00');
+  const dropped = await phone('예시 모임', '2026-11-20T20:00:00+09:00');
+  const kept = await phone('예시 수업', '2026-11-20T14:00:00+09:00');
+  const other = await phone('예시 다른 일정', '2026-11-20T18:00:00+09:00');
+  const remind = (await event('예시 모임', '2026-11-20T20:00:00+09:00', null, 'device', 'p-예시 모임@2')).id;
+  await env.DB.prepare("UPDATE events SET remind = '-10' WHERE id = ?").bind(remind).run();
+
+  g.events.set('gmove', { ...g.events.get('gmove'), start: at(10), end: at(13) });
+  g.updated.set('gmove', NOW + 60000);
+  g.events.delete('gdrop');
+  g.cancelled.add('gdrop');
+  await sync(env, a.id, { now: NOW + 60000 });
+  assert.equal(await row(moved), null, '옮긴 일정의 옛 사본은 지운다');
+  assert.equal(await row(dropped), null, '지운 일정의 사본도 지운다');
+  assert.ok(await row(kept), '안 바뀐 일정의 사본은 그대로(화면에서 하나로 합쳐 보인다)');
+  assert.ok(await row(other), '이름이 다르면 시각이 같아도 남긴다');
+  assert.ok(await row(remind), '사람이 리마인드를 단 사본은 남긴다');
+  const [m] = await all("SELECT start FROM events WHERE gcal_id = 'gmove'");
+  assert.equal(m.start, '2026-11-20T19:00:00+09:00');
+});
+
 test('연동 중: 구글 일정도 고치기·지우기 되고 구글에 바로 간다 · 구독 주소엔 일정이 빠진다', async () => {
   const g = fakeGoogle();
   const { env, a, event, cookie, row } = await setup();
