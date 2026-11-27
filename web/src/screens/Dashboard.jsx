@@ -1438,7 +1438,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const deleteMemo = (memo) =>
     api.deleteMemo(memo.id).then(() => {
       setMemos((m) => m.filter((x) => x.id !== memo.id));
-      setSnack({ text: '메모를 지웠어요' });
+      // 되돌리기 = 같은 글을 메모로만 다시 적는다(시각은 지금, 넣은 일정 · 할 일은 처음부터 그대로라 잇지 않는다)
+      setSnack({ text: '메모를 지웠어요', actionLabel: '되돌리기', onAction: () => api.sendMemo(memo.text, { suggest: false }).then(loadMemos, undoFailed(loadMemos)) });
     });
   const openMemoEvent = (id) => {
     const ev = allEvents.find((e) => String(e.id) === String(id));
