@@ -120,7 +120,7 @@
   - `task_min` = 하루 편한 몫(`daily_min`, 기본 180분 — 빈 시간이 더 적으면 빈 시간) 안에서 나눈 할 일. `extra_min` = 편한 몫이 모자라 빈 시간까지 더 넣은 몫(빠듯). `over_min` = 빈 시간도 모자라 마지막 날에 넘친 몫. `cram_min` = 견주기용, 마지막 날에 몰아서 할 때의 할 일.
   - `items` = 그날 나뉜 할 일과 분(`task_id`는 `/api/tasks`의 `id`).
 - **그리는 법(제안)**: 고리 한 바퀴 = `awake.minutes`. 일정 `event_min`, 할 일 `task_min`, 빠듯 `extra_min`(다른 색), 넘치면(`over_min > 0`) 붉은 테. 주 '고르게' 줄 = 날마다 `event_min + task_min + extra_min + over_min` 막대와 평균선, 옅은 테두리 = `event_min + cram_min`(몰아서 할 때).
-- 여유(`slack_days`) = 마지막 날까지 편한 몫의 합 − 그 마감까지 할 양(앞 마감 것 포함), 하루 편한 몫 단위. 0보다 작으면 그 마감 앞의 날들에 `extra_min`·`over_min`이 생기고 `warning`이 '… 하루 3시간으로는 약 N시간 모자라요'가 된다.
+- 여유(`slack_days`) = 마지막 날까지 편한 몫의 합 − 그 마감까지 할 양(앞 마감 것 포함), 하루 편한 몫 단위. 0보다 작으면 그 마감 앞의 날들에 `extra_min`·`over_min`이 생기고 `warning`이 '… 하루 3시간으로는 N시간쯤 모자라요'가 된다.
 
 ## 3_memo_popup (AI 세션) — 있음
 

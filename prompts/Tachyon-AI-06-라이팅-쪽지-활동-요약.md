@@ -1,7 +1,7 @@
 # Tachyon-AI-06 · 공유 폴더 쪽지 처리: 활동 요약은 가운뎃점 대신 쉼표로(라이팅 A1)
 
 - 날짜: 2026-11-28
-- 도구: Claude Code (Claude Opus 5.5) — archi142857 쪽 'AI' 세션. git, node 시험, 구글 드라이브(받은편지함 쪽지), claude.ai 프로젝트 문서(`Tachyon_라이팅_스킬.md` 읽기). 앱 안의 AI는 이 일에서 부르지 않음
+- 도구: Claude Code (Claude Opus 5.5) — archi142857 쪽 'AI' 세션. git, node 시험, `wrangler deploy --dry-run`(묶기만), GitHub REST API(배포 결과), 구글 드라이브(받은편지함 쪽지), claude.ai 프로젝트 문서(`Tachyon_라이팅_스킬.md` 읽기). 앱 안의 AI는 이 일에서 부르지 않음
 - 기록 유형: 사용자 직접 지시
 - 목적: 드라이브 받은편지함 'AI'에 온 라이팅 세션 쪽지 둘을 처리한다.
 
@@ -21,11 +21,16 @@
 - 이미 만든 활동 카드의 요약은 그대로다(글마다 한 번만 읽는다). 배포 뒤 새로 읽는 글부터 바뀐다.
 - 11-13 뒤 소통판에서 AI 앞으로 온 글(11-14 ~ 11-26)은 모두 알림이었다(팀원과 컨셉이 AI 파일을 고친 것). 따로 할 일은 없었다.
 
+## 이어서: 서버 표 가운데 AI 파일 다섯 줄
+
+- 라이팅이 서버 세션에 보낸 `261127-1937_라이팅_고칠-글-1차-서버.md`(63줄)에 AI 세션 파일 줄이 다섯 있었다(S24 · S25 · S55 · S56 `4_night.js`, S57 `5_timetable_photo.js`). AI가 이 다섯 줄을 넣고 올리려던 사이 서버 세션이 63줄을 모두 넣어 올렸다(7a3a601, 소통판 11-28 00:53). AI 쪽 고침은 글이 똑같아서 올리지 않았다.
+- 서버 커밋이 닿지 않은 인용 두 곳만 같은 말('약 N시간' → 'N시간쯤')로 바꿨다: `worker/4_night.js` 주석 한 줄, `web/API.md`의 `warning` 설명.
+
 ## 확인한 방법
 
-- 서버 시험 `npm test` 395개 통과.
+- 서버 시험 `npm test` 395개 통과(A1 뒤, 서버 커밋 위에 올린 뒤). `wrangler deploy --dry-run`으로 묶기 확인.
 
 ## 바뀐 파일
 
-- 고침: `worker/prompts/activities.js`, `prompts/README.md`, `docs/tachyon/소통.md`
+- 고침: `worker/prompts/activities.js`, `worker/4_night.js`(주석 한 줄), `web/API.md`, `prompts/README.md`, `docs/tachyon/소통.md`
 - 새로: 이 기록
