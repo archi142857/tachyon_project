@@ -1,0 +1,14 @@
+/* eTL 새 소식 · 제출 확인(11-27): 내 설정 줄(components/NewsRow.jsx — 받을 것 단추는 chat1126.css .chat-apps를 같이 씀) · 소식 창(NewsSheet.jsx).
+   색 · 모서리는 테마 값만(--line · --text · --text2 · --text3 · --accent · --r-btn) — 모든 테마에 맞는다. */
+.news-row { display: grid; gap: 8px; }
+.news-row .hint { margin: 0; }
+.news-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.news-acts .btn, .news-acts .btn-line { height: 44px; padding: 0 16px; font-size: 15px; }
+.news-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; max-height: 60vh; overflow: auto; }
+.news-item { padding: 10px 2px; display: grid; gap: 2px; }
+.news-item + .news-item { border-top: 1px solid var(--line); }
+.news-item.new { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+.news-head { margin: 0; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--accent-text, var(--text)); }
+.news-body { margin: 0; font-size: 15px; line-height: 22px; color: var(--text); }
+.news-meta { margin: 0; font-size: 12px; line-height: 18px; color: var(--text3); }
+.news-meta .btn-text { height: auto; padding: 0; font-size: 12px; }

@@ -77,3 +77,74 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// ── eTL 새 소식 웹 푸시(11-27, 서버 worker/17_news.js · 화면 src/news.js) ──
+// 서버는 내용 없는 깨우기만 보낸다 → 여기서 /api/news(로그인 쿠키)를 읽어 켠 종류의 최근 소식만 알림. 같은 소식은 tag로 한 번만.
+// 글은 src/news.js newsText · 안드로이드 NewsCheck.kt와 같은 말(서비스 워커는 화면 코드를 못 가져와서 여기 따로 둔다).
+const HEAD = { assignment: '새 과제', due: '마감이 바뀌었어요', submitted: '제출 확인 ✓', missing: '제출 기록이 없어요', graded: '성적이 나왔어요', notice: '새 공지', file: '새 강의자료' };
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+function whenText(iso) {
+  if (!iso || iso.length < 10) return iso || '';
+  const dateOnly = iso.length < 16;
+  const t = Date.parse(dateOnly ? `${iso.slice(0, 10)}T00:00:00+09:00` : /[+-]\d\d:\d\d$|Z$/.test(iso) ? iso : `${iso.slice(0, 16)}:00+09:00`);
+  if (!Number.isFinite(t)) return iso;
+  const k = new Date(t + 9 * 3600000);
+  const two = (n) => String(n).padStart(2, '0');
+  const day = `${k.getUTCMonth() + 1}/${k.getUTCDate()}(${WEEK[k.getUTCDay()]})`;
+  return dateOnly ? day : `${day} ${two(k.getUTCHours())}:${two(k.getUTCMinutes())}`;
+}
+function newsText(n) {
+  const head = HEAD[n.kind] || 'eTL 새 소식';
+  const name = n.title || '?';
+  if (n.kind === 'assignment') return [head, n.due ? `${name} · 마감 ${whenText(n.due)}` : name];
+  if (n.kind === 'due') return [head, `${name} · ${n.prev_due ? whenText(n.prev_due) : '마감 없음'} → ${n.due ? whenText(n.due) : '마감 없음'}`];
+  if (n.kind === 'submitted') return [head, n.submitted_at ? `${name} · ${whenText(n.submitted_at)} 제출` : name];
+  if (n.kind === 'missing') return [`마감이 지났는데 ${head}`, name];
+  if (n.kind === 'notice' || n.kind === 'file') return [n.course ? `${head} · ${n.course}` : head, name];
+  return [head, name];
+}
+const ICON = '/icons/icon-192.png?v=2';
+
+async function showNews() {
+  let shown = 0;
+  try {
+    const res = await fetch('/api/news?after=0', { credentials: 'same-origin' });
+    if (res.status === 401) {
+      // 로그아웃한 브라우저: 이 받기를 그만둔다(다음부터 오지 않게). 무슨 소식인지는 말하지 않는다
+      const sub = await self.registration.pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();
+      await self.registration.showNotification('Tachyon', { body: '로그아웃해서 이 브라우저의 알림을 껐어요. 다시 받으려면 로그인한 뒤 내 설정에서 켜요', tag: 'tachyon-news', icon: ICON, badge: ICON });
+      return;
+    } else if (res.ok) {
+      const { news = [], kinds = [] } = await res.json();
+      const since = Date.now() - 3 * 3600000; // 깨우기는 소식을 적은 바로 뒤에 온다 — 그 전 소식은 이미 알렸거나 앱에서 봤다
+      const pick = news.filter((n) => kinds.includes(n.kind) && Date.parse(n.at) > since);
+      if (pick.length > 4) {
+        await self.registration.showNotification(`eTL 새 소식 ${pick.length}개`, { body: pick.slice(0, 3).map((n) => HEAD[n.kind]).join(' · ') + ' … Tachyon에서 모두 볼 수 있어요', tag: `tachyon-news-${pick.at(-1).id}`, icon: ICON, badge: ICON });
+        shown = pick.length;
+      } else {
+        for (const n of pick) {
+          const [title, body] = newsText(n);
+          await self.registration.showNotification(title, { body, tag: `tachyon-news-${n.id}`, icon: ICON, badge: ICON, data: { url: '/' } });
+          shown++;
+        }
+      }
+    }
+  } catch {
+    // 아래 한 줄로
+  }
+  // 브라우저는 깨우기마다 알림 하나를 바란다(없으면 브라우저가 대신 띄우거나 받기를 끊는다)
+  if (!shown) await self.registration.showNotification('Tachyon', { body: 'eTL에 새 소식이 있어요. 눌러서 확인해요', tag: 'tachyon-news', icon: ICON, badge: ICON });
+}
+
+self.addEventListener('push', (event) => event.waitUntil(showNews()));
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const here = list.find((c) => new URL(c.url).origin === self.location.origin);
+      return here ? here.focus() : self.clients.openWindow('/');
+    }),
+  );
+});

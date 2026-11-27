@@ -5,6 +5,7 @@ import Dashboard from './screens/Dashboard.jsx';
 import { catchHashGift } from './etlToken.js';
 import { BACK, clearEtlLogin, clearNotify, forgetNotify, inApp, listenAppLogin, listenAppResume, listenBack, listenNotify, morningOn, pushOn, pushToDevice, setDeviceUser, turnMorningOff, turnPushOff } from './native.js';
 import { canChat, chatOff } from './chatFind.js';
+import { forgetNewsHere } from './news.js';
 import Logo from './components/Logo.jsx';
 import { ThemeBackdrop } from './components/art/Backdrop.jsx';
 import Login from './screens/Login.jsx';
@@ -58,6 +59,7 @@ function takeSetupResume() {
 function clearDevice() {
   clearNotify().catch(() => null);
   if (canChat()) chatOff();
+  forgetNewsHere().catch(() => null); // eTL 새 소식: 이 기기의 폰 알림 일 · 웹 푸시 받기를 닫고 본 번호를 잊는다(11-27)
   if (!inApp()) return;
   if (pushOn()) turnPushOff().catch(() => null);
   if (morningOn()) turnMorningOff().catch(() => null);
@@ -66,7 +68,7 @@ function clearDevice() {
 
 // 계정을 지우면 이 기기에 적어 둔 그 계정 것도 지운다 — 활동 관심사 · 별표(activities.js), 폰에 저장한 강의자료 번호(saveFiles.js),
 // 겹쳐 보기 그룹(Dashboard.jsx), 첫 설정 건너뜀(api.js). 할 일 기록은 api.js가 지운다. 테마 · 보기 설정은 남긴다
-const ACCOUNT_KEYS = /^tachyon(_activities_v1|_saved_files|_together_overlay|\.setup-skipped\.)/;
+const ACCOUNT_KEYS = /^tachyon(_activities_v1|_saved_files|_together_overlay|_news_seen|_chat_found|\.setup-skipped\.)/;
 function clearAccountKeys() {
   try {
     for (const k of Object.keys(localStorage)) if (ACCOUNT_KEYS.test(k)) localStorage.removeItem(k);
@@ -208,6 +210,8 @@ export default function App() {
   // 화면을 그대로 두고 부른 쪽에 오류를 넘긴다(401은 api.logout이 이미 풀린 것으로 본다)
   const logout = async () => {
     const wasExample = api.isExample();
+    // 웹 푸시 받기는 로그인이 살아 있을 때 서버에서 빼야 한다(로그아웃 뒤엔 서버가 이 브라우저를 몰라 계속 깨운다)
+    if (!wasExample) await forgetNewsHere().catch(() => null);
     await api.logout();
     clearDevice(); // 잡아 둔 폰 알림 · 폰 'Tachyon' 캘린더 · 아침 브리핑 켬도 지운다(다음 사람에게 이어지지 않게)
     if (!wasExample) clearEtlLogin(); // eTL 창이 받은 서울대 로그인도(서버가 로그인 쿠키를 지운 뒤라 앱 쿠키를 다 지워도 된다)

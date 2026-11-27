@@ -7,6 +7,8 @@ import { calendar, vevent } from './ics_fixtures.js';
 import { canvas, checkToken, classEvents, collectDue, collectUser, courseName, handle, nextLink, noticeEvents, noticeWhen, query, roomLabel, sugangKey, tagOf, termNames, toDue } from '../9_etl.js';
 import { collectUser as collectIcs } from '../2_collect_ics.js';
 import { mightHaveDates, noticeText, userMessage } from '../prompts/etl_notice.js';
+import { stateKey, prefsKey } from '../17_news.js';
+import { fakeR2 } from './helpers/r2.js';
 import { seal } from '../lib/secret.js';
 
 const NOW = Date.parse('2026-11-10T07:00:00Z'); // 한국 16:00
@@ -24,6 +26,7 @@ let syllabus = null; // 과목 101의 강의계획서 칸(수업 시간표 시�
 let profileIcs = null; // /users/self/profile의 calendar.ics(eTL 달력 같이 넣기 시험에서만)
 let calendarPages = 1; // 과목 일정 쪽 수(쪽마다 일정 하나, rel="next"로 이어짐)
 let during = null; // 받는 도중에 한 번 할 일 { at: 주소 조각, run }(연결 끊기 시험에서만)
+let more101 = null; // 과목 101 과제를 바꿀 때(새 소식 시험에서만): 앞 두 과제 대신 이 목록
 const FEED_URL = 'https://myetl.snu.ac.kr/feeds/calendars/user_EXAMPLEfeed.ics';
 const realFetch = globalThis.fetch;
 const realNow = Date.now;
@@ -70,6 +73,7 @@ async function fakeFetch(input, init = {}) {
       { headers: { link: '<https://myetl.snu.ac.kr/api/v1/courses?page=2&per_page=100>; rel="next", <https://evil.example/steal>; rel="last"' } },
     );
   }
+  if (p === '/api/v1/courses/101/assignments' && more101) return j(more101);
   if (p === '/api/v1/courses/101/assignments')
     return j([
       { id: '11', name: '과제 1', due_at: '2026-11-20T14:59:59Z', published: true, submission: { workflow_state: 'submitted', submitted_at: '2026-11-09T10:00:00Z' } },
@@ -121,6 +125,7 @@ test.beforeEach(() => {
   profileIcs = null;
   calendarPages = 1;
   during = null;
+  more101 = null;
   aiReplies = [{ items: [{ kind: 'exam', title: '중간고사', date: '2026-11-18', time: '14:00', end_time: '15:15', place: '26동 101호' }] }];
 });
 
@@ -647,4 +652,38 @@ test('강의자료 내려받기: 내 자료만, 파일을 그대로 흘려보내
   env.DB.sqlite.prepare("UPDATE etl SET token = 'v1.broken.seal' WHERE user_id = ?").run(user.id);
   assert.equal((await handle(req(`/api/etl/files/${mine}`), env, makeCtx(), user)).status, 400, '잠근 토큰을 못 열면 다시 연결 안내(500 아님)');
   assertNoSecrets(env);
+});
+
+test('새 소식(17_news.js): 연결 때는 모습만, 다시 받을 때 바뀐 것 → 새 과제 · 마감 바뀜 · 제출 확인 · 성적, 연결 끊기는 소식도 지운다', async () => {
+  const { env, user } = await setup({ PHOTOS: fakeR2() });
+  assert.equal((await handle(put(TOKEN), env, makeCtx(), user)).status, 200);
+  const state = () => JSON.parse(env.PHOTOS.store.get(stateKey(user.id)));
+  assert.deepEqual(state().news, []); // 처음은 소식 없이
+  assert.deepEqual(Object.keys(state().snap.a).sort(), ['event-assignment-11', 'event-assignment-12', 'event-assignment-31']);
+  more101 = [
+    { id: '11', name: '과제 1', due_at: '2026-11-20T14:59:59Z', published: true, submission: { workflow_state: 'graded', submitted_at: '2026-11-09T10:00:00Z', score: 9, graded_at: '2026-11-10T06:00:00Z' } },
+    { id: '12', name: '과제 2', due_at: '2026-11-30T14:59:59Z', published: true, submission: { workflow_state: 'submitted', submitted_at: '2026-11-10T06:30:00Z' }, html_url: 'https://myetl.snu.ac.kr/courses/101/assignments/12' },
+    { id: '13', name: '과제 3', due_at: '2026-12-04T14:59:59Z', published: true, submission: { workflow_state: 'unsubmitted' } },
+  ];
+  const r = await collectUser(env, user.id, { force: true, now: NOW + 3600000 });
+  assert.equal(r.ok, true);
+  assert.equal(r.news, 3);
+  // 과제 2는 마감도 생겼지만 이미 냈으니 '제출 확인'만
+  assert.deepEqual(state().news.map((n) => [n.id, n.kind, n.title]), [
+    [1, 'graded', '과제 1 [예시 생물]'],
+    [2, 'submitted', '과제 2 [예시 생물]'],
+    [3, 'assignment', '과제 3 [예시 생물]'],
+  ]);
+  assert.equal(state().news[1].submitted_at, '2026-11-10T15:30');
+  assert.equal(state().news[1].url, 'https://myetl.snu.ac.kr/courses/101/assignments/12');
+  assert.ok(!JSON.stringify(state()).includes('"score"'), '점수는 소식에 넣지 않는다');
+  // 같은 것을 또 받으면 소식이 늘지 않는다
+  await collectUser(env, user.id, { force: true, now: NOW + 7200000 });
+  assert.equal(state().news.length, 3);
+  // 받는 중 R2가 고장 나도 받기는 그대로
+  const broken = { ...env, PHOTOS: { get: async () => { throw new Error('예시 R2 고장'); }, put: async () => {}, delete: async () => {} } };
+  assert.equal((await collectUser(broken, user.id, { force: true, now: NOW + 10800000 })).ok, true);
+  env.PHOTOS.store.set(prefsKey(user.id), JSON.stringify({ kinds: ['submitted'] }));
+  assert.equal((await handle(req('/api/etl', { method: 'DELETE' }), env, makeCtx(), user)).status, 200);
+  assert.equal(env.PHOTOS.store.size, 0);
 });

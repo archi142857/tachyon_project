@@ -10,6 +10,7 @@ import { canMorning, dueSoonOn, inApp, morningOn, notifyState, planMorning, turn
 import { isExample } from '../api.js';
 import { canChat } from '../chatFind.js';
 import ChatFindRow from './ChatFindRow.jsx';
+import NewsRow from './NewsRow.jsx';
 import Sheet from './Sheet.jsx';
 
 const NO_PERM = '알림 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 알림에서 켜 주세요.';
@@ -29,7 +30,7 @@ function Pick({ label, items, value, onChange }) {
   );
 }
 
-export default function MeSheet({ start = false, onClose, onDoneList, onSetup }) {
+export default function MeSheet({ start = false, onClose, onDoneList, onSetup, onNews }) {
   const [p, setP] = useState(readPrefs);
   // 알림 둘은 앱에서만 보인다 — 웹에서는 읽지 않는다(사이트 데이터를 막은 브라우저는 localStorage만 건드려도 오류를 낸다)
   const [morning, setMorning] = useState(() => canMorning() && morningOn());
@@ -109,6 +110,8 @@ export default function MeSheet({ start = false, onClose, onDoneList, onSetup })
           />
         </>
       )}
+      {/* eTL 새 소식 알림(11-27, NewsRow): 앱 · 브라우저 모두. 받을 길은 기기마다(앱 = 폰 알림, 브라우저 = 웹 푸시, 그 밖 = 열 때) */}
+      {!start && !isExample() && <NewsRow onNews={onNews} />}
       {/* 메신저에서 일정 찾기(11-26, ChatFindRow): 안드로이드 앱에서만. 그 전 APK(플러그인 없음)에는 새 앱을 깔라는 한 줄 */}
       {!start && !isExample() && canChat() && <ChatFindRow />}
       {!start && !isExample() && inApp() && !canChat() && <p className="hint">메신저(카톡 · 문자)에서 일정 찾기는 새 앱에서 돼요. GitHub Releases ‘앱-시험판’의 새 APK를 깔아 주세요.</p>}

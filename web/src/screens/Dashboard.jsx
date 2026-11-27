@@ -11,6 +11,8 @@ import { FloatMemo, FloatPopup, activeWindow, canFloat, growFloat, openCenterWin
 import { EventEditSheet, EventInfoSheet, TaskEditSheet } from '../components/EditSheets.jsx';
 import { onEtlLinked, takeHashGift } from '../etlToken.js';
 import { canChat, dropFound, foundList, memoText, onAppBack, sourceLine, takeChats } from '../chatFind.js';
+import { freshNews } from '../news.js';
+import NewsSheet from '../components/NewsSheet.jsx';
 import InboxSheet from '../components/InboxSheet.jsx';
 import GuideSheet, { guideSeen } from '../components/GuideSheet.jsx';
 import Icon from '../components/Icon.jsx';
@@ -341,7 +343,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const [popWin, setPopWin] = useState(null); // 가운데 새 창(11-20 사람 "새로운 창으로 가운데에 띄워줘")
   const [busy, setBusy] = useState(false);
   const [popupError, setPopupError] = useState(null); // 팝업 저장 실패 { memoId, text } — 팝업 안에 보인다(작은 창 · 가운데 창엔 스낵바가 없다)
-  const [sheet, setSheet] = useState(null); // 'menu' | 'inbox' | 'me' | 'start' | 'done' | 'feedback' | 'install' | 'calendar' | 'etl' | 'ttw' | 'ai' | 'theme' | 'tidy' | 'delete' | { event, edit? } | { newEvent } | { task } | { act, slot? }
+  const [sheet, setSheet] = useState(null); // 'menu' | 'inbox' | 'me' | 'start' | 'done' | 'feedback' | 'install' | 'calendar' | 'etl' | 'ttw' | 'ai' | 'theme' | 'tidy' | 'delete' | 'news' | { event, edit? } | { newEvent } | { task } | { act, slot? }
   const [snack, setSnack] = useState(null);
   const [focus, setFocus] = useState(null); // 집중 타이머 { task, min, end }
   const [seed, setSeed] = useState(null); // 달력 '+ 일정' · '+ 할 일' · 날짜 누르기 → 메모 칸에 날짜를 미리 적는다
@@ -539,6 +541,22 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       );
     take();
     const stop = onAppBack(take);
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [example]);
+  // eTL 새 소식(11-27, news.js): 화면을 열 때 · 돌아올 때 켠 종류의 안 본 소식이 있으면 한 줄로 알리고 '보기' = 소식 창. 떠 있는 알림 줄은 덮지 않는다
+  useEffect(() => {
+    if (example) return;
+    let live = true;
+    const look = () =>
+      freshNews().then(
+        ({ fresh }) => live && fresh.length && setSnack((s) => s ?? { text: fresh.length > 1 ? `eTL 새 소식 ${fresh.length}개` : `eTL 새 소식: ${fresh[0].title}`, actionLabel: '보기', onAction: () => setSheet('news') }),
+        () => null,
+      );
+    look();
+    const stop = onAppBack(look);
     return () => {
       live = false;
       stop();
@@ -1727,7 +1745,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           onChanged={loadRank}
         />
       )}
-      {(sheet === 'me' || sheet === 'start') && <MeSheet start={sheet === 'start'} onClose={() => (setSheet(null), setLocalTick((n) => n + 1))} onDoneList={() => setSheet('done')} onSetup={onOpenSetup} />}
+      {(sheet === 'me' || sheet === 'start') && <MeSheet start={sheet === 'start'} onClose={() => (setSheet(null), setLocalTick((n) => n + 1))} onDoneList={() => setSheet('done')} onSetup={onOpenSetup} onNews={() => setSheet('news')} />}
+      {sheet === 'news' && <NewsSheet onClose={() => setSheet(null)} />}
       {sheet?.act && (
         <TaskActSheet
           task={sheet.act}

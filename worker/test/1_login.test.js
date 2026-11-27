@@ -254,8 +254,8 @@ test('이미 로그인돼 있으면 콜백이 실패해도(같은 콜백이 두 
   assert.equal(new URL(stranger.headers.get('location')).searchParams.get('login_error'), 'state');
 });
 
-test('계정 지우기: confirm이 있어야 하고, 내 줄·시간표 사진만 모두 지우고 로그아웃', async () => {
-  const photos = new Map([...'abefg'].map((n) => [`timetable/1/${n}.jpg`, 1]).concat([['timetable/2/c.jpg', 1], ['timetable/10/d.jpg', 1]]));
+test('계정 지우기: confirm이 있어야 하고, 내 줄·시간표 사진·새 소식만 모두 지우고 로그아웃', async () => {
+  const photos = new Map([...'abefg'].map((n) => [`timetable/1/${n}.jpg`, 1]).concat([['timetable/2/c.jpg', 1], ['timetable/10/d.jpg', 1], ['news/1/state.json', 1], ['news/1/prefs.json', 1], ['news/2/state.json', 1], ['news/10/state.json', 1]]));
   const PHOTOS = {
     // R2처럼 한 쪽씩(여기선 2개): 남은 것이 있으면 truncated와 cursor(그 쪽 마지막 열쇠)를 준다 → 여러 쪽을 다 지우는지 본다
     list: async ({ prefix, cursor = '' }) => {
@@ -312,7 +312,7 @@ test('계정 지우기: confirm이 있어야 하고, 내 줄·시간표 사진�
   assert.deepEqual(e.DB.sqlite.prepare('SELECT id, owner_id FROM groups').all().map((r) => [r.id, r.owner_id]), [[1, 2]]); // 방장은 남은 멤버에게
   assert.deepEqual(e.DB.sqlite.prepare('SELECT id FROM users').all().map((r) => r.id), [2]);
   assert.deepEqual(e.DB.sqlite.prepare('SELECT user_id, action FROM log ORDER BY id').all().map((r) => [r.user_id, r.action]), [[2, 'popup_save'], [null, 'account_delete']]);
-  assert.deepEqual([...photos.keys()], ['timetable/2/c.jpg', 'timetable/10/d.jpg']);
+  assert.deepEqual([...photos.keys()], ['timetable/2/c.jpg', 'timetable/10/d.jpg', 'news/2/state.json', 'news/10/state.json']); // eTL 새 소식(17_news.js)도 내 것만
   // 지운 뒤 같은 쿠키는 로그인 안 된 것
   assert.equal((await call(e, '/api/login/me', { headers: { cookie: session } })).status, 401);
 });

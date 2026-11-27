@@ -2,7 +2,7 @@
 
 화면이 서버에 보내는 것은 거의 [`src/api.js`](src/api.js)에 있다(앱 로그인 둘은 `native.js`, 강의자료 파일 받기는 `saveFiles.js`가 바로 부른다). 이 문서는 그 목록이다. **있음**은 이미 main에 올라온 것, **바람**은 화면 세션이 바라는 모양이라 맡은 세션이 정하면 이 문서와 `api.js`를 같이 고친다.
 
-주소 길 나눔(`worker/index.js` `ROUTES`): `/api/health` → `index.js`가 바로 답함, `/api/login*` → `worker/1_login.js`, `/api/feeds*` → `2_collect_ics.js`, `/api/memo*` → `3_memo_popup.js`, `/api/briefing*` → `4_night.js`, `/api/timetable*` → `5_timetable_photo.js`, `/api/feedback*` → `6_feedback.js`, `/api/tasks*`·`/api/events*`·`/api/reminders` → `7_items.js`, `/api/calendar*` → `8_calendar_feed.js`, `/api/etl*` → `9_etl.js`, `/api/together*` → `10_together.js`, `/api/admin*` → `11_admin.js`, `/api/gcal*` → `12_gcal.js`, `/mcp`·`/oauth/*`·`/.well-known/*`·`/api/ai*` → `13_mcp.js`, `/api/activities` → `15_activities.js`, `/api/chat*` → `16_chat.js`.
+주소 길 나눔(`worker/index.js` `ROUTES`): `/api/health` → `index.js`가 바로 답함, `/api/login*` → `worker/1_login.js`, `/api/feeds*` → `2_collect_ics.js`, `/api/memo*` → `3_memo_popup.js`, `/api/briefing*` → `4_night.js`, `/api/timetable*` → `5_timetable_photo.js`, `/api/feedback*` → `6_feedback.js`, `/api/tasks*`·`/api/events*`·`/api/reminders` → `7_items.js`, `/api/calendar*` → `8_calendar_feed.js`, `/api/etl*` → `9_etl.js`, `/api/together*` → `10_together.js`, `/api/admin*` → `11_admin.js`, `/api/gcal*` → `12_gcal.js`, `/mcp`·`/oauth/*`·`/.well-known/*`·`/api/ai*` → `13_mcp.js`, `/api/activities` → `15_activities.js`, `/api/chat*` → `16_chat.js`, `/api/news*` → `17_news.js`.
 
 - 같은 주소에서 `/api/*`·`/mcp`·`/oauth/*`·`/.well-known/*`(AI 앱 연결)는 Worker, 나머지는 `web/dist`의 화면 파일이다.
 - 로그인은 쿠키 세션(`credentials: 'same-origin'`). 401이면 화면은 로그인 화면으로 간다.
@@ -278,6 +278,20 @@ item = `{ id, src, url, title, from, to, posted, kind, tags, summary, apply_unti
 | `POST /api/chat/find` | `{ items: [{ text, at }] }` — 8개까지(넘으면 400), `text` 600자까지 읽음, `at` = 받은 시각(밀리초 · ISO, '내일'은 받은 날 기준, 2주보다 오래되면 빠짐) | `{ found: [{ i, popup }] }` — `i` = items 번호, `popup` = 메모 팝업 모양. 일정 · 할 일이 아니거나 날짜가 이미 지난 것은 빠짐. 10분에 6번까지(넘으면 429) |
 
 사람이 후보에서 '저장'을 누르면 화면이 그때 메모를 넣고(`POST /api/memo { text: '[카카오톡] …', suggest: false }`) 메모 팝업 저장(`POST /api/memo/:id/save`)과 같은 길로 넣는다. '버리기'는 서버에 아무것도 보내지 않는다.
+
+## 17_news (컨셉 세션, 11-27 사람 B-27) — 있음 (`worker/17_news.js`), 화면은 내 설정 'eTL 새 소식 알림'(`NewsRow.jsx`) · 소식 창(`NewsSheet.jsx`) · 대시보드 알림 줄(`news.js`)
+
+`9_etl.js`가 eTL을 받을 때마다 과제(마감 · 제출 · 성적 · 안 냄) · 공지 · 강의자료를 지난 모습과 견줘 새 소식을 R2(`news/<사용자 번호>/state.json`, 최근 60개)에 적는다. 처음 받을 때는 모습만(소식 없음). DB 표 바꿈 없음. eTL 연결 끊기 · 계정 지우기가 지운다.
+
+| 주소 | 보내는 것 | 받는 것 |
+|---|---|---|
+| `GET /api/news?after=<번호>` | — | `{ news: [{ id, kind, title, course?, at, due?, prev_due?, submitted_at?, url?, posted? }], last, kinds, etl }` — `kind` = `assignment` 새 과제 · `due` 마감 바뀜 · `submitted` 제출 확인 · `missing` 안 냄 · `graded` 성적(점수 없음) · `notice` 새 공지 · `file` 새 강의자료 |
+| `PUT /api/news/prefs` | `{ kinds }` | `{ kinds }` 알림으로 받을 종류(기본 없음, 모르는 종류는 버림) |
+| `GET /api/news/push` | — | `{ ready, key }` 웹 푸시 준비(Cloudflare 비밀값 `VAPID_PUBLIC_KEY` · `VAPID_PRIVATE_KEY`) · 공개 키 |
+| `PUT /api/news/push` | `{ subscription }` | `{ ok }` 이 브라우저 받기(알려진 푸시 서버 주소만, 한 사람 5개) |
+| `DELETE /api/news/push` | `{ endpoint }` | `{ ok }` |
+
+웹 푸시는 내용 없는 깨우기만 보낸다(암호화 · 글 실림 없음) → 서비스 워커(`web/public/sw.js`)가 `GET /api/news`로 읽어 켠 종류의 최근 소식을 띄운다. 9_etl.js의 요청 한도(무료 요금제 한 번 바깥 요청 50개) 안에서 보낸다. 안드로이드 앱은 웹 푸시 대신 폰 안 일(`app/android-native/.../news/`)이 30분쯤마다 읽는다.
 
 ## 아직 화면이 없는 것 (2단계)
 

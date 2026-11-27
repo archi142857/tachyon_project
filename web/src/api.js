@@ -483,6 +483,25 @@ export function sendMemo(text, { suggest = true } = {}) {
   return call('POST', '/api/memo', suggest ? { text } : { text, suggest: false });
 }
 
+// eTL 새 소식 · 제출 확인(11-27, news.js · 서버 worker/17_news.js). 소식은 서버가 eTL을 받을 때 적는다
+// getNews(after) → { news: [{ id, kind, title, course?, at, due?, prev_due?, submitted_at?, url? }], last, kinds, etl }
+export function getNews(after = 0) {
+  if (ex) return reply({ news: [], last: 0, kinds: [], etl: false });
+  return call('GET', `/api/news?after=${encodeURIComponent(after)}`);
+}
+// 알림으로 받을 종류 → { kinds }(서버가 모르는 종류는 버림)
+export function saveNewsKinds(kinds) {
+  if (ex) return reply({ kinds });
+  return call('PUT', '/api/news/prefs', { kinds });
+}
+// 브라우저 알림(웹 푸시): 준비됐나 · 공개 키 → { ready, key } · 이 브라우저 받기 · 그만
+export function getPushKey() {
+  if (ex) return reply({ ready: false, key: null });
+  return call('GET', '/api/news/push');
+}
+export const savePush = (subscription) => call('PUT', '/api/news/push', { subscription });
+export const dropPush = (endpoint) => call('DELETE', '/api/news/push', { endpoint });
+
 // 메신저에서 일정 찾기(11-26, chatFind.js): 폰 안에 담긴 메시지 글 · 받은 시각([{ text, at }], 8개까지) → { found: [{ i, popup }] }.
 // 서버(worker/16_chat.js)는 아무것도 저장하지 않는다. 10분에 6번까지(429)
 export function findInChats(items) {

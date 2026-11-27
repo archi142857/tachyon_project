@@ -28,6 +28,9 @@
 //   수강편람(data/offerings/<학기>.json, TT Wizard 자료 — 학사 과정만)에서 요일·시각·건물·호실을 찾아 오늘(개강 전이면 개강일)부터 그 학기 종강까지 매주 일정으로
 //   (source 'etl', ext_id 'api-class-…', 이름 = 과목 이름, 장소 = '39동 409호'). 시간표 사진으로 넣은 수업이 있으면 겹치지 않게 넣지 않는다.
 //
+// - 새 소식(11-27, worker/17_news.js): 받기를 마칠 때마다 과제(마감 · 제출 · 성적 · 안 냄) · 공지 · 자료를 지난 모습과 견줘 새 소식을 R2에 적는다(실패해도 받기는 그대로).
+//   연결 끊기는 그 소식도 지운다.
+//
 // 지키는 것
 // - 토큰은 APP_SECRET으로 잠가 etl.token에만. 응답·로그·오류 문장·이슈에 토큰·내려받기 주소·공지 글을 넣지 않는다.
 // - 토큰은 https://myetl.snu.ac.kr 에만 보낸다(eTL이 준 '다음 쪽' 주소도 그 주소일 때만 따라간다).
@@ -46,6 +49,7 @@ import { expandWeekly, semesterEnd } from './5_timetable_photo.js';
 import { addFeed } from './2_collect_ics.js';
 import { clean } from './lib/ics.js';
 import { KO_DAYS, PROBLEM, codeOf, hm, linkClasses, linkOf, placeOf, readCode, toLinkItems, weeklyRows } from './ttwizard.js';
+import { assignmentSnap, forgetNews, pushNews, recordEtl } from './17_news.js';
 
 export const ORIGIN = 'https://myetl.snu.ac.kr';
 const API = `${ORIGIN}/api/v1`;
@@ -196,6 +200,8 @@ async function disconnect(env, userId) {
   // 살아 있는 eTL ICS 주소가 없으면 과제를 맡는 곳이 없어 같이 지운다(있으면 ICS가 계속 맡는다)
   if (!ics) list.push(env.DB.prepare("DELETE FROM tasks WHERE user_id = ? AND source = 'etl' AND ext_id LIKE 'event-assignment-%'").bind(userId));
   await env.DB.batch(list);
+  // 새 소식 · 지난 모습 · 알림 설정(R2, 17_news.js)도. 못 지워도 끊기는 끝난 것으로(다시 연결하면 지난 모습부터 다시 견줌)
+  await forgetNews(env, userId).catch((err) => console.error('eTL 새 소식 지우기 실패', err && err.message));
   return json({ ok: true, connected: false });
 }
 
@@ -458,13 +464,17 @@ export async function collectUser(env, userId, { force = false, minGapMs = 0, no
     if (budget.left < courses.length + 2 * batches) throw new EtlError('이번 차례 요청 한도', { budget: true });
 
     const assignments = [];
+    const snapA = []; // 새 소식(17_news.js)이 견줄 과제 모습: 마감 · 제출 · 성적 · 안 냄
     let allTasks = true; // 모든 과목의 과제를 다 받았나(빠진 과목 · 다음 쪽이 남음이 없음) — 사라진 과제 빼기에 쓴다
     for (const c of courses) {
       const list = await perCourse(get, `/courses/${c.id}/assignments`, { 'include[]': 'submission', order_by: 'due_at', per_page: 100 });
       if (!list || !list.complete) allTasks = false;
       for (const a of list || []) {
         // 제목은 eTL ICS SUMMARY와 같은 '과제 이름 [과목 코드]'를 ICS 수집과 같게 다듬는다(ICS가 멈춰도 같은 줄 제목이 바뀌지 않게)
-        if (a && a.id && a.name && a.published !== false) assignments.push({ extId: `event-assignment-${a.id}`, title: clean(`${a.name} [${c.code}]`), due: toDue(a.due_at), done: done(a) || (noSubmit(a) && Date.parse(a.due_at || '') < now) ? 1 : 0 });
+        if (!(a && a.id && a.name && a.published !== false)) continue;
+        const one = { extId: `event-assignment-${a.id}`, title: clean(`${a.name} [${c.code}]`), due: toDue(a.due_at), done: done(a) || (noSubmit(a) && Date.parse(a.due_at || '') < now) ? 1 : 0 };
+        assignments.push(one);
+        snapA.push(assignmentSnap(a, { ...one, course: c.name }));
       }
     }
 
@@ -605,6 +615,16 @@ export async function collectUser(env, userId, { force = false, minGapMs = 0, no
     const changes = saved.reduce((n, r) => n + (r.meta?.changes || 0), 0);
 
     const ai = await readNotices(env, userId, { noticeBody, budget, now, doFetch, token: row.token });
+    // 새 소식: 지난 모습과 견줘 R2에(17_news.js). 실패해도 받기는 그대로 — 다음 받기가 다시 견준다
+    // 켠 종류가 있으면 그 사람 브라우저에 깨우기(웹 푸시, 요청 한도 안에서)
+    let news = 0;
+    try {
+      const made = await recordEtl(env, userId, { assignments: snapA, items: [...notices, ...files] }, now);
+      news = made.length;
+      if (news) await pushNews(env, userId, made, { budget, now, doFetch });
+    } catch (err) {
+      console.error('eTL 새 소식 적기 실패', err && err.message);
+    }
     const counts = {
       courses: courses.length,
       tasks: assignments.length,
@@ -613,11 +633,12 @@ export async function collectUser(env, userId, { force = false, minGapMs = 0, no
       calendar: calendarNew.length,
       classes: timetable ? timetable.matched : 0, // 수강편람에서 찾은 과목 수(못 찾은 과목은 대학원 과목 등)
       ai,
+      news,
     };
     // 기록(etl_sync)은 바뀐 것이 있을 때만 — ICS 수집과 같게, 하루 쓰기 한도를 아낀다
     await env.DB.batch([
       env.DB.prepare('UPDATE etl SET last_ok_at = ?, last_error = NULL, dead_count = 0 WHERE user_id = ? AND token = ?').bind(kstIso(now), userId, row.token),
-      ...(changes || ai ? [logStatement(env, userId, 'etl_sync', counts)] : []),
+      ...(changes || ai || news ? [logStatement(env, userId, 'etl_sync', counts)] : []),
     ]);
     return { ok: true, ...counts };
   } catch (err) {

@@ -266,14 +266,16 @@ async function deleteAccount(request, env, user) {
   const body = await readJson(request);
   if (!body || body.confirm !== true) return fail(400, '정말 지우려면 confirm: true를 보내 주세요');
   if (env.PHOTOS) {
-    // 시간표 사진(5_timetable_photo.js가 timetable/<사용자 번호>/… 에 둠)
+    // 시간표 사진(5_timetable_photo.js가 timetable/<사용자 번호>/… 에 둠) · eTL 새 소식(17_news.js가 news/<사용자 번호>/… 에 둠, 11-27)
     try {
-      let cursor;
-      do {
-        const listed = await env.PHOTOS.list({ prefix: `timetable/${user.id}/`, cursor });
-        if (listed.objects.length) await env.PHOTOS.delete(listed.objects.map((o) => o.key));
-        cursor = listed.truncated ? listed.cursor : undefined;
-      } while (cursor);
+      for (const prefix of [`timetable/${user.id}/`, `news/${user.id}/`]) {
+        let cursor;
+        do {
+          const listed = await env.PHOTOS.list({ prefix, cursor });
+          if (listed.objects.length) await env.PHOTOS.delete(listed.objects.map((o) => o.key));
+          cursor = listed.truncated ? listed.cursor : undefined;
+        } while (cursor);
+      }
     } catch (err) {
       // 여기서 멈춘다: users 줄을 지우면 남은 사진을 지울 길이 없다(다시 하면 남은 것만 지운다)
       console.error('시간표 사진 지우기 실패', err && err.message);

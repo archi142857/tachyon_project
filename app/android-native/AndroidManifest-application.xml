@@ -48,3 +48,8 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- eTL 새 소식 폰 알림(11-27, news/): 30분쯤마다 서버의 새 소식을 읽는 일(JobScheduler). 내 설정에서 켠 때만 등록된다 -->
+        <service
+            android:name="com.tachyonproject.app.news.NewsJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />

@@ -13,6 +13,7 @@
 | 알림(아침 브리핑 · 리마인드 · 마감 임박, 서버 푸시 없이 폰이 띄움) | `web/src/native.js` `planReminders` | `GET /api/reminders` |
 | 강의자료 폰 저장(11-19, `Download/Tachyon 강의자료/<과목>/`) | `web/src/saveFiles.js` → `TachyonWidget.download()` | `GET /api/etl/files/:id` |
 | 홈 화면 위젯(할 일 · 오늘 일정, 아래 칸) | `web/src/api.js` `widgetsChanged` | 있던 `/api/tasks` · `/api/events` 그대로 |
+| eTL 새 소식 폰 알림(11-27, 아래 칸): 새 과제 · 마감 바뀜 · 제출 확인 · 안 낸 과제 · 성적 · 새 공지 · 새 강의자료 중 내 설정에서 고른 것을 30분쯤마다 확인해 폰 알림 | `web/src/news.js` · 내 설정 `NewsRow.jsx` | `GET /api/news`(`worker/17_news.js`, 9_etl.js가 받을 때 적음) |
 | 메신저에서 일정 찾기(11-26, 아래 칸): 사람이 켜고 폰 '알림 접근'을 허용하면 카톡 · 문자 등 고른 앱 알림에서 날짜 · 시각 · 마감 말이 있는 메시지만 폰 안에 담음 | `web/src/chatFind.js` · 내 설정 `ChatFindRow.jsx` | `POST /api/chat/find`(`worker/16_chat.js`, 저장 안 함) |
 
 ## 만들기
@@ -55,6 +56,22 @@ cd app && npm install && npx cap add android
 python3 android-native/apply.py android
 cd android && ./gradlew assembleDebug
 ```
+
+## eTL 새 소식 폰 알림 (`android-native/kotlin/.../news/`, 11-27)
+
+사람 11-27 B-27 '알림 · 제출 확인'. 서버가 eTL을 받을 때(한 시간쯤마다) 지난 모습과 견줘 새 소식을 적고(`worker/17_news.js`), 앱은 그 소식을 읽어 폰 알림으로 띄운다. 서버 푸시(FCM) 없이, 새 라이브러리 없이.
+
+- **켜고 끄기:** 내 설정 'eTL 새 소식 알림'(기본 끔). 받을 종류는 서버에(`PUT /api/news/prefs`) — 같은 계정의 브라우저 알림(웹 푸시)과 같은 설정. 로그아웃 · 계정 지우기는 이 폰의 일을 끈다.
+- **확인:** 안드로이드 JobScheduler 일(`NewsJob`, 30분쯤마다 · 인터넷이 있을 때 · 폰을 다시 켜도 이어짐) → `GET /api/news?after=<마지막 번호>`(앱 로그인 쿠키) → 켠 종류만 알림, 4개를 넘으면 하나로 묶음. 켤 때까지의 소식은 알리지 않는다.
+- **알림 글:** 성적은 점수 없이 '성적이 나왔어요'만(잠금 화면). 누르면 앱이 열린다. 글은 화면 `web/src/news.js` · `web/public/sw.js`와 같은 말.
+
+| 파일 | 하는 일 |
+|---|---|
+| `news/NewsCheck.kt` | 켜짐 · 마지막 번호, 서버에서 읽기 → 알림(채널 'eTL 새 소식'), 알림 글 |
+| `news/NewsJob.kt` | 30분쯤마다 도는 일(등록 · 지우기 · 있나) |
+| `news/NewsPlugin.kt` | 화면 다리 `TachyonNews`: `start({ after })` · `stop` · `status` · `check` |
+
+11-27 이 컨테이너에서 CI와 같은 순서로 APK 빌드됨, Robolectric으로 알림 글 · 켜기 · 일 등록을 봤다(시험 파일은 저장소 밖). 실제 폰 · 진짜 eTL은 아직.
 
 ## 메신저에서 일정 찾기 (`android-native/kotlin/.../chat/`, 11-26)
 
