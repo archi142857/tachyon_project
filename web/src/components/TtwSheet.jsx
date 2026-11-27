@@ -6,6 +6,7 @@ import * as api from '../api.js';
 import { openOutside } from '../native.js';
 import { hm } from '../slots.js';
 import { dateInput } from '../time.js';
+import Drawer from './Drawer.jsx';
 import Sheet from './Sheet.jsx';
 
 // [{ day, start, end, place }] → '월·수 10:00–11:15 · 26동 101' (같은 시각·장소끼리 묶는다)
@@ -160,35 +161,40 @@ export default function TtwSheet({ initialLink, onClose, onSaved }) {
         </>
       )}
 
-      <div className="ttw-out">
-        <p className="hint">거꾸로, 지금 달력의 수업을 TT Wizard에서 열어 걷는 길과 지각을 볼 수 있어요.</p>
-        <button type="button" className="btn-line" disabled={outBusy} onClick={exportLink}>
-          {outBusy ? '여는 중…' : 'TT Wizard에서 열기'}
-        </button>
-        {outError && (
-          <p className="error" role="alert">
-            {outError}
-          </p>
-        )}
-        {out && (
-          <>
-            <p className="hint" role="status">
-              {out.text}
-            </p>
-            <a className="btn-line" href={out.link} target="_blank" rel="noopener noreferrer">
-              TT Wizard 열기
-            </a>
-          </>
-        )}
-      </div>
+      {/* 11-27 간소화(사람 "서랍장처럼"): 이 창의 일은 '시간표 불러오기'. TT Wizard에서 거꾸로 열기 · 졸업 요건은 한 서랍에 접어 둔다 */}
+      <div className="drawers sheet-drawers">
+        <Drawer title="TT Wizard에서 더 보기">
+          <div className="ttw-out">
+            <p className="hint">거꾸로, 지금 달력의 수업을 TT Wizard에서 열어 걷는 길과 지각을 볼 수 있어요.</p>
+            <button type="button" className="btn-line" disabled={outBusy} onClick={exportLink}>
+              {outBusy ? '여는 중…' : 'TT Wizard에서 열기'}
+            </button>
+            {outError && (
+              <p className="error" role="alert">
+                {outError}
+              </p>
+            )}
+            {out && (
+              <>
+                <p className="hint" role="status">
+                  {out.text}
+                </p>
+                <a className="btn-line" href={out.link} target="_blank" rel="noopener noreferrer">
+                  TT Wizard 열기
+                </a>
+              </>
+            )}
+          </div>
 
-      {/* 졸업 요건 미리 보기(11-19 사람 "졸업요건 … TT Wizard에 조사되었을 텐데 … 필요한 기능은 똑같이 써도 되고"):
-          TT Wizard의 '졸업 요건' 탭(157과정 · 2019~2026학번, 학교 공개 문서 기반)으로 바로. 그 탭은 TT Wizard에서 학과 · 학번을 켜야 보인다 */}
-      <div className="ttw-out">
-        <p className="hint">졸업 요건 미리 보기도 TT Wizard에 있어요. 학과 · 학번을 고르면 학기마다 들은 과목으로 남은 요건과 다음 학기 추천을 보여 줘요(학교 공식 졸업 사정은 아니에요).</p>
-        <a className="btn-line" href="https://archi142857.github.io/tt-wizard/#tab=grad" target="_blank" rel="noopener noreferrer">
-          TT Wizard 졸업 요건 열기
-        </a>
+          {/* 졸업 요건 미리 보기(11-19 사람 "졸업요건 … TT Wizard에 조사되었을 텐데 … 필요한 기능은 똑같이 써도 되고"):
+              TT Wizard의 '졸업 요건' 탭(157과정 · 2019~2026학번, 학교 공개 문서 기반)으로 바로. 그 탭은 TT Wizard에서 학과 · 학번을 켜야 보인다 */}
+          <div className="ttw-out">
+            <p className="hint">졸업 요건 미리 보기도 TT Wizard에 있어요. 학과 · 학번을 고르면 학기마다 들은 과목으로 남은 요건과 다음 학기 추천을 보여 줘요(학교 공식 졸업 사정은 아니에요).</p>
+            <a className="btn-line" href="https://archi142857.github.io/tt-wizard/#tab=grad" target="_blank" rel="noopener noreferrer">
+              TT Wizard 졸업 요건 열기
+            </a>
+          </div>
+        </Drawer>
       </div>
     </Sheet>
   );

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { disconnectGcal, gcalConnectUrl, getCalendarFeed, getGcal, googleSubscribeLink, isExample, syncGcal } from '../api.js';
 import { CAL_NAME, gcalInApp, inApp, pushBlocked, pushOn, pushToDevice, turnPushOff, turnPushOn } from '../native.js';
 import { hhmm, shortDate } from '../time.js';
+import Drawer from './Drawer.jsx';
 import Sheet from './Sheet.jsx';
 
 export default function CalendarSheet({ onClose }) {
@@ -59,53 +60,57 @@ export default function CalendarSheet({ onClose }) {
             </button>
           </>
         )}
-        {feed && (
-          <>
-            {app && !feed.example && <p className="hint" role="heading" aria-level={3} style={{ color: 'var(--text)', fontWeight: 700, marginTop: 8 }}>다른 폰·PC에서 보려면: 구독 주소</p>}
-            <label className="field">
-              <span>내 구독 주소{feed.example ? ' (예시)' : ''}</span>
-              <input ref={input} className="input" readOnly value={feed.url} onFocus={(e) => e.target.select()} />
-            </label>
-            {note && (
-              <p className="hint" role="status" style={{ color: 'var(--accent-text)' }}>
-                {note}
-              </p>
+        {/* 11-27 간소화(사람 "서랍장처럼"): 구독 주소는 한 서랍에. 앱은 위 '이 폰 캘린더에 바로 넣기'가 먼저라 접어 두고, 브라우저는 열어 둔다 */}
+        <div className="drawers sheet-drawers">
+          <Drawer title="구독 주소로 보기 (다른 폰 · PC)" open={!app}>
+            {feed && (
+              <>
+                <label className="field">
+                  <span>내 구독 주소{feed.example ? ' (예시)' : ''}</span>
+                  <input ref={input} className="input" readOnly value={feed.url} onFocus={(e) => e.target.select()} />
+                </label>
+                {note && (
+                  <p className="hint" role="status" style={{ color: 'var(--accent-text)' }}>
+                    {note}
+                  </p>
+                )}
+                <p className="hint">이 주소를 아는 사람은 누구나 내 일정을 볼 수 있어요. 다른 사람에게 보여 주지 마세요.</p>
+                <ul className="hint" style={{ paddingLeft: 18, display: 'grid', gap: 4 }}>
+                  {webcal && <li>{pc ? '맥 캘린더 · 아웃룩' : '아이폰'}: 아래 '{addLabel}'를 누르면 구독 창이 떠요.</li>}
+                  {!app && !webcal && <li>안드로이드: Tachyon 앱에서 ‘이 폰 캘린더에 바로 넣기’를 켜 주세요.</li>}
+                  <li>구글 캘린더: 컴퓨터에서 '구글 캘린더에 추가'를 누르면 추가할지 물어요(주소를 붙여 넣지 않아도 돼요). 바뀐 것은 구글이 받아 가는 대로 최대 12시간쯤 늦게 보여요.</li>
+                </ul>
+              </>
             )}
-            <p className="hint">이 주소를 아는 사람은 누구나 내 일정을 볼 수 있어요. 다른 사람에게 보여 주지 마세요.</p>
-            <ul className="hint" style={{ paddingLeft: 18, display: 'grid', gap: 4 }}>
-              {webcal && <li>{pc ? '맥 캘린더 · 아웃룩' : '아이폰'}: 아래 '{addLabel}'를 누르면 구독 창이 떠요.</li>}
-              {!app && !webcal && <li>안드로이드: Tachyon 앱에서 ‘이 폰 캘린더에 바로 넣기’를 켜 주세요.</li>}
-              <li>구글 캘린더: 컴퓨터에서 '구글 캘린더에 추가'를 누르면 추가할지 물어요(주소를 붙여 넣지 않아도 돼요). 바뀐 것은 구글이 받아 가는 대로 최대 12시간쯤 늦게 보여요.</li>
-            </ul>
-          </>
-        )}
-      </div>
-      <div className="sheet-actions">
-        <button type="button" className="btn-text" disabled={!feed} onClick={copy}>
-          주소 복사
-        </button>
-        {feed && !feed.example ? (
-          <>
-            {/* 구글 캘린더는 주소로 추가하는 것을 컴퓨터에서만 받는다(폰 · 앱에는 위 안내 글만) */}
-            {!app && pc && (
-              <a className="btn-text" href={googleSubscribeLink(feed.webcal)} target="_blank" rel="noopener noreferrer">
-                구글 캘린더에 추가
-              </a>
-            )}
-            {/* 안드로이드(앱 · 브라우저)에는 webcal을 여는 곳이 없어서 앱은 위의 '이 폰 캘린더에 바로 넣기'를 쓴다 */}
-            {webcal && (
-              <a className="btn" href={feed.webcal}>
-                {addLabel}
-              </a>
-            )}
-          </>
-        ) : (
-          webcal && (
-            <button type="button" className="btn" disabled>
-              {feed?.example ? `${addLabel}(예시라 안 됨)` : addLabel}
-            </button>
-          )
-        )}
+            <div className="sheet-actions">
+              <button type="button" className="btn-text" disabled={!feed} onClick={copy}>
+                주소 복사
+              </button>
+              {feed && !feed.example ? (
+                <>
+                  {/* 구글 캘린더는 주소로 추가하는 것을 컴퓨터에서만 받는다(폰 · 앱에는 위 안내 글만) */}
+                  {!app && pc && (
+                    <a className="btn-text" href={googleSubscribeLink(feed.webcal)} target="_blank" rel="noopener noreferrer">
+                      구글 캘린더에 추가
+                    </a>
+                  )}
+                  {/* 안드로이드(앱 · 브라우저)에는 webcal을 여는 곳이 없어서 앱은 위의 '이 폰 캘린더에 바로 넣기'를 쓴다 */}
+                  {webcal && (
+                    <a className="btn" href={feed.webcal}>
+                      {addLabel}
+                    </a>
+                  )}
+                </>
+              ) : (
+                webcal && (
+                  <button type="button" className="btn" disabled>
+                    {feed?.example ? `${addLabel}(예시라 안 됨)` : addLabel}
+                  </button>
+                )
+              )}
+            </div>
+          </Drawer>
+        </div>
       </div>
     </Sheet>
   );

@@ -2,6 +2,7 @@
 // 테마(사람 11-13 01:15 · 02:47): 바우하우스 · 입자(밤 · 낮을 고름, 머리 줄 해 · 달 단추와 같음) · 그림 테마 셋(태양계 · 오선지 · 뉴모피즘).
 import { useCallback, useState } from 'react';
 import { ART_THEMES, DEFAULT, MAX_MINE, PARTICLE, currentTheme, loadThemes, parseTheme, saveThemes, switchTheme, themeText } from '../themes.js';
+import Drawer from './Drawer.jsx';
 import Sheet from './Sheet.jsx';
 import Snackbar from './Snackbar.jsx';
 
@@ -106,50 +107,55 @@ export default function ThemeSheet({ onClose }) {
           </div>
         ))}
       </div>
-      <label className="field">
-        <span>새 테마 가져오기</span>
-        <textarea
-          className="input theme-text"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setError(''); // 고치기 시작하면 지난 가져오기 오류는 지운다
-          }}
-          placeholder={'{ "name": "내 테마", "dark": false, "vars": { "--bg": "#ffffff", "--accent": "#0b57d0" } }'}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-        />
-      </label>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {/* 안내 칸은 늘 두고 글만 바꾼다(빈 글이면 sr-only라 자리를 안 차지함): 글째 새로 생긴 role=status는 화면 낭독기가 못 읽을 때가 많다 */}
-      <p className={note ? 'hint' : 'sr-only'} role="status">
-        {note}
-      </p>
-      <p className="hint">테마 코드는 이름과 색 값을 적은 짧은 글이에요. ‘지금 값 채우기’로 본을 받아 색만 고쳐도 돼요. 가져온 테마는 이 기기에만 저장돼요.</p>
-      <div className="sheet-actions">
-        {/* 칸 글이 지금 값과 같으면 묻지 않고, 덮어쓴 뒤에는 단추 이름을 되돌린다 */}
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => {
-            const fresh = themeText();
-            if (text.trim() && text !== fresh && refill !== text) return setRefill(text);
-            setText(fresh);
-            setRefill(null);
-            setError('');
-            setNote('');
-          }}
-        >
-          {text.trim() && refill === text ? '한 번 더 누르면 덮어써요' : '지금 값 채우기'}
-        </button>
-        <button type="button" className="btn" disabled={!text.trim()} onClick={add}>
-          가져오기
-        </button>
+      {/* 11-27 간소화(사람 "서랍장처럼"): 테마 코드 붙여 넣기는 드물게 써서 접어 둔다 */}
+      <div className="drawers sheet-drawers">
+        <Drawer title="새 테마 가져오기">
+          <label className="field">
+            <span>테마 코드</span>
+            <textarea
+              className="input theme-text"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setError(''); // 고치기 시작하면 지난 가져오기 오류는 지운다
+              }}
+              placeholder={'{ "name": "내 테마", "dark": false, "vars": { "--bg": "#ffffff", "--accent": "#0b57d0" } }'}
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+            />
+          </label>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {/* 안내 칸은 늘 두고 글만 바꾼다(빈 글이면 sr-only라 자리를 안 차지함): 글째 새로 생긴 role=status는 화면 낭독기가 못 읽을 때가 많다 */}
+          <p className={note ? 'hint' : 'sr-only'} role="status">
+            {note}
+          </p>
+          <p className="hint">테마 코드는 이름과 색 값을 적은 짧은 글이에요. ‘지금 값 채우기’로 본을 받아 색만 고쳐도 돼요. 가져온 테마는 이 기기에만 저장돼요.</p>
+          <div className="sheet-actions">
+            {/* 칸 글이 지금 값과 같으면 묻지 않고, 덮어쓴 뒤에는 단추 이름을 되돌린다 */}
+            <button
+              type="button"
+              className="btn-text"
+              onClick={() => {
+                const fresh = themeText();
+                if (text.trim() && text !== fresh && refill !== text) return setRefill(text);
+                setText(fresh);
+                setRefill(null);
+                setError('');
+                setNote('');
+              }}
+            >
+              {text.trim() && refill === text ? '한 번 더 누르면 덮어써요' : '지금 값 채우기'}
+            </button>
+            <button type="button" className="btn" disabled={!text.trim()} onClick={add}>
+              가져오기
+            </button>
+          </div>
+        </Drawer>
       </div>
       {gone && <Snackbar text={`'${gone.theme.name}' 테마를 지웠어요`} actionLabel="되돌리기" onAction={undo} onDone={dismiss} />}
     </Sheet>

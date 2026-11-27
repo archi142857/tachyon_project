@@ -20,6 +20,7 @@ import JoinSheet from '../components/JoinSheet.jsx';
 import Logo from '../components/Logo.jsx';
 import MemoCard from '../components/MemoCard.jsx';
 import MeSheet from '../components/MeSheet.jsx';
+import MenuSheet from '../components/MenuSheet.jsx';
 import MemoPopup from '../components/MemoPopup.jsx';
 import TaskActSheet from '../components/TaskActSheet.jsx';
 import { BACK, cancelSnooze, dueSoonOn, focusMemo, GCAL_BACK, gcalInApp, inApp, launchedForMemo, MEMO_OPEN, NOTIFY_ASKED_KEY, NOTIFY_TAP, notifyState, planReminders, snoozeNotify, syncDevice, takeNotify, tick, turnDueSoon } from '../native.js';
@@ -1363,7 +1364,6 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     etl: conn?.etl?.dead ? '끊김' : conn?.etl?.connected ? '연결됨' : '',
     gcal: conn?.gcal?.linked ? (gcalDead ? '끊김' : '연결됨') : '',
   };
-  const stateTag = (text) => text && <span className={text === '끊김' ? 'menu-state bad' : 'menu-state'}>{text}</span>;
 
   const themeName = useThemeName();
   const date = kst(now);
@@ -1556,31 +1556,27 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           <span className="date only-wide num">{dateText}</span>
           <span className="only-wide">{controls}</span>
           <span className="grow" />
-          {page === 'today' &&
-            (arranging ? (
-              <span className="layout-tools only-wide">
-                <span className="layout-pick only-1200" role="group" aria-label="배치">
-                  {LAYOUTS.map(([k, label]) => (
-                    <button key={k} type="button" className={k} aria-pressed={todayLayout.layout === k} aria-label={label} title={label} onClick={() => saveLayout({ layout: k, order: DEFAULT_ORDER[k] })}>
-                      <i />
-                      <i />
-                      <i />
-                      <i />
-                    </button>
-                  ))}
-                </span>
-                <button type="button" className="btn-text quiet" onClick={() => saveLayout(FIRST)}>
-                  기본 배치로
-                </button>
-                <button type="button" className="btn-text" onClick={() => setArranging(false)}>
-                  완료
-                </button>
+          {/* 11-27 간소화: '배치 바꾸기'는 자주 누르지 않아 메뉴 '화면' 서랍으로 옮겼다. 바꾸는 동안의 도구(배치 · 기본 배치로 · 완료)만 여기 */}
+          {page === 'today' && arranging && (
+            <span className="layout-tools only-wide">
+              <span className="layout-pick only-1200" role="group" aria-label="배치">
+                {LAYOUTS.map(([k, label]) => (
+                  <button key={k} type="button" className={k} aria-pressed={todayLayout.layout === k} aria-label={label} title={label} onClick={() => saveLayout({ layout: k, order: DEFAULT_ORDER[k] })}>
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </button>
+                ))}
               </span>
-            ) : (
-              <button type="button" className="btn-text only-wide" onClick={() => setArranging(true)}>
-                배치 바꾸기
+              <button type="button" className="btn-text quiet" onClick={() => saveLayout(FIRST)}>
+                기본 배치로
               </button>
-            ))}
+              <button type="button" className="btn-text" onClick={() => setArranging(false)}>
+                완료
+              </button>
+            </span>
+          )}
           {(themeName === PARTICLE.night || themeName === PARTICLE.day) && (
             // 입자 테마의 밤 ↔ 낮(9판 스위치: 달이 미끄러져 해가 된다). 색이 천천히 넘어간다
             <button type="button" className="sw" aria-label={themeName === PARTICLE.night ? '낮으로' : '밤으로'} title={themeName === PARTICLE.night ? '낮으로' : '밤으로'} onClick={() => applyTheme(themeName === PARTICLE.night ? PARTICLE.day : PARTICLE.night)}>
@@ -1595,10 +1591,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           <button type="button" className="icon-btn" aria-label="오늘 브리핑" title="오늘 브리핑" onClick={() => setSheet('inbox')}>
             <Icon name="inbox" />
           </button>
-          <button type="button" className="btn-text only-wide" onClick={() => setSheet('feedback')}>
-            의견
-          </button>
-          <button type="button" className="btn-text" aria-label="나 · 내 설정" title="내 설정" onClick={() => setSheet('me')}>
+          {/* 11-27 간소화: 머리의 '의견'은 메뉴 안 '의견 보내기'와 겹쳐 뺐다 */}
+          <button type="button" className="btn-text" title="나" onClick={() => setSheet('me')}>
             나
           </button>
           <button type="button" className={connLine?.bad ? 'icon-btn has-dot' : 'icon-btn'} aria-label={connLine?.bad ? '메뉴 · 끊긴 연결이 있어요' : '메뉴'} title="메뉴" onClick={() => setSheet('menu')}>
@@ -1793,7 +1787,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           onChanged={loadRank}
         />
       )}
-      {(sheet === 'me' || sheet === 'start') && <MeSheet start={sheet === 'start'} onClose={() => (setSheet(null), setLocalTick((n) => n + 1))} onDoneList={() => setSheet('done')} onSetup={onOpenSetup} onNews={() => setSheet('news')} />}
+      {(sheet === 'me' || sheet === 'start') && <MeSheet start={sheet === 'start'} onClose={() => (setSheet(null), setLocalTick((n) => n + 1))} onDoneList={() => setSheet('done')} />}
       {sheet === 'news' && <NewsSheet onClose={() => setSheet(null)} />}
       {sheet?.act && (
         <TaskActSheet
@@ -1845,67 +1839,38 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         />
       )}
       {sheet === 'menu' && (
-        <Sheet title="메뉴" onClose={() => setSheet(null)}>
-          <div className="menu-list">
-            <button type="button" onClick={onOpenSetup}>
-              캘린더 가져오기 · 학과
-              {stateTag(menuState.feeds)}
-            </button>
-            <button type="button" onClick={() => setSheet('etl')}>
-              eTL 연결 · 강의자료
-              {stateTag(menuState.etl)}
-            </button>
-            <button type="button" onClick={() => setSheet('ttw')}>
-              TT Wizard 시간표
-            </button>
-            <button type="button" onClick={() => setSheet('calendar')}>
-              구글 캘린더 동기화 · 폰에서 보기
-              {stateTag(menuState.gcal)}
-            </button>
-            <button type="button" onClick={() => setSheet('ai')}>
-              AI 앱 연결 (Claude · ChatGPT · Gemini)
-            </button>
-            {!standalone() && !installed && (
-              // 받아 둔 설치 창이 있으면(안드로이드 · PC 크롬) 메뉴를 닫고 바로 띄운다. 없으면(아이폰 · 이미 씀) 하는 법 안내 창. 이 탭에서 방금 설치했으면 숨긴다
-              <button
-                type="button"
-                onClick={() => {
-                  if (!installPrompt) return void setSheet('install');
+        <MenuSheet
+          example={example}
+          email={user?.email}
+          state={menuState}
+          canInstall={!standalone() && !installed}
+          onInstall={() => {
+            // 받아 둔 설치 창이 있으면(안드로이드 · PC 크롬) 메뉴를 닫고 바로 띄운다. 없으면(아이폰 · 이미 씀) 하는 법 안내 창. 이 탭에서 방금 설치했으면 숨긴다
+            if (!installPrompt) return void setSheet('install');
+            setSheet(null);
+            installPrompt.prompt();
+          }}
+          onSetup={onOpenSetup}
+          onOpen={(kind) => setSheet(kind)}
+          // 오늘 쪽 위젯 배치는 넓은 화면에만 있다 — 메뉴를 닫고 오늘 쪽으로 가서 바꾸기 시작(도구는 머리 줄에)
+          onArrange={
+            wide
+              ? () => {
                   setSheet(null);
-                  installPrompt.prompt();
-                }}
-              >
-                홈 화면에 추가
-              </button>
-            )}
-            <button type="button" onClick={() => setSheet('theme')}>
-              테마
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSheet(null);
-                setGuide(true);
-              }}
-            >
-              사용법 보기
-            </button>
-            <button type="button" onClick={() => setSheet('feedback')}>
-              의견 보내기
-            </button>
-            {/* 서버가 로그아웃을 못 받으면(끊김 · 서버 오류) App이 오류를 던져 여기 남는다 — 쿠키가 남은 채 로그인 화면으로 가지 않게 */}
-            <button type="button" onClick={() => onLogout().catch((err) => setSnack({ text: why(err, '로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요') }))}>
-              {/* 어느 구글 계정으로 들어왔는지(학교 계정인지) 여기서 보인다 */}
-              <span>
-                {example ? '예시 끝내기' : '로그아웃'}
-                {!example && user?.email && <span className="inbox-sub">{user.email} 계정으로 로그인했어요</span>}
-              </span>
-            </button>
-            <button type="button" className="danger" onClick={() => setSheet('delete')}>
-              계정 지우기
-            </button>
-          </div>
-        </Sheet>
+                  setPage('today');
+                  setArranging(true);
+                }
+              : undefined
+          }
+          onGuide={() => {
+            setSheet(null);
+            setGuide(true);
+          }}
+          // 서버가 로그아웃을 못 받으면(끊김 · 서버 오류) App이 오류를 던져 여기 남는다 — 쿠키가 남은 채 로그인 화면으로 가지 않게
+          onLogout={() => onLogout().catch((err) => setSnack({ text: why(err, '로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요') }))}
+          onNews={() => setSheet('news')}
+          onClose={() => setSheet(null)}
+        />
       )}
       {sheet === 'done' && (
         <DoneSheet

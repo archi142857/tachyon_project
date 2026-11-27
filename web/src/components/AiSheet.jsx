@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { getAiLinks, unlinkAi } from '../api.js';
 import { inApp } from '../native.js';
 import { shortDate } from '../time.js';
+import Drawer from './Drawer.jsx';
 import Sheet from './Sheet.jsx';
 
 export const claudeLink = (mcp) => `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Tachyon&connectorUrl=${encodeURIComponent(mcp)}`;
@@ -57,7 +58,7 @@ export default function AiSheet({ onClose }) {
   const said = (at) =>
     note?.at === at &&
     (note.bad ? (
-      // 실패 글은 빨간 '!'로 바로 읽어 준다. .ai-pick 칸 안에서도 한 줄 전체를 쓴다
+      // 실패 글은 빨간 '!'로 바로 읽어 준다. 서랍 안(한 줄 격자)에서도 한 줄 전체를 쓴다
       <p className="error" role="alert" style={{ gridColumn: '1 / -1' }}>
         <span>
           {note.text}
@@ -99,66 +100,6 @@ export default function AiSheet({ onClose }) {
         )}
         {st?.ready === false && <p className="hint">AI 앱 연결은 아직 준비 중이에요. 곧 열려요.</p>}
         {st?.example && <p className="hint">예시에서는 AI 앱을 연결하지 않아요. 로그인한 뒤 연결해 주세요.</p>}
-        <div className="ai-pick">
-          <div>
-            <b role="heading" aria-level={3}>Claude</b>
-            <a className="btn" href={off ? undefined : claudeLink(st.mcp)} target="_blank" rel="noopener noreferrer" aria-disabled={off}>
-              Claude에 연결
-            </a>
-            <p className="hint">주소가 채워진 커넥터 추가 창이 열려요 → 추가 → 연결 → Tachyon ‘허락’. 한 번 하면 데스크톱 · 폰 앱과 Claude Code(Claude 계정 로그인)에서도 써요. 무료 요금제는 커넥터 1개까지, Team · Enterprise는 관리자가 추가해요.</p>
-          </div>
-          <div>
-            <b role="heading" aria-level={3}>Claude Code</b>
-            <span className="ai-btns">
-              {pc && (
-                <>
-                  <a className="btn-line" href={off ? undefined : claudeCodeLinks(st.mcp).terminal} aria-disabled={off}>
-                    터미널에서
-                  </a>
-                  <a className="btn-line" href={off ? undefined : claudeCodeLinks(st.mcp).vscode} aria-disabled={off}>
-                    VS Code에서
-                  </a>
-                </>
-              )}
-              <button type="button" className="btn-line" disabled={off} onClick={() => copy(claudeCodeCommand(st.mcp), 'code', '명령을 복사했어요. 터미널에 붙여 넣어 주세요')}>
-                명령만 복사
-              </button>
-            </span>
-            <p className="hint">
-              {pc
-                ? '부탁이 채워진 Claude Code가 열려요 → Enter 한 번이면 추가하고 Tachyon ‘허락’ 창까지 떠요(터미널은 처음이면 폴더 신뢰 질문에서 Yes). Claude 계정으로 로그인해 쓰면 위 ‘Claude에 연결’만으로도 들어와요. 안 열리면 Claude Code에서 아무 말이나 한 번 보낸 뒤 다시 눌러 주세요(그때 링크가 등록돼요).'
-                : 'Claude Code는 컴퓨터에서 이 창을 열어 연결해요. Claude 계정으로 로그인해 쓰면 위 ‘Claude에 연결’만으로도 들어와요.'}
-            </p>
-            {said('code')}
-          </div>
-          <div>
-            <b role="heading" aria-level={3}>ChatGPT</b>
-            <a className="btn-line" href={off ? undefined : CHATGPT} target="_blank" rel="noopener noreferrer" aria-disabled={off} onClick={() => st && copy(st.mcp, 'chatgpt', '주소를 복사했어요. 열린 화면에서 + → Add custom MCP server → 붙여 넣기')}>
-              주소 복사하고 열기
-            </a>
-            <p className="hint">주소를 복사하고 ChatGPT 플러그인 화면을 열어요 → + → Add custom MCP server → Connection 칸에 붙여 넣기, 인증은 OAuth → Tachyon ‘허락’. ChatGPT는 주소를 채워 주는 링크가 없어요. 학교 ChatGPT Edu는 관리자 설정에 따라 막혀 있을 수 있어요.</p>
-            {said('chatgpt')}
-          </div>
-          <div>
-            <b role="heading" aria-level={3}>Gemini</b>
-            <a className="btn-line" href={off ? undefined : GEMINI} target="_blank" rel="noopener noreferrer" aria-disabled={off} onClick={() => st && copy(st.mcp, 'gemini', '주소를 복사했어요. 열린 화면에서 + Create new → MCP Server URL에 붙여 넣기')}>
-              주소 복사하고 열기
-            </a>
-            <p className="hint">주소를 복사하고 Gemini 개발자 모드를 열어요 → + Create new → MCP Server URL 칸에 붙여 넣기 → Tachyon ‘허락’. Gemini도 주소를 채워 주는 링크가 없어요.</p>
-            {said('gemini')}
-          </div>
-        </div>
-        <div className="field">
-          <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span id="ai-url-name">다른 앱은 이 주소를 넣어요{st?.example ? ' (예시)' : ''}</span>
-            <button type="button" className="btn-text" disabled={off} onClick={() => copy(st.mcp, 'url', '주소를 복사했어요')}>
-              주소 복사
-            </button>
-          </span>
-          <input className="input" readOnly aria-labelledby="ai-url-name" value={st?.mcp || ''} onFocus={(e) => e.target.select()} />
-        </div>
-        {said('url')}
-        <p className="hint">연결하면 Tachyon 허락 화면이 떠요. 허락하면 AI 앱이 부를 때마다 그 내용이 그 앱의 대화로 가요. 일정 · 할 일은 넣기만 하고 고치기 · 지우기는 못 해요. 공부방의 시험 범위 · 개념 지도 · 문제 결과는 그 AI가 적어요.</p>
         {said('links')}
         {st?.links?.length > 0 && (
           <>
@@ -188,6 +129,65 @@ export default function AiSheet({ onClose }) {
             </div>
           </>
         )}
+        {/* 11-27 간소화(사람 "서랍장처럼"): 앱마다 서랍 하나 — 한 번에 하나만 열려 창이 짧다. 처음엔 Claude만 열어 둔다 */}
+        <div className="drawers ai-drawers">
+          <Drawer title="Claude" group="ai" open>
+            <a className="btn" href={off ? undefined : claudeLink(st.mcp)} target="_blank" rel="noopener noreferrer" aria-disabled={off}>
+              Claude에 연결
+            </a>
+            <p className="hint">주소가 채워진 커넥터 추가 창이 열려요 → 추가 → 연결 → Tachyon ‘허락’. 한 번 하면 데스크톱 · 폰 앱과 Claude Code(Claude 계정 로그인)에서도 써요. 무료 요금제는 커넥터 1개까지, Team · Enterprise는 관리자가 추가해요.</p>
+          </Drawer>
+          <Drawer title="Claude Code" group="ai">
+            <span className="ai-btns">
+              {pc && (
+                <>
+                  <a className="btn-line" href={off ? undefined : claudeCodeLinks(st.mcp).terminal} aria-disabled={off}>
+                    터미널에서
+                  </a>
+                  <a className="btn-line" href={off ? undefined : claudeCodeLinks(st.mcp).vscode} aria-disabled={off}>
+                    VS Code에서
+                  </a>
+                </>
+              )}
+              <button type="button" className="btn-line" disabled={off} onClick={() => copy(claudeCodeCommand(st.mcp), 'code', '명령을 복사했어요. 터미널에 붙여 넣어 주세요')}>
+                명령만 복사
+              </button>
+            </span>
+            <p className="hint">
+              {pc
+                ? '부탁이 채워진 Claude Code가 열려요 → Enter 한 번이면 추가하고 Tachyon ‘허락’ 창까지 떠요(터미널은 처음이면 폴더 신뢰 질문에서 Yes). Claude 계정으로 로그인해 쓰면 위 ‘Claude에 연결’만으로도 들어와요. 안 열리면 Claude Code에서 아무 말이나 한 번 보낸 뒤 다시 눌러 주세요(그때 링크가 등록돼요).'
+                : 'Claude Code는 컴퓨터에서 이 창을 열어 연결해요. Claude 계정으로 로그인해 쓰면 위 ‘Claude에 연결’만으로도 들어와요.'}
+            </p>
+            {said('code')}
+          </Drawer>
+          <Drawer title="ChatGPT" group="ai">
+            <a className="btn-line" href={off ? undefined : CHATGPT} target="_blank" rel="noopener noreferrer" aria-disabled={off} onClick={() => st && copy(st.mcp, 'chatgpt', '주소를 복사했어요. 열린 화면에서 + → Add custom MCP server → 붙여 넣기')}>
+              주소 복사하고 열기
+            </a>
+            <p className="hint">주소를 복사하고 ChatGPT 플러그인 화면을 열어요 → + → Add custom MCP server → Connection 칸에 붙여 넣기, 인증은 OAuth → Tachyon ‘허락’. ChatGPT는 주소를 채워 주는 링크가 없어요. 학교 ChatGPT Edu는 관리자 설정에 따라 막혀 있을 수 있어요.</p>
+            {said('chatgpt')}
+          </Drawer>
+          <Drawer title="Gemini" group="ai">
+            <a className="btn-line" href={off ? undefined : GEMINI} target="_blank" rel="noopener noreferrer" aria-disabled={off} onClick={() => st && copy(st.mcp, 'gemini', '주소를 복사했어요. 열린 화면에서 + Create new → MCP Server URL에 붙여 넣기')}>
+              주소 복사하고 열기
+            </a>
+            <p className="hint">주소를 복사하고 Gemini 개발자 모드를 열어요 → + Create new → MCP Server URL 칸에 붙여 넣기 → Tachyon ‘허락’. Gemini도 주소를 채워 주는 링크가 없어요.</p>
+            {said('gemini')}
+          </Drawer>
+          <Drawer title="다른 앱" group="ai">
+            <div className="field">
+              <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span id="ai-url-name">다른 앱은 이 주소를 넣어요{st?.example ? ' (예시)' : ''}</span>
+                <button type="button" className="btn-text" disabled={off} onClick={() => copy(st.mcp, 'url', '주소를 복사했어요')}>
+                  주소 복사
+                </button>
+              </span>
+              <input className="input" readOnly aria-labelledby="ai-url-name" value={st?.mcp || ''} onFocus={(e) => e.target.select()} />
+            </div>
+            {said('url')}
+          </Drawer>
+        </div>
+        <p className="hint">연결하면 Tachyon 허락 화면이 떠요. 허락하면 AI 앱이 부를 때마다 그 내용이 그 앱의 대화로 가요. 일정 · 할 일은 넣기만 하고 고치기 · 지우기는 못 해요. 공부방의 시험 범위 · 개념 지도 · 문제 결과는 그 AI가 적어요.</p>
       </div>
     </Sheet>
   );

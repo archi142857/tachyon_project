@@ -30,6 +30,7 @@ import './chat1126.css'; // 11-26 메신저에서 일정 찾기(ChatFindRow · �
 import './news1127.css'; // 11-27 eTL 새 소식 알림(NewsRow) · 소식 창(NewsSheet)
 import './request1119.css'; // 11-19 18:16 요청 층(바우하우스 뺀 넷: 넓은 화면 공간 · 렉) — 앞 층들 다음에
 import './calendar1120.css'; // 11-20 주간 달력 다시 짜기(가독성, 모든 테마) — 앞 층들 다음에
+import './menu1127.css'; // 11-27 메뉴 정리: 서랍(Drawer.jsx) · 메뉴(MenuSheet.jsx) — 앞 층들 다음, loader · polish1121 앞에
 import './loader.css'; // 테마를 바꿀 때 덮는 테마별 로딩 화면
 import './polish1121.css'; // 11-21 편의 · 알림 · 다듬기 층(새 요소 모양 + 바우하우스 뺀 다섯 테마 다듬기) — 맨 끝에
 import { applyTheme, currentTheme } from './themes.js';

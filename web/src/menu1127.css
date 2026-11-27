@@ -1,0 +1,28 @@
+/* 11-27 메뉴 정리(사람 "메뉴들이 상당히 난잡 … 트리 형태로 서랍장처럼"): 서랍(Drawer.jsx)과 메뉴(MenuSheet.jsx).
+   서랍 머리는 메뉴 줄과 같은 높이 · 선, 오른쪽 ▸가 열리면 ▾. 안쪽은 왼쪽 선으로 한 단 들어가 나무 모양으로 보인다. 테마 값만 쓴다. */
+.drawers { display: grid; }
+.drawers > .drawer + .drawer,
+.drawers > .menu-list + .drawer,
+.drawers > .drawer + .menu-list { border-top: 1px solid var(--line); }
+.drawers > .menu-list button:first-child { border-top: 0; }
+.drawer > summary { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 4px; list-style: none; cursor: pointer; font-size: 16px; font-weight: 600; color: var(--text); -webkit-tap-highlight-color: transparent; }
+.drawer > summary::-webkit-details-marker { display: none; }
+.drawer > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: 0 8px 0 6px; border-right: 2px solid var(--text2); border-bottom: 2px solid var(--text2); transform: rotate(-45deg); transition: transform 0.15s var(--ease-out, ease); }
+.drawer[open] > summary::after { transform: rotate(45deg); }
+.drawer > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-btn); }
+.drawer-title { flex: 1; min-width: 0; display: grid; }
+.drawer-title .inbox-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-body { display: grid; gap: 6px; margin: 0 0 12px 8px; padding-left: 12px; border-left: 2px solid var(--line); }
+.drawer-body > .menu-list button { min-height: 48px; font-size: 15px; }
+.drawer-body > .field { margin: 6px 0; }
+.drawer-body > .hint { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .drawer > summary::after { transition: none; } }
+
+/* 창 안 서랍(11-27): AI 앱 연결(앱마다) · 테마(새 테마 가져오기) · TT Wizard(더 보기) · 구글 캘린더(구독 주소) */
+.sheet-drawers, .ai-drawers { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ai-drawers .drawer-body > :is(a.btn, a.btn-line, .ai-btns) { justify-self: start; }
+.ai-drawers .ai-btns { justify-content: flex-start; }
+.ai-drawers a[aria-disabled='true'] { pointer-events: none; opacity: 0.5; }
+.sheet-drawers .drawer-body > .sheet-actions { margin-top: 4px; }
+.sheet-drawers .drawer-body > .ttw-out { display: grid; gap: 6px; justify-items: start; }
+.sheet-drawers .drawer-body > .ttw-out:first-child { border-top: 0; padding-top: 0; }
