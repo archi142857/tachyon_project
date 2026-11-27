@@ -42,7 +42,7 @@ export async function fetchCalDav({ base = NAVER_CALDAV, user, password, from, t
   const auth = `Basic ${base64(`${user}:${password}`)}`;
   let used = 0; // Workers 무료 요금제는 한 번에 바깥 요청 50개까지라 아껴 쓴다(Cron은 다른 주소도 같이 받는다)
   const dav = (url, method, depth, body, extra) => {
-    if (++used > budget) throw new CalDavError(`네이버 캘린더 요청이 너무 많아 이번엔 다 받지 못했어요. ${AGAIN}`, { limit: true });
+    if (++used > budget) throw new CalDavError(`네이버 캘린더 요청이 너무 많아 이번에는 다 불러오지 못했어요. ${AGAIN}`, { limit: true });
     return request(fetchImpl, url, { method, depth, body, auth, timeoutMs, maxChars }, extra);
   };
 
@@ -91,7 +91,7 @@ export async function fetchCalDav({ base = NAVER_CALDAV, user, password, from, t
       datas.push(data);
     }
   }
-  if (!ok) throw new CalDavError(`네이버 캘린더에서 일정을 받지 못했어요. 잠시 뒤에 다시 받아요(진단 ${trace.join(' ')})`);
+  if (!ok) throw new CalDavError(`네이버 캘린더에서 일정을 불러오지 못했어요. 잠시 뒤 다시 불러와요(진단 ${trace.join(' ')})`);
   const text = mergeCalendars(datas);
   return { text, calendars: calendars.length, read, events: (text.match(/^BEGIN:VEVENT\r?$/gm) || []).length, trace: trace.join(' ') };
 }
@@ -172,9 +172,9 @@ async function readCalendar(dav, cal, from, to) {
 }
 
 const AUTH_TEXT = '네이버 아이디나 애플리케이션 비밀번호가 맞지 않아요. 네이버에서 애플리케이션 비밀번호를 새로 만들어 다시 넣어 주세요';
-const AGAIN = '잠시 뒤 저절로 다시 받아요'; // 2_collect_ics: 잠깐의 오류는 Cron이 다시 받는다
+const AGAIN = '잠시 뒤 자동으로 다시 불러와요'; // 2_collect_ics: 잠깐의 오류는 Cron이 다시 받는다
 // 크기는 저절로 줄지 않아 permanent(2_collect_ics: 넣을 때는 저장하지 않고, 저장한 칸은 Cron이 두 번 뒤 멈춘다 — 주소 칸의 5MB와 같게)
-export const TOO_BIG = '네이버 캘린더 일정이 너무 많아 받지 못했어요. 네이버에서 쓰지 않는 캘린더를 정리한 뒤 다시 넣어 주세요';
+export const TOO_BIG = '네이버 캘린더 일정이 너무 많아 불러오지 못했어요. 네이버에서 쓰지 않는 캘린더를 정리한 뒤 다시 연결해 주세요';
 
 const PROPFIND_PRINCIPAL =
   '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>';

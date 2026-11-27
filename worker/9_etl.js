@@ -78,10 +78,10 @@ const OFFERINGS_BY_SEM = {
 };
 
 const MSG = {
-  auth: 'eTL이 이 토큰을 받지 않아요. 토큰을 지웠거나 만료됐을 수 있어요. eTL에서 새 토큰을 만들어 다시 연결해 주세요',
-  down: 'eTL에서 받지 못했어요. 잠시 뒤 다시 해 볼게요',
-  bug: 'Tachyon 서버 문제로 eTL을 받지 못했어요. 잠시 뒤 다시 해 볼게요',
-  file: 'eTL에서 파일을 받지 못했어요. 잠시 후 다시 시도해 주세요',
+  auth: 'eTL이 이 토큰을 받지 않아요. 토큰을 삭제했거나 만료됐을 수 있어요. eTL에서 새 토큰을 만들어 다시 연결해 주세요',
+  down: 'eTL에서 정보를 불러오지 못했어요. 잠시 뒤 다시 해 볼게요',
+  bug: 'Tachyon 서버 문제로 eTL 정보를 불러오지 못했어요. 잠시 뒤 다시 해 볼게요',
+  file: 'eTL에서 파일을 내려받지 못했어요. 잠시 후 다시 시도해 주세요',
   notReady: 'eTL 연결은 준비 중이에요',
 };
 
@@ -139,7 +139,7 @@ export function checkToken(raw) {
     .replace(/^Bearer\s+/i, '');
   if (!t) return { error: 'eTL에서 만든 토큰을 붙여 넣어 주세요' };
   if (t.length < 40 || !/^[A-Za-z0-9~._-]+$/.test(t) || t.length > 300) {
-    return { error: "eTL 비밀번호가 아니라, eTL → 계정 → 설정 → '승인된 통합'의 '+ 새 액세스 토큰'으로 만든 긴 글을 붙여 넣어 주세요" };
+    return { error: "eTL 비밀번호가 아니라 eTL → 계정 → 설정 → ‘승인된 통합’의 ‘+ 새 액세스 토큰’으로 만든 긴 글을 붙여 넣어 주세요" };
   }
   return { token: t };
 }
@@ -645,7 +645,7 @@ export async function collectUser(env, userId, { force = false, minGapMs = 0, no
     if (err instanceof EtlError && err.budget) {
       // 아무것도 넣지 않았으니 시도 시각을 되돌려 다음 차례 맨 앞에 선다(Cron은 오래된 순)
       await env.DB.prepare('UPDATE etl SET last_try_at = ? WHERE user_id = ?').bind(row.last_try_at, userId).run();
-      return { ok: false, budget: true, error: '요청 한도가 모자라 다음 차례에 받아요' };
+      return { ok: false, budget: true, error: '요청 한도가 모자라 다음 차례에 불러와요' };
     }
     if (err instanceof EtlError && err.auth) {
       await saveFailure(env, userId, MSG.auth, { dead: true, now, status: 401 });
@@ -928,7 +928,7 @@ async function ttwizardExport(env, userId, now = Date.now()) {
     if (!list.some((x) => x[0] === slot[0] && x[1] === slot[1] && x[2] === slot[2])) list.push(slot);
     byTitle.set(r.title, list);
   }
-  if (!byTitle.size) return fail(404, '앞으로 2주 안에 TT Wizard로 넘길 수업이 없어요. eTL을 연결하거나 위 칸의 TT Wizard 시간표 링크로 수업을 먼저 넣어 주세요');
+  if (!byTitle.size) return fail(404, '앞으로 2주 안에 TT Wizard로 넘길 수업이 없어요. eTL을 연결하거나 TT Wizard 시간표 링크로 수업을 먼저 넣어 주세요');
   // 오늘이 든 학기의 편람으로(방학이면 가장 최근 학기) — 편람 줄을 더해도 먼저 적은 옛 학기로 내보내지 않게
   const sems = Object.keys(OFFERINGS_BY_SEM).sort();
   const inTerm = (s) => {

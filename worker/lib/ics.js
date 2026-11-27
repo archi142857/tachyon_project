@@ -53,7 +53,7 @@ export function expandCalendar(pre, { from, to, timeZone = 'Asia/Seoul', fastFor
   } catch (err) {
     // ical.js 오류 글에는 깨진 줄 원문(일정 제목·설명)이 들어 있어 last_error·log·화면에 넣지 않는다. 종류 이름만 남긴다
     console.error('ICS 해석 실패', err && err.name);
-    throw new IcsError('캘린더 내용을 읽지 못했어요. 잠시 뒤 저절로 다시 받고, 계속되면 의견 보내기로 알려 주세요');
+    throw new IcsError('캘린더 내용을 읽지 못했어요. 잠시 뒤 자동으로 다시 불러와요. 계속 이러면 ‘의견 보내기’로 알려 주세요');
   }
 
   const masters = [];

@@ -75,7 +75,7 @@ async function sendFeedback(request, env, user) {
   return json({ ok: true, issue: issue ? issue.number : null, url: issue ? issue.html_url : null });
 }
 
-const FOOTER = '(Tachyon 의견 버튼이 만든 이슈. 이메일·전화번호·긴 숫자·주소는 지우고 올림)';
+const FOOTER = '(Tachyon ‘의견 보내기’로 만든 이슈. 이메일, 전화번호, 긴 숫자, 주소는 지우고 올림)';
 
 // ── 오류 자동 보고 ───────────────────────────────────────────────
 
@@ -196,7 +196,7 @@ async function reportError(env, { where: rawWhere, message, stack, device: dev, 
       `- 사용자: ${userId ? `#${userId}` : dev === 'Cloudflare Worker' ? '모름(서버 오류)' : '로그인 전'}`,
       `- 같은 오류 열쇠: ${fp}`,
       '',
-      '(Tachyon 오류 자동 보고. 같은 오류는 이슈를 다시 만들지 않는다 — 완료로 닫은 뒤 다시 나면 새 이슈)',
+      '(Tachyon 오류 자동 보고. 같은 오류로는 이슈를 다시 만들지 않음. 완료로 닫은 뒤 다시 나면 새 이슈)',
     ].join('\n'),
     labels: ['오류', '자동'],
   }).then((issue) => (issue ? issue.number : null));

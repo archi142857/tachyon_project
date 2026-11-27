@@ -33,7 +33,7 @@ test("몰린 주 경고: 모자라면 몇 시간 모자란지, 다 들어가도 
   const light = rankTasks([{ id: 1, title: "보고서", due: "2026-11-13", minutes: 300 }], NIGHT);
   assert.equal(crowdedWarning(light, NIGHT), null);
   const heavy = rankTasks([{ id: 1, title: "보고서", due: "2026-11-13", minutes: 1500 }], NIGHT); // 4칸 720분
-  assert.equal(crowdedWarning(heavy, NIGHT), "이번 주 마감까지 하루 3시간으로는 약 13시간 모자라요");
+  assert.equal(crowdedWarning(heavy, NIGHT), "이번 주 마감까지 하루 3시간으로는 13시간쯤 모자라요");
   const nextWeek = rankTasks(
     [
       { id: 1, title: "발표 준비", due: "2026-11-18", minutes: 700 },
@@ -41,7 +41,7 @@ test("몰린 주 경고: 모자라면 몇 시간 모자란지, 다 들어가도 
     ],
     NIGHT,
   ); // 9칸 1620분이라 들어가지만 다음 주에 1400분이 몰림
-  assert.equal(crowdedWarning(nextWeek, NIGHT), "다음 주 마감인 할 일이 약 23시간 몰려 있어요. 미리 시작해 두세요");
+  assert.equal(crowdedWarning(nextWeek, NIGHT), "다음 주 마감인 할 일이 23시간쯤 몰려 있어요. 미리 시작해 두세요");
   const overdue = rankTasks([{ id: 1, title: "놓친 퀴즈", due: "2026-11-09T23:59:00+09:00", minutes: 30 }], NIGHT);
   assert.equal(crowdedWarning(overdue, NIGHT), "마감이 지난 할 일이 있어요: 놓친 퀴즈. 끝났으면 체크해 주세요");
   // 여럿이면 개수와 가장 최근에 지난 것 하나 (eTL 주소만 붙이면 지난 과제가 끝남 표시 없이 들어온다)
@@ -61,7 +61,7 @@ test("몰린 주 경고: 모자라면 몇 시간 모자란지, 다 들어가도 
   assert.equal(crowdedWarning(missed, ten), "마감이 지난 할 일이 있어요: [예시] 아침 퀴즈. 끝났으면 체크해 주세요");
   // 하루 할 일 시간이 60의 배수가 아니면 소수 한 자리(1.6666…시간이 아니라)
   const slow = rankTasks([{ id: 1, title: "보고서", due: "2026-11-13", minutes: 1500 }], NIGHT, 100);
-  assert.equal(crowdedWarning(slow, NIGHT, 100), "이번 주 마감까지 하루 1.7시간으로는 약 18시간 모자라요");
+  assert.equal(crowdedWarning(slow, NIGHT, 100), "이번 주 마감까지 하루 1.7시간으로는 18시간쯤 모자라요");
 });
 
 test("걸리는 시간 채우기는 마감이 다가오는 것부터(지난 것은 맨 뒤), 브리핑에 여러 날 이어지는 하루 종일 일정도", async () => {
@@ -118,7 +118,7 @@ test("고르게 나누기: 편한 몫(하루 3시간) → 빠듯(빈 시간까�
   const tight = planDays([T(1, "[예시] 발표 준비", "2026-11-11T23:59:00+09:00", 600)], [], NIGHT, { days: 7 });
   assert.deepEqual(tight.days.slice(0, 2).map((d) => [d.task_min, d.extra_min]), [[180, 120], [180, 120]]);
   assert.equal(tight.ranked[0].slack_days, -1.3);
-  assert.equal(crowdedWarning(tight.ranked, NIGHT), "이번 주 마감까지 하루 3시간으로는 약 4시간 모자라요");
+  assert.equal(crowdedWarning(tight.ranked, NIGHT), "이번 주 마감까지 하루 3시간으로는 4시간쯤 모자라요");
   // 빈 시간보다 많으면 마지막 날에 넘침
   const over = planDays([T(1, "[예시] 밤샘 과제", "2026-11-10T23:59:00+09:00", AWAKE_MIN + 60)], [], NIGHT, { days: 3 });
   assert.deepEqual([over.days[0].task_min, over.days[0].extra_min, over.days[0].over_min], [180, AWAKE_MIN - 180, 60]);

@@ -206,11 +206,11 @@ const SHAPES = {
   },
   google: {
     ok: (u) => u.host === 'calendar.google.com' && u.pathname.startsWith('/calendar/ical/') && u.pathname.includes('/private-') && u.pathname.endsWith('.ics'),
-    help: "구글 캘린더 비공개 주소가 아니에요. 구글 캘린더 설정의 'iCal 형식의 비공개 주소'를 복사해 붙여 주세요",
+    help: "구글 캘린더 비공개 주소가 아니에요. 구글 캘린더 설정의 ‘iCal 형식의 비공개 주소’를 복사해 붙여 주세요",
   },
   apple: {
     ok: (u) => /^p\d+-caldav\.icloud\.com$/.test(u.host) && u.pathname.startsWith('/published/'),
-    help: "애플 캘린더 공개 링크가 아니에요. 아이폰 캘린더 앱에서 '공개 캘린더' 링크(webcal://p…-caldav.icloud.com/published/…)를 복사해 붙여 주세요",
+    help: "애플 캘린더 공개 링크가 아니에요. 아이폰 캘린더 앱에서 ‘공개 캘린더’ 링크(webcal://p…-caldav.icloud.com/published/…)를 복사해 붙여 주세요",
   },
 };
 
@@ -229,7 +229,7 @@ export function normalizeUrl(raw, kind) {
   const shape = SHAPES[kind];
   if (!shape) throw new UserError('이 칸에는 주소를 넣을 수 없어요'); // 모양을 모르는 칸은 막는다(서버가 아무 주소나 대신 받아 오지 않게)
   if (!shape.ok(url)) {
-    if (kind === 'google' && url.pathname.includes('/public/')) throw new UserError("공개 주소예요. 구글 캘린더 설정의 'iCal 형식의 비공개 주소'를 복사해 붙여 주세요");
+    if (kind === 'google' && url.pathname.includes('/public/')) throw new UserError("공개 주소예요. 구글 캘린더 설정의 ‘iCal 형식의 비공개 주소’를 복사해 붙여 주세요");
     throw new UserError(shape.help);
   }
   return url.toString();
@@ -246,10 +246,10 @@ export function normalizeNaver(raw) {
     .toLowerCase()
     .replace(/@naver\.com$/, '');
   const password = String(raw.password ?? '').replace(/\s+/g, '');
-  if (!id) throw new UserError('네이버 아이디를 넣어 주세요(…@naver.com의 앞부분)');
-  if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(id)) throw new UserError('네이버 아이디 모양이 아니에요. …@naver.com의 앞부분만 넣어 주세요'); // web/src/setup.js checkNaver와 같은 글
+  if (!id) throw new UserError('네이버 아이디를 넣어 주세요. @naver.com 앞부분이에요');
+  if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(id)) throw new UserError('네이버 아이디 모양이 아니에요. @naver.com 앞부분만 넣어 주세요'); // web/src/setup.js checkNaver와 같은 글
   // 네이버 애플리케이션 비밀번호는 12자리(사람 11-15 16:45 캡처 'The password is 12 digits'). 로그인 비밀번호를 잘못 넣어 잠가 두지 않게 12자만 받는다
-  if (password.length !== 12) throw new UserError('네이버에서 만든 ‘애플리케이션 비밀번호’ 12자리를 넣어 주세요(네이버 로그인 비밀번호가 아니에요)');
+  if (password.length !== 12) throw new UserError('네이버에서 만든 ‘애플리케이션 비밀번호’ 12자리를 넣어 주세요. 네이버 로그인 비밀번호가 아니에요');
   return { id, password };
 }
 
@@ -337,7 +337,7 @@ export async function listFeeds(env, userId, now = Date.now()) {
           : row.last_error === TOO_BIG // 너무 커서 멈춤: 주소는 열리니 크기 글을 그대로
             ? TOO_BIG
             : '이 캘린더 주소가 더 이상 열리지 않아요. 캘린더에서 주소를 다시 복사해 붙여 주세요'
-        : (!off && row.last_error) || (stuck ? '일정을 다 받지 못했어요. ‘지금 다시 받기’를 눌러 주세요' : null),
+        : (!off && row.last_error) || (stuck ? '일정을 다 불러오지 못했어요. ‘지금 다시 불러오기’를 눌러 주세요' : null),
     });
   }
   return out;
@@ -409,7 +409,7 @@ export async function addFeed(env, userId, kind, raw, now) {
   if (kind === 'google' && (await isLinked(env, userId))) return { kind, ok: true, saved: true, linked: true };
   if (transient) {
     // 글이 이미 '…받아요'(다시 받는다는 말)로 끝나면 저장했다는 말만 붙인다
-    return { kind, ok: false, saved: true, error: `${transient} — ${/받아요$/.test(transient) ? '연결은 저장했어요' : '연결은 저장했고 잠시 뒤 저절로 다시 받아요'}` };
+    return { kind, ok: false, saved: true, error: `${transient} — ${/불러와요$/.test(transient) ? '연결은 저장했어요' : '연결은 저장했어요. 잠시 뒤 자동으로 다시 불러와요'}` };
   }
   return { ...(await syncFeed(env, feed, { force: true, now, text, diag, partial })), saved: true };
 }
@@ -543,7 +543,7 @@ export async function syncFeed(env, feed, { force = false, now = Date.now(), tex
     );
     // 받는 사이(최대 15초) 칸을 지우거나 주소를 바꿨으면 쓰지 않는다 — 쓰면 지운 일정이 주인 없이 되살아나거나 새 주소 일정을 옛 글로 덮는다
     const cur = await env.DB.prepare('SELECT url FROM feeds WHERE id = ?').bind(feed.id).first();
-    if (!cur || cur.url !== feed.url) return { kind, ok: false, error: '그사이 연결이 바뀌어 이번에 받은 일정은 넣지 않았어요. 잠시 후 다시 받아 주세요' };
+    if (!cur || cur.url !== feed.url) return { kind, ok: false, error: '그사이 연결이 바뀌어 이번에 불러온 일정은 넣지 않았어요. 잠시 후 다시 불러와 주세요' };
     const res = await env.DB.batch(statements);
     const changes = res.slice(0, -1).reduce((sum, r) => sum + ((r.meta && r.meta.changes) || 0), 0);
     if (changes > 0) await logAction(env, userId, 'ics_sync', { kind, tasks: tasks.length, events: events.length, changes }); // 기록이 안 돼도 반영은 됐다
@@ -554,9 +554,9 @@ export async function syncFeed(env, feed, { force = false, now = Date.now(), tex
       kind !== 'naver' || !diag
         ? undefined
         : events.length === 0
-          ? `네이버에서 받은 일정이 없어요(진단: ${diag})`
+          ? `네이버에서 불러온 일정이 없어요(진단: ${diag})`
           : diag.includes(':한도')
-            ? `네이버 캘린더가 많아 일부만 받았어요. 네이버에서 쓰지 않는 캘린더를 정리해 주세요(진단: ${diag})`
+            ? `네이버 캘린더가 많아 일부만 불러왔어요. 네이버에서 쓰지 않는 캘린더를 정리해 주세요(진단: ${diag})`
             : undefined;
     return { kind, ok: true, same: false, tasks: tasks.length, events: events.length, count: items.length, changes, ...(note ? { note } : {}) };
   } catch (err) {
@@ -564,7 +564,7 @@ export async function syncFeed(env, feed, { force = false, now = Date.now(), tex
     const problem = dbProblem(err);
     if (problem) return { kind, ok: false, error: DB_PROBLEM_REPLY[problem].error };
     const known = err instanceof FeedError || err instanceof IcsError;
-    const message = known ? err.message : '받은 일정을 정리하지 못했어요. 잠시 후 ‘지금 다시 받기’를 눌러 주세요';
+    const message = known ? err.message : '불러온 일정을 정리하지 못했어요. 잠시 후 ‘지금 다시 불러오기’를 눌러 주세요';
     const dead = known && err.permanent; // 주소가 안 열림·캘린더가 아닌 글·5MB 넘는 글(저절로 안 돌아옴). 해석 실패·잠깐 오류는 세지 않는다
     if (!known) console.error('ICS 처리 오류', kind, err && err.stack);
     try {
@@ -618,7 +618,7 @@ export async function fetchIcs(url, kind) {
     if (!res.ok) {
       await drop(res);
       const dead = [401, 403, 404, 410].includes(res.status);
-      const next = dead ? '주소가 바뀌었거나 공개를 껐어요. 캘린더에서 주소를 다시 복사해 붙여 주세요' : '잠시 뒤 저절로 다시 받아요';
+      const next = dead ? '주소가 바뀌었거나 공개가 꺼졌어요. 캘린더에서 주소를 다시 복사해 붙여 주세요' : '잠시 뒤 자동으로 다시 불러와요';
       throw new FeedError(`캘린더 주소가 오류로 답했어요. ${next}`, dead, res.status);
     }
     if (Number(res.headers.get('content-length')) > MAX_CHARS) {
@@ -644,9 +644,9 @@ export async function fetchIcs(url, kind) {
   } catch (err) {
     if (err instanceof FeedError) throw err;
     if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
-      throw new FeedError(`캘린더가 ${FETCH_TIMEOUT_MS / 1000}초 안에 답하지 않았어요. 잠시 뒤 저절로 다시 받아요`);
+      throw new FeedError(`캘린더가 ${FETCH_TIMEOUT_MS / 1000}초 안에 답하지 않았어요. 잠시 뒤 자동으로 다시 불러와요`);
     }
-    throw new FeedError('캘린더 주소에 연결하지 못했어요. 잠시 뒤 저절로 다시 받아요'); // 연결 실패·받다가 끊김
+    throw new FeedError('캘린더 주소에 연결하지 못했어요. 잠시 뒤 자동으로 다시 불러와요'); // 연결 실패·받다가 끊김
   }
 }
 

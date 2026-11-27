@@ -393,22 +393,22 @@ async function createMeet(request, env, user, groupId) {
   const title = cleanName(body.title, 60);
   if (!title) return fail(400, '모임 이름을 60자 안으로 써 주세요');
   const { from, to } = body;
-  if (!realDate(from) || !realDate(to)) return fail(400, '시작일과 종료일을 골라 주세요');
+  if (!realDate(from) || !realDate(to)) return fail(400, '시작 날짜와 끝 날짜를 골라 주세요');
   const days = Math.round((dayMs(to) - dayMs(from)) / DAY_MS) + 1;
-  if (days < 1) return fail(400, '종료일이 시작일보다 앞이에요. 종료일을 다시 골라 주세요');
+  if (days < 1) return fail(400, '끝 날짜가 시작 날짜보다 앞이에요. 끝 날짜를 다시 골라 주세요');
   if (days > LIMITS.days) return fail(400, `날짜는 ${LIMITS.days}일까지 고를 수 있어요`);
   // 시작일로 본다: 지난 날부터 만들면 멤버들의 지난 일정 빈/바쁨이 사람별로 보인다(맞추는 데 필요 없음). 화면도 오늘부터만 고르게 한다
-  if (from < kstDate()) return fail(400, '시작일이 이미 지났어요. 오늘부터 골라 주세요');
+  if (from < kstDate()) return fail(400, '시작 날짜가 이미 지났어요. 오늘부터 골라 주세요');
   const slot = body.slot == null ? 30 : Number(body.slot);
-  if (!SLOTS.includes(slot)) return fail(400, '칸은 15·30·60분 가운데 하나예요');
+  if (!SLOTS.includes(slot)) return fail(400, '칸은 15분, 30분, 60분 가운데 하나로 골라 주세요');
   const dayStart = minutesOf(body.dayStart ?? '09:00');
   const dayEnd = minutesOf(body.dayEnd ?? '22:00');
-  if (dayStart == null || dayEnd == null || dayStart >= dayEnd) return fail(400, '하루 시작·끝 시각은 09:00 모양이고 시작이 끝보다 앞이어야 해요');
-  if (dayStart % slot || dayEnd % slot) return fail(400, `시작·끝 시각은 ${slot}분 단위로 골라 주세요`);
+  if (dayStart == null || dayEnd == null || dayStart >= dayEnd) return fail(400, '하루 시작 시각과 끝 시각은 09:00처럼 쓰고, 시작이 끝보다 앞이어야 해요');
+  if (dayStart % slot || dayEnd % slot) return fail(400, `시작 시각과 끝 시각은 ${slot}분 단위로 골라 주세요`);
   const length = body.length == null ? 60 : Number(body.length);
   if (!Number.isInteger(length) || length < slot || length % slot || length > dayEnd - dayStart) return fail(400, `모임 길이는 ${slot}분 단위, 하루 범위 안으로 골라 주세요`);
   const count = await env.DB.prepare('SELECT count(*) AS n FROM meets WHERE group_id = ?').bind(groupId).first();
-  if (count.n >= LIMITS.meets) return fail(409, `한 그룹의 모임 시간표는 ${LIMITS.meets}개까지예요. 지난 것을 지워 주세요`);
+  if (count.n >= LIMITS.meets) return fail(409, `한 그룹의 모임 시간표는 ${LIMITS.meets}개까지예요. 지난 시간표를 삭제해 주세요`);
   const [saved] = await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO meets (group_id, title, from_date, to_date, day_start, day_end, slot_min, length_min, created_by)
@@ -682,7 +682,7 @@ async function deleteMeet(env, user, meetId) {
   const meet = await meetFor(env, meetId, user.id);
   if (!meet) return fail(404, '모임 시간표를 찾지 못했어요. 그룹에서 다시 골라 주세요');
   const ownerId = meet.owner_id ?? meet.first_member;
-  if (meet.created_by !== user.id && ownerId !== user.id) return fail(403, '만든 사람이나 방장만 지울 수 있어요');
+  if (meet.created_by !== user.id && ownerId !== user.id) return fail(403, '만든 사람이나 방장만 삭제할 수 있어요');
   await env.DB.batch([env.DB.prepare('DELETE FROM meets WHERE id = ?').bind(meetId), logStatement(env, user.id, 'meet_delete', null)]);
   return json({ ok: true });
 }

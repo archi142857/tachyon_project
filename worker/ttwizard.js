@@ -15,8 +15,8 @@ const ITEMS_MAX = 60;
 export const KO_DAYS = '월화수목금토일';
 
 export const PROBLEM = {
-  broken: 'TT Wizard 시간표 링크가 아니거나 깨졌어요. TT Wizard에서 공유 → 링크 복사로 다시 받아 주세요',
-  newer: '더 새 TT Wizard에서 만든 링크라 아직 읽지 못해요. 의견 보내기로 알려 주시면 고칠게요', // 판은 서버가 보므로 새로 고쳐도 같다
+  broken: 'TT Wizard 시간표 링크가 아니거나 깨졌어요. TT Wizard에서 공유 → 링크 복사로 다시 복사해 주세요',
+  newer: '더 새 TT Wizard에서 만든 링크라 아직 읽지 못해요. ‘의견 보내기’로 알려 주세요', // 판은 서버가 보므로 새로 고쳐도 같다
   empty: '이 링크에는 넣을 수업이 없어요. TT Wizard에서 시간표에 수업을 넣은 뒤 링크를 다시 복사해 주세요',
 };
 

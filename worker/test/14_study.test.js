@@ -299,11 +299,11 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
   //     그때도 이미 연 방은 저장된 자료 목록으로 열리고(지도 · 채점은 eTL 없이 된다), 안 연 방은 그 오류 그대로
   await env.DB.prepare('UPDATE etl SET token = ? WHERE user_id = ?').bind(await seal(env, 'EXAMPLE-dead-token'), user.id).run();
   const offline = await call('study_room', { course: '물리' });
-  assert.match(offline.etl_error, /토큰이 더는 안 먹어요/);
+  assert.match(offline.etl_error, /토큰을 더 쓸 수 없어요/);
   assert.equal(offline.files.length, 5);
-  await fails('study_room', { course: '수학' }, /토큰이 더는 안 먹어요/);
+  await fails('study_room', { course: '수학' }, /토큰을 더 쓸 수 없어요/);
   const list = await call('study_rooms');
-  assert.match(list.etl_error, /토큰이 더는 안 먹어요/);
+  assert.match(list.etl_error, /토큰을 더 쓸 수 없어요/);
   assert.deepEqual(list.rooms.map((r) => [r.course, r.opened]), [['예시 물리학', true]]);
   assert.match(list.playbook, /하나도 빼지 않는다/);
   // 연결을 끊어도(etl 줄이 지워져도) 이미 연 방은 목록에 남는다

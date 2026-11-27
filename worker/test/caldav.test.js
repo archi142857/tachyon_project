@@ -153,7 +153,7 @@ test('fetchCalDav: 기간 거르기를 못 하는 서버면 거르기 없이 다
   assert.deepEqual([r3.events, r3.read, r3.calendars], [2, 1, 2]);
 
   const c = fakeNaver({ calendarsDown: ['1001', '1002'] });
-  await assert.rejects(fetchCalDav({ user: ID, password: PW, from: FROM, to: TO, fetchImpl: c.fetchImpl }), /받지 못했어요/);
+  await assert.rejects(fetchCalDav({ user: ID, password: PW, from: FROM, to: TO, fetchImpl: c.fetchImpl }), /불러오지 못했어요/);
 });
 
 test('normalizeNaver: 아이디는 @naver.com 앞부분, 로그인 비밀번호 같은 짧은 글은 받지 않는다', () => {
@@ -351,7 +351,7 @@ test('정말 빈 캘린더면 오류 없이 0개, 진단에는 개수·상태 �
 
 test('요청 수 한도에 닿으면 더 보내지 않고, 앞 캘린더까지 받은 것만 돌려준다(Workers 바깥 요청 한도 보호)', async () => {
   const f = fakeServer({ query: 'empty' });
-  await assert.rejects(fetchCalDav({ base: BASE, user: ID, password: PW, from: FROM, to: TO, fetchImpl: f.fetchImpl, budget: 4 }), /받지 못했어요/);
+  await assert.rejects(fetchCalDav({ base: BASE, user: ID, password: PW, from: FROM, to: TO, fetchImpl: f.fetchImpl, budget: 4 }), /불러오지 못했어요/);
   assert.equal(f.calls.length, 4);
 
   const n = fakeNaver();
@@ -368,7 +368,7 @@ test('본문이 한도를 넘으면(머리의 길이로 · 받는 중에) 크기
   await assert.rejects(fetchCalDav({ ...opts, fetchImpl: huge }), tooBig);
   await assert.rejects(fetchCalDav({ ...opts, fetchImpl: fakeServer().fetchImpl, maxChars: 100 }), tooBig);
   const cut = async () => new Response(new ReadableStream({ start: (c) => c.error(new TypeError('끊김')) }), { status: 207 });
-  await assert.rejects(fetchCalDav({ ...opts, fetchImpl: cut }), (err) => isError(/연결하지 못했어요\. 잠시 뒤 저절로 다시 받아요/)(err) && !err.permanent);
+  await assert.rejects(fetchCalDav({ ...opts, fetchImpl: cut }), (err) => isError(/연결하지 못했어요\. 잠시 뒤 자동으로 다시 불러와요/)(err) && !err.permanent);
 });
 
 test('PUT /api/feeds {naver}: 너무 크면 저장하지 않고 크기 글을 칸 아래에', async () => {
@@ -378,7 +378,7 @@ test('PUT /api/feeds {naver}: 너무 크면 저장하지 않고 크기 글을 �
     const user = await addTestUser(env);
     const [r] = (await (await handle(req('/api/feeds', { method: 'PUT', body: JSON.stringify({ naver: { id: ID, password: PW } }) }), env, makeCtx(), user)).json()).results;
     assert.equal(r.saved, false);
-    assert.match(r.error, /일정이 너무 많아 받지 못했어요\. 네이버에서 쓰지 않는 캘린더를 정리한 뒤 다시 넣어 주세요$/);
+    assert.match(r.error, /일정이 너무 많아 불러오지 못했어요\. 네이버에서 쓰지 않는 캘린더를 정리한 뒤 다시 연결해 주세요$/);
     assert.equal((await env.DB.prepare('SELECT count(*) AS n FROM feeds').first()).n, 0);
   });
 });
@@ -391,6 +391,6 @@ test('PUT /api/feeds {naver}: 일정이 0개면 결과에 진단 한 줄(note)',
     const [r] = data.results;
     assert.equal(r.saved, true);
     assert.equal(r.events, 0);
-    assert.equal(r.note, '네이버에서 받은 일정이 없어요(진단: 캘린더 1개 · 일정 글 0개 · 1:q207/0/0·q207/0/0·l0)');
+    assert.equal(r.note, '네이버에서 불러온 일정이 없어요(진단: 캘린더 1개 · 일정 글 0개 · 1:q207/0/0·q207/0/0·l0)');
   });
 });

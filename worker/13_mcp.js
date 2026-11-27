@@ -194,11 +194,11 @@ async function authorize(url, env, user) {
     `${client.name}에 Tachyon을 연결할까요?`,
     `<p class="who">${esc(user.email)} 계정 · 돌아갈 곳 <b>${esc(new URL(redirect).host)}</b></p>
 <ul>
-<li><b>읽기</b> 일정 · 빈 시간 · 할 일 · eTL 공지와 강의자료 목록 · 오늘 브리핑 · 메모</li>
-<li><b>넣기</b> 일정 · 할 일 (고치기 · 지우기는 못 해요)</li>
-<li><b>공부방</b> 시험 범위 안의 eTL 강의자료를 쪽마다 글로 옮겨 그 앱의 튜터에게 줘요(옮긴 글은 저장 안 함) · 개념 지도 · 문제 결과 · 오답 노트</li>
+<li><b>읽기</b> 일정, 빈 시간, 할 일, eTL 공지와 강의자료 목록, 오늘 브리핑, 메모</li>
+<li><b>넣기</b> 일정, 할 일. 고치거나 삭제하지는 못해요</li>
+<li><b>공부방</b> 시험 범위 안의 eTL 강의자료를 쪽마다 글로 옮겨 그 앱의 튜터에게 줘요. 옮긴 글은 저장하지 않아요. 개념 지도, 문제 결과, 오답 노트를 읽고 적어요</li>
 </ul>
-<p class="note">허락하면 그 AI 앱이 부를 때마다 위 내용이 그 앱의 대화로 가고, 그 뒤 처리는 그 앱의 약관을 따라요. 끊기: Tachyon 메뉴 › AI 앱 연결.</p>
+<p class="note">허락하면 그 AI 앱이 부를 때마다 이 내용이 그 앱의 대화로 가요. 그다음은 그 앱의 약관을 따라요. 끊기: Tachyon 메뉴 › 연결 › AI 앱</p>
 <form method="post" action="/oauth/authorize">
 <input type="hidden" name="ask" value="${esc(ask)}">
 <button name="allow" value="1">허락</button>
@@ -369,14 +369,14 @@ async function mcp(request, env, ctx, url) {
   if (request.method === 'GET' && (request.headers.get('accept') || '').includes('text/html')) {
     return page(
       '이 주소는 AI 앱에 넣는 주소예요',
-      `<p>브라우저로 여는 곳이 아니에요. 이 주소를 AI 앱의 설정에 넣으면, 그 앱이 Tachyon 허락 화면을 띄워요.</p>
+      `<p>브라우저로 여는 주소가 아니에요. 이 주소를 AI 앱의 설정에 넣어 주세요. 그 앱이 Tachyon 허락 화면을 띄워요.</p>
 <p><b>${esc(`${url.origin}/mcp`)}</b></p>
 <ul>
 <li><b>Claude</b> 설정 › 커넥터 › 사용자 지정 커넥터 추가 → 주소 붙여 넣기 → 연결</li>
 <li><b>ChatGPT</b> 플러그인 화면(chatgpt.com/plugins) › + › Add custom MCP server → 주소 붙여 넣기, 인증 OAuth</li>
 <li><b>Gemini</b> 개발자 모드(gemini.google.com/devmode) › + Create new › MCP Server URL → 주소 붙여 넣기</li>
 </ul>
-<p class="note"><a href="/">Tachyon</a> 메뉴 › AI 앱 연결에도 같은 안내가 있어요.</p>`,
+<p class="note"><a href="/">Tachyon</a> 메뉴 › 연결 › AI 앱에도 같은 안내가 있어요.</p>`,
     );
   }
   if (request.method !== 'POST') return open({ error: 'method_not_allowed', error_description: '이 MCP는 POST(JSON 답)만 받아요' }, 405, { allow: 'POST, OPTIONS' });
@@ -601,7 +601,7 @@ const TOOLS = [
   },
   {
     name: 'get_etl',
-    title: 'eTL 공지·강의자료',
+    title: 'eTL 공지와 강의자료',
     description:
       "Announcements (notices) and course materials (files) Tachyon collected from SNU eTL, newest first. Each item: course, title, url (an eTL page the user opens while signed in), posted_at. Only titles and links, not file contents. At most `limit` per kind; truncated: true means there are more (raise limit, max 100, or narrow by course). Assignments are in list_tasks (source 'etl') and class events in get_schedule. Empty if the user hasn't connected eTL in Tachyon.",
     inputSchema: input({

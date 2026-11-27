@@ -90,7 +90,7 @@ export function pushHostOk(endpoint) {
 async function addPush(request, env, userId) {
   const body = await readJson(request);
   const endpoint = body?.subscription?.endpoint;
-  if (typeof endpoint !== 'string' || endpoint.length > 1000 || !pushHostOk(endpoint)) return fail(400, '알림 주소가 이상해요. 다시 켜 주세요');
+  if (typeof endpoint !== 'string' || endpoint.length > 1000 || !pushHostOk(endpoint)) return fail(400, '알림 주소를 읽지 못했어요. 알림을 다시 켜 주세요');
   const prefs = (await readJsonObject(env, prefsKey(userId))) ?? {};
   const push = [...(prefs.push ?? []).filter((p) => p.endpoint !== endpoint), { endpoint, at: kstIso() }].slice(-PUSH_MAX);
   await writePrefs(env, userId, { ...prefs, push });

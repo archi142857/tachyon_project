@@ -485,7 +485,7 @@ test('도구: 하루 한도 · 끝 없는 일정은 1시간 · 정해진 값만 
     assert.equal(limited.status, 200);
     assert.equal(limited.body.jsonrpc, '2.0');
     assert.equal(limited.body.result.isError, true);
-    assert.match(limited.body.result.content[0].text, /오늘 서버 사용량을 모두 소진했어요/);
+    assert.match(limited.body.result.content[0].text, /오늘 서버 사용량을 다 썼어요/);
     failWith('예시 오류');
     const broken = await tool(s.env, access, 'get_schedule');
     assert.equal(broken.isError, true);

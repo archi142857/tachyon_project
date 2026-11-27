@@ -101,7 +101,7 @@ async function runNow(env, user) {
   const recent = await env.DB.prepare("SELECT count(*) AS n FROM log WHERE user_id = ? AND action = 'night_run' AND at > ?")
     .bind(user.id, since)
     .first();
-  if (recent.n >= RUN_PER_10MIN) return json({ error: `10분에 ${RUN_PER_10MIN}번까지만 돌릴 수 있어요. 잠시 후 다시 시도해 주세요` }, 429);
+  if (recent.n >= RUN_PER_10MIN) return json({ error: `10분에 ${RUN_PER_10MIN}번까지만 정리할 수 있어요. 잠시 후 다시 시도해 주세요` }, 429);
   return json({ briefing: await runNight(env, user.id, new Date()) });
 }
 
@@ -210,7 +210,7 @@ async function organizeNow(request, env, user) {
     data = await askNight(env, user.id, now, memos, blank, { use: "night_now", retries: 0 });
   } catch (e) {
     await writeLog(env, user.id, "llm_fail", JSON.stringify({ use: "night_now", error: String(e?.message ?? e).slice(0, 160) }));
-    return json({ error: "지금은 정리하지 못했어요. 잠시 뒤에 다시 해 보거나 밤 01:30 정리를 기다려 주세요" }, 502);
+    return json({ error: "지금은 정리하지 못했어요. 잠시 뒤 다시 해 보거나 01:30 자동 정리를 기다려 주세요" }, 502);
   }
   const plan = planOf(memos, blank, data);
   return json({ plan, summary: summaryOf(plan) });
@@ -649,7 +649,7 @@ export function crowdedWarning(ranked, now = new Date(), dailyMinutes = DAILY_MI
       const latest = overdue.reduce((a, b) => (String(b.due) > String(a.due) ? b : a));
       return `마감이 지난 할 일이 ${overdue.length > 1 ? `${overdue.length}개 ` : ""}있어요: ${latest.title}${overdue.length > 1 ? " 등" : ""}. 끝났으면 체크해 주세요`;
     }
-    return `${weekName(worst.due, today)} 마감까지 하루 ${Math.round(dailyMinutes / 6) / 10}시간으로는 약 ${hours(-worst.slack_days * dailyMinutes)}시간 모자라요`;
+    return `${weekName(worst.due, today)} 마감까지 하루 ${Math.round(dailyMinutes / 6) / 10}시간으로는 ${hours(-worst.slack_days * dailyMinutes)}시간쯤 모자라요`;
   }
   const monday = mondayOf(today);
   for (const [name, from] of [["이번 주", 0], ["다음 주", 7]]) {
@@ -658,7 +658,7 @@ export function crowdedWarning(ranked, now = new Date(), dailyMinutes = DAILY_MI
     const due = ranked
       .filter((t) => t.due && t.due.slice(0, 10) >= start && t.due.slice(0, 10) < end)
       .reduce((sum, t) => sum + (t.minutes > 0 ? t.minutes : GUESS_MIN), 0); // 계획(planDays)과 같은 셈: 0분·모름은 1시간
-    if (due > dailyMinutes * 7) return `${name} 마감인 할 일이 약 ${hours(due)}시간 몰려 있어요. 미리 시작해 두세요`;
+    if (due > dailyMinutes * 7) return `${name} 마감인 할 일이 ${hours(due)}시간쯤 몰려 있어요. 미리 시작해 두세요`;
   }
   return null;
 }

@@ -167,11 +167,11 @@ test('받기 실패: 오류 문장에 주소가 없고 feeds.last_error와 log�
   web.set(ETL_URL, 401);
   const [etl] = await collectUser(env, user.id, { force: true, kinds: ['etl'], now: NOW });
   assert.equal(etl.ok, false);
-  assert.match(etl.error, /오류로 답했어요\. 주소가 바뀌었거나 공개를 껐어요/);
+  assert.match(etl.error, /오류로 답했어요\. 주소가 바뀌었거나 공개가 꺼졌어요/);
   const lastError = (await env.DB.prepare("SELECT last_error FROM feeds WHERE kind = 'etl'").first()).last_error;
   const logDetail = (await env.DB.prepare("SELECT detail FROM log WHERE action = 'ics_fail'").first()).detail;
   for (const text of [etl.error, lastError, logDetail]) assert.ok(!text.includes('EXAMPLEtoken') && !text.includes('myetl.snu.ac.kr/feeds'), text); // 주소 · 토큰 조각
-  assert.match((await env.DB.prepare("SELECT last_error FROM feeds WHERE kind = 'etl'").first()).last_error, /주소가 바뀌었거나 공개를 껐어요/);
+  assert.match((await env.DB.prepare("SELECT last_error FROM feeds WHERE kind = 'etl'").first()).last_error, /주소가 바뀌었거나 공개가 꺼졌어요/);
   assert.equal(await count(env, 'log', "action = 'ics_fail'"), 1);
   assert.ok(!etl.error.includes('HTTP')); // 상태 번호는 화면 글이 아니라 기록에만
   assert.equal((await env.DB.prepare("SELECT json_extract(detail, '$.status') AS s FROM log WHERE action = 'ics_fail'").first()).s, 401);
@@ -183,7 +183,7 @@ test('받기 실패: 오류 문장에 주소가 없고 feeds.last_error와 log�
   assert.ok(!g.error.includes('EXAMPLEsecret1234'));
 
   const feeds = (await (await handle(req('/api/feeds'), env, makeCtx(), user)).json()).feeds;
-  assert.match(feeds.find((f) => f.kind === 'etl').error, /주소가 바뀌었거나 공개를 껐어요/);
+  assert.match(feeds.find((f) => f.kind === 'etl').error, /주소가 바뀌었거나 공개가 꺼졌어요/);
   assert.ok(feeds.every((f) => !String(f.error ?? '').includes('EXAMPLE'))); // 목록의 오류 글에도 주소 · 토큰 조각이 없다
 });
 
@@ -196,7 +196,7 @@ test('받다가 멈춘 주소(처리 시간 한도 등)는 목록에 멈춤으�
     .run();
   clock = NOW + 40 * MIN;
   const feeds = (await (await handle(req('/api/feeds'), env, makeCtx(), user)).json()).feeds;
-  assert.match(feeds.find((f) => f.kind === 'google').error, /다 받지 못했어요/);
+  assert.match(feeds.find((f) => f.kind === 'google').error, /다 불러오지 못했어요/);
   assert.equal(feeds.find((f) => f.kind === 'etl').error, null);
 });
 
@@ -267,7 +267,7 @@ test('붙이자마자 받아 보기: 이미 안 열리는 주소는 저장 안 �
   web.set(ETL_URL, 503);
   r = await put({ etl: ETL_URL });
   assert.equal(r.saved, true);
-  assert.match(r.error, /오류로 답했어요\. 잠시 뒤 저절로 다시 받아요 — 연결은 저장했어요$/); // '다시 받아요'를 두 번 붙이지 않는다
+  assert.match(r.error, /오류로 답했어요\. 잠시 뒤 자동으로 다시 불러와요 — 연결은 저장했어요$/); // '다시 불러와요'를 두 번 붙이지 않는다
   assert.equal(await count(env, 'feeds'), 1);
   web.set(ETL_URL, etlCalendar());
   assert.equal((await collectDue(env, NOW + 20 * MIN)).changed, 1); // Cron이 다시 받아 채움
@@ -742,8 +742,8 @@ test('네이버 칸: 요청 수 한도로 일부만 받으면 그렇다고 알�
   await env.DB.prepare("INSERT INTO feeds (user_id, kind, url) VALUES (?, 'naver', ?)").bind(user.id, url).run();
   const feed = await env.DB.prepare("SELECT * FROM feeds WHERE kind = 'naver'").first();
   const diag = '캘린더 3개 · 일정 글 2개 · 1:q207/2/2 2:q207/0/0 3:한도'; // 예시: 셋째 캘린더에서 요청 수 한도(lib/caldav.js)
-  assert.match((await syncFeed(env, feed, { force: true, now: NOW, text: googleCalendar(), diag, partial: true })).note, /일부만 받았어요/);
-  assert.match((await syncFeed(env, feed, { force: true, now: NOW, text: calendar(), diag, partial: true })).note, /받은 일정이 없어요/);
+  assert.match((await syncFeed(env, feed, { force: true, now: NOW, text: googleCalendar(), diag, partial: true })).note, /일부만 불러왔어요/);
+  assert.match((await syncFeed(env, feed, { force: true, now: NOW, text: calendar(), diag, partial: true })).note, /불러온 일정이 없어요/);
 
   const errorWhenStopped = async (lastError) => {
     await env.DB.prepare('UPDATE feeds SET dead_count = 2, last_error = ? WHERE id = ?').bind(lastError, feed.id).run();

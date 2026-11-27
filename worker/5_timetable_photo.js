@@ -45,7 +45,7 @@ export async function handle(request, env, ctx, user) {
 
 async function readPhoto(request, env, ctx, user) {
   const type = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-  if (!TYPES.has(type)) return json({ error: "사진(jpeg · png · webp · gif)만 올릴 수 있어요. 다른 사진으로 다시 올려 주세요" }, 415);
+  if (!TYPES.has(type)) return json({ error: "JPEG, PNG, WebP, GIF 사진만 올릴 수 있어요. 다른 사진으로 다시 올려 주세요" }, 415);
   if (Number(request.headers.get("content-length")) > MAX_BYTES) return json({ error: TOO_BIG }, 413);
   const bytes = await readBytes(request, MAX_BYTES); // 길이 머리가 없어도(chunked) 넘는 순간 멈춘다
   if (!bytes) return json({ error: TOO_BIG }, 413);

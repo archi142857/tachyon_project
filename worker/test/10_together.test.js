@@ -183,12 +183,12 @@ test('모임 시간표 만들기: 잘못된 값은 알아듣는 문장으로 400
     assert.match(data.error, why, JSON.stringify(body));
   };
   await bad({ to: '2026-12-01' }, /14일까지/); // 14일 넘음
-  await bad({ to: '2026-11-15' }, /시작일보다 앞/); // 끝이 앞
+  await bad({ to: '2026-11-15' }, /시작 날짜보다 앞/); // 끝이 앞
   await bad({ from: '2026-11-01', to: '2026-11-11' }, /이미 지났어요/); // 지난 날짜
   await bad({ from: '2026-11-11', to: '2026-11-13' }, /이미 지났어요/); // 시작일이 지남(멤버들의 지난 일정이 보이면 안 됨)
-  await bad({ from: '2026-11-31', to: '2026-12-01' }, /시작일과 종료일을 골라/); // 없는 날(11월 31일)
-  await bad({ slot: 20 }, /15·30·60분/);
-  await bad({ dayStart: '09:15' }, /시작·끝 시각은 30분 단위/); // 30분 단위 아님
+  await bad({ from: '2026-11-31', to: '2026-12-01' }, /시작 날짜와 끝 날짜를 골라/); // 없는 날(11월 31일)
+  await bad({ slot: 20 }, /15분, 30분, 60분/);
+  await bad({ dayStart: '09:15' }, /시작 시각과 끝 시각은 30분 단위/); // 30분 단위 아님
   await bad({ length: 45 }, /모임 길이/);
   await bad({ title: '' }, /60자/);
   const made = await post({}); // 나머지는 기본값(09:00~22:00, 30분, 1시간)
@@ -318,7 +318,7 @@ test('그룹 한도: 30명 · 모임 시간표 30개 · 내 그룹 20개를 넘�
     env.DB.sqlite.prepare("INSERT INTO meets (group_id, title, from_date, to_date, day_start, day_end) VALUES (?, ?, '2026-11-16', '2026-11-16', 540, 720)").run(g, `예시 모임 ${i}`);
   }
   const meet = await call(env, a, `/groups/${g}/meets`, { method: 'POST', body: { title: '예시 서른한째', from: '2026-11-16', to: '2026-11-16' } });
-  assert.deepEqual([meet.status, meet.data.error], [409, '한 그룹의 모임 시간표는 30개까지예요. 지난 것을 지워 주세요']);
+  assert.deepEqual([meet.status, meet.data.error], [409, '한 그룹의 모임 시간표는 30개까지예요. 지난 시간표를 삭제해 주세요']);
 
   for (let i = 0; i < 19; i += 1) {
     const { id } = env.DB.sqlite.prepare('INSERT INTO groups (name, owner_id) VALUES (?, ?) RETURNING id').get(`예시 가의 그룹 ${i}`, a.id);

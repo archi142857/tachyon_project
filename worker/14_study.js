@@ -51,8 +51,8 @@ const TEXT_EXT = new Set(['txt', 'md', 'csv', 'tsv', 'json', 'py', 'c', 'h', 'cp
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
 const NEW_DATA = '{"turn":0,"files":[],"wrong":[]}';
 const MSG = {
-  noEtl: 'eTL이 아직 연결되지 않았어요. Tachyon 메뉴 › eTL 연결 · 강의자료에서 eTL 액세스 토큰을 넣으면 과목마다 공부방이 생겨요.',
-  auth: 'eTL 토큰이 더는 안 먹어요. Tachyon 메뉴 › eTL 연결 · 강의자료에서 다시 연결해 주세요.',
+  noEtl: 'eTL이 아직 연결되지 않았어요. Tachyon 메뉴 › 연결 › eTL과 강의자료에서 eTL 액세스 토큰을 넣어 주세요. 그러면 과목마다 공부방이 생겨요.',
+  auth: 'eTL 토큰을 더 쓸 수 없어요. Tachyon 메뉴 › 연결 › eTL과 강의자료에서 다시 연결해 주세요.',
   table: '공부방은 아직 준비 중이에요. 나중에 다시 시도해 주세요',
   busy: '같은 공부방의 다른 요청과 겹쳐 저장하지 못했어요. 잠시 후 다시 시도해 주세요',
 };

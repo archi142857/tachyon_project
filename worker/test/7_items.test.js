@@ -75,7 +75,7 @@ test('할 일 3개: 안 끝낸 내 것만, 여유 적은 순(rankTasks), 몰린 
   assert.equal((await call(env, cookieA, '/api/tasks?done=1&limit=2.5')).status, 200); // 소수 limit은 정수로
 
   env.DAILY_TASK_MIN = '60'; // 하루 할 일 시간은 env에서 읽는다: 하루 1시간이면 금요일 보고서(600분)까지 모자란다
-  assert.match((await read(await call(env, cookieA, '/api/tasks?limit=3'))).data.warning, /하루 1시간으로는 약 \d+시간 모자라요/);
+  assert.match((await read(await call(env, cookieA, '/api/tasks?limit=3'))).data.warning, /하루 1시간으로는 \d+시간쯤 모자라요/);
 });
 
 test('할 일 순서는 일정도 넣어 센다(오늘 브리핑과 같게): 오늘 남은 시간이 일정으로 차면 여유가 준다', async () => {
@@ -153,7 +153,7 @@ test('캘린더에서 온 것: 체크·중요 표시는 되고, 할 일 제목 �
   assert.equal((await call(env, cookieA, `/api/tasks/${ids.etlTask}`, { method: 'PATCH', body: { done: true, minutes: 90 } })).status, 200);
   const blocked = await read(await call(env, cookieA, `/api/tasks/${ids.etlTask}`, { method: 'PATCH', body: { title: '예시 바꾼 제목' } }));
   assert.equal(blocked.status, 409);
-  assert.equal(blocked.data.error, 'eTL에서 온 할 일은 이름·마감을 바꿀 수 없어요. 걸리는 시간·알림은 고칠 수 있어요');
+  assert.equal(blocked.data.error, 'eTL에서 온 할 일은 이름과 마감을 바꿀 수 없어요. 걸리는 시간과 알림은 고칠 수 있어요');
   assert.equal((await call(env, cookieA, `/api/tasks/${ids.etlTask}`, { method: 'DELETE' })).status, 409);
 
   const star = await read(await call(env, cookieA, `/api/events/${ids.class}`, { method: 'PATCH', body: { important: true } }));
@@ -293,7 +293,7 @@ test('리마인드: 고치기 remind로 켜고 끄기(캘린더에서 온 것도
     { id: 10001 + 2 * ids.quiz, title: '예시 퀴즈 · 1시간 뒤 마감', body: '마감 09:00 · 30분쯤 걸려요', at: '2026-11-10T08:00:00+09:00', kind: 'task', ref: ids.quiz },
     { id: 10000 + 2 * ids.fest, title: '예시 축제', body: '내일 종일 일정', at: '2026-11-11T09:00:00+09:00', kind: 'event', ref: ids.fest },
     { id: 10001 + 2 * ids.etlTask, title: '예시 과제 [예시 과목] · 지금 마감', body: '마감 23:59', at: '2026-11-12T23:59:00+09:00', kind: 'task', ref: ids.etlTask },
-    { id: 10000 + 2 * ids.nextWeek, title: '예시 다음 주 · 30분 뒤', body: '10:00–11:00', at: '2026-11-16T09:30:00+09:00', kind: 'event', ref: ids.nextWeek },
+    { id: 10000 + 2 * ids.nextWeek, title: '예시 다음 주 · 30분 뒤', body: '10:00~11:00', at: '2026-11-16T09:30:00+09:00', kind: 'event', ref: ids.nextWeek },
   ]); // 오늘 10:00 수업은 지남, 12-20 과제는 14일 뒤, 끝낸 할 일은 뺌
 
   // 11-21 마감 임박(auto) · 아침 브리핑(morning): 리마인드를 안 건 할 일도 마감 3시간 전(걸리는 시간 두 배가 길면 그만큼)에 한 번

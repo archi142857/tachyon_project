@@ -43,7 +43,7 @@ const MAX_RANGE_DAYS = 62;
 // 기간보다 이만큼 앞에 시작한 일정까지만 읽는다: 수집이 지난 일정을 지우지 않아 다 읽으면 D1 읽기가 지난 일정 수만큼 는다
 // ponytail: 반년보다 먼저 시작해 아직 이어지는 일정은 안 보인다(한 학기짜리 종일 일정까지는 보임). 그런 일정이 생기면 end 색인
 const EVENT_LOOKBACK_DAYS = 183;
-const GONE = '이미 지워졌거나 없는 항목이에요. 화면을 새로 고친 뒤 다시 해 주세요';
+const GONE = '이미 삭제됐거나 없는 항목이에요. 화면을 새로 고친 뒤 다시 해 주세요';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/;
 // 있는 날짜·시각인지: 모양만 맞는 2월 30일 · 25:00은 Date.parse가 다음 달로 넘기거나 NaN을 준다 → 되돌려 같은 글자일 때만
@@ -173,7 +173,7 @@ async function patchItem(request, env, user, table, id) {
 
   if (FEED_SOURCES.has(row.source) && !(await gcalOwn(env, user, table, row))) {
     const changed = fields.filter((k) => own.includes(k));
-    if (changed.length && table === 'tasks') return fail(409, `${FEED_NAMES[row.source]}에서 온 할 일은 이름·마감을 바꿀 수 없어요. 걸리는 시간·알림은 고칠 수 있어요`);
+    if (changed.length && table === 'tasks') return fail(409, `${FEED_NAMES[row.source]}에서 온 할 일은 이름과 마감을 바꿀 수 없어요. 걸리는 시간과 알림은 고칠 수 있어요`);
     if (changed.length) return editCopy(env, user, { ...row, ...values }, changed);
   }
   if (!fields.length) {
@@ -269,7 +269,7 @@ async function deleteItem(env, user, table, id) {
   if (!row) return fail(404, GONE);
   if (FEED_SOURCES.has(row.source) && !(await gcalOwn(env, user, table, row))) {
     const name = FEED_NAMES[row.source];
-    return fail(409, table === 'tasks' ? `${name}에서 온 할 일은 지울 수 없어요. 끝냈으면 체크해 주세요` : `${name}에서 온 일정은 ${name}에서 지워 주세요`);
+    return fail(409, table === 'tasks' ? `${name}에서 온 할 일은 삭제할 수 없어요. 끝낸 일은 체크해 주세요` : `${name}에서 온 일정은 ${name}에서 삭제해 주세요`);
   }
   const done = await env.DB.batch([
     env.DB.prepare(`DELETE FROM ${table} WHERE id = ? AND user_id = ?`).bind(id, user.id),
@@ -308,7 +308,7 @@ export function reminderOf(kind, row) {
   let title;
   let body;
   if (kind === 'event') {
-    const end = !allDay && row.end && !DATE.test(row.end) ? `–${clockOf(Date.parse(row.end))}` : '';
+    const end = !allDay && row.end && !DATE.test(row.end) ? `~${clockOf(Date.parse(row.end))}` : '';
     title = allDay ? row.title : `${row.title} · ${row.remind ? `${ahead(row.remind)} 뒤` : '지금 시작'}`;
     body = allDay ? `${dayWord(at, base)} 종일 일정` : `${clockOf(baseMs)}${end}${row.place ? ` · ${row.place}` : ''}`;
   } else {
@@ -489,11 +489,11 @@ function clean(table, key, value) {
  */
 function eventEnd({ start, end }, endGiven) {
   if (end != null && DATE.test(start) !== DATE.test(end)) {
-    if (endGiven) throw new BadValue('종일 일정은 시작·끝을 둘 다 날짜로, 시각 일정은 둘 다 시각으로 넣어 주세요');
+    if (endGiven) throw new BadValue('종일 일정은 시작과 끝을 둘 다 날짜로, 시각 일정은 둘 다 시각으로 넣어 주세요');
     end = null;
   }
   if (end != null && end <= start) {
-    if (endGiven) throw new BadValue('끝이 시작과 같거나 앞이에요. 끝을 시작보다 뒤로 골라 주세요(종일이면 끝 날짜는 다음 날)');
+    if (endGiven) throw new BadValue('끝이 시작과 같거나 앞이에요. 끝을 시작보다 뒤로 골라 주세요. 종일 일정의 끝 날짜는 다음 날이에요');
     end = null;
   }
   if (end == null && DATETIME.test(start)) return kstIso(Date.parse(start) + 60 * 60 * 1000);
