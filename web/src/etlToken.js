@@ -95,7 +95,7 @@ export function bookmarklet(origin) {
     };
     const pop = window.open(${to} + '/?${LINK_PARAM}', 'tachyon-etl-link', 'popup,width=440,height=420');
     if (!pop) return say('작은 창이 막혔어요. 주소창 오른쪽의 팝업 차단 표시에서 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요', false);
-    say('Tachyon에 연결하는 중…');
+    say('Tachyon에 연결하는 중');
     let ready = false;
     let gift = null;
     let over = false;
@@ -124,7 +124,7 @@ export function bookmarklet(origin) {
     }, 700);
     (${grab})().then((r) => {
       if (!r) return end('eTL에 먼저 로그인한 뒤 다시 눌러 주세요', false, true);
-      if (!r.token && !r.ics) return end('eTL에서 받은 게 없어요. Tachyon eTL 연결 창의 ‘직접 토큰 넣기’로 해 주세요', false, true);
+      if (!r.token && !r.ics) return end('eTL에서 불러온 것이 없어요. Tachyon eTL 연결 창의 ‘직접 토큰 넣기’로 연결해 주세요', false, true);
       gift = { tachyonEtl: 1, token: r.token, ics: r.ics };
       go();
     }, (err) => {
@@ -139,8 +139,8 @@ export function bookmarklet(origin) {
 export function linkText(r) {
   const x = r?.result;
   const cal = r?.calendar?.saved ? ' · eTL 캘린더도 연결' : '';
-  if (x?.ok && !x.recent) return `✓ Tachyon에 eTL을 연결했어요 — 과목 ${x.courses}개 · 과제 ${x.tasks}개 · 공지 ${x.notices}개 · 강의자료 ${x.files}개${cal}`;
-  if (x && !x.ok) return `✓ Tachyon에 eTL을 연결했어요. 목록은 아직 다 받지 못해서 Tachyon이 곧 다시 받아요${cal}`;
+  if (x?.ok && !x.recent) return `✓ Tachyon에 eTL을 연결했어요. 과목 ${x.courses}개, 과제 ${x.tasks}개, 공지 ${x.notices}개, 강의자료 ${x.files}개${cal}`;
+  if (x && !x.ok) return `✓ Tachyon에 eTL을 연결했어요. 목록을 아직 다 불러오지 못해서 곧 다시 불러와요${cal}`;
   return `✓ Tachyon에 eTL을 연결했어요${cal}`;
 }
 

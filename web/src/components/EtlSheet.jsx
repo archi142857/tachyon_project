@@ -29,7 +29,7 @@ function when(iso) {
 
 function errorText(err) {
   // 서버의 503 안내(eTL 표 준비 중 · 저장소 사정)도 api.js가 그 글 그대로 message에 넣는다. Cloudflare 503은 api.js의 한 줄 안내
-  return (err && err.message) || 'eTL에서 받지 못했어요. 잠시 후 다시 시도해 주세요';
+  return (err && err.message) || 'eTL에서 불러오지 못했어요. 잠시 후 다시 시도해 주세요';
 }
 
 // 복사한 글 읽기. 웹 브라우저가 허락을 물을 수 있고, 안 되면(앱 화면·사파리 등) null → 칸을 길게 눌러 붙여 넣으면 된다
@@ -80,7 +80,7 @@ function OneTouch({ kind, busy, onGift, auto }) {
       const g = giftFrom({ tachyonEtl: 1, token: r.token, ics: r.ics }); // PC 북마크와 같은 검사(토큰 모양 · eTL 주소)
       if (g) return gift.current(g);
       if (r.error) console.warn('eTL 토큰 만들기 실패', r.error); // 영어 예외 글은 화면에 넣지 않는다
-      setError(r.error ? 'eTL이 토큰을 만들어 주지 않았어요. 아래 ‘직접 토큰 넣기’로 해 주세요' : 'eTL에서 받은 게 없어요. 아래 ‘직접 토큰 넣기’로 해 주세요');
+      setError(r.error ? 'eTL에서 토큰을 만들지 못했어요. ‘직접 토큰 넣기’로 연결해 주세요' : 'eTL에서 불러온 것이 없어요. ‘직접 토큰 넣기’로 연결해 주세요');
     } catch (err) {
       if (err?.code !== 'closed') setError('eTL 창을 열지 못했어요. 다시 시도해 주세요');
     } finally {
@@ -98,11 +98,11 @@ function OneTouch({ kind, busy, onGift, auto }) {
   if (kind === 'old-app')
     return (
       <p className="hint">
-        지금 앱을 지우고 새 앱(
+        지금 앱을 삭제하고 새 앱(
         <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
           Releases
         </a>
-        의 tachyon.apk)을 깔면 eTL에 로그인만 해도 연결돼요(로그인은 다시 해요). 지금 앱에서는 아래처럼 직접 넣어 주세요.
+        의 tachyon.apk)을 설치하면 eTL에 로그인만 해도 연결돼요. Tachyon 로그인은 다시 해야 해요. 지금 앱에서는 토큰을 직접 넣어 주세요.
       </p>
     );
   return (
@@ -110,9 +110,9 @@ function OneTouch({ kind, busy, onGift, auto }) {
       {kind === 'app' ? (
         <>
           <button type="button" className="btn" disabled={busy || opening} onClick={login}>
-            {busy ? '연결하고 받는 중…' : 'eTL 로그인하고 바로 연결'}
+            {busy ? '연결하는 중' : 'eTL 로그인하고 바로 연결'}
           </button>
-          <p className="hint">서울대 로그인 화면이 열려요. 로그인하면 과제 · 공지 · 강의자료와 eTL 캘린더까지 알아서 연결하고 창이 닫혀요. 비밀번호는 서울대 화면에만 들어가요.</p>
+          <p className="hint">서울대 로그인 화면이 열려요. 로그인하면 과제, 공지, 강의자료와 eTL 캘린더까지 연결하고 창이 닫혀요. 비밀번호는 서울대 화면에만 들어가요.</p>
         </>
       ) : (
         <>
@@ -121,7 +121,7 @@ function OneTouch({ kind, busy, onGift, auto }) {
           {/* 11-23 사람 "세 줄 설명 저대로 놔두지 말고 그냥 버튼만 남겨줘. 특히 etl열기 버튼은 버튼인 줄도 몰랐음": 설명은 그림이 하고 단추 둘만.
               지금 그림 단계의 단추를 채운 모양으로. 같은 설명은 화면 읽기용 글로만(그림은 aria-hidden) */}
           <p className="sr-only" id="etl-pc-how">
-            처음 한 번만 ‘Tachyon eTL 연결’ 단추를 즐겨찾기 줄로 끌어다 놓아요(줄이 안 보이면 Ctrl+Shift+B). ‘eTL 열기’로 eTL에 로그인한 뒤, 그 eTL 창에서 즐겨찾기의 ‘Tachyon eTL 연결’을 누르면 과제 · 공지 ·
+            처음 한 번만 ‘Tachyon eTL 연결’ 버튼을 즐겨찾기 줄로 끌어다 놓아요. 줄이 안 보이면 Ctrl+Shift+B를 눌러요. ‘eTL 열기’로 eTL에 로그인한 뒤, 그 eTL 창에서 즐겨찾기의 ‘Tachyon eTL 연결’을 누르면 과제, 공지,
             강의자료와 eTL 캘린더까지 연결돼요. eTL 창은 그대로 있어요.
           </p>
           <div className="etl-pc-acts">
@@ -230,7 +230,7 @@ function ConnectForm({ busy, onConnect, folded, tip }) {
         if (!t) return;
         // 토큰 모양이면 줄바꿈 · 빈칸을 뺀 그 글을(서버는 빈칸이 있으면 받지 않음). 서버도 받지 않을 글(비밀번호 등)은 보내지 않는다
         if (!typed && (t.length < 40 || t.length > 300 || !/^[A-Za-z0-9~._-]+$/.test(t))) {
-          setBad("eTL 비밀번호가 아니라, eTL → 계정 → 설정 → '승인된 통합'의 '+ 새 액세스 토큰'으로 만든 긴 글을 붙여 넣어 주세요");
+          setBad("eTL 비밀번호가 아니라 eTL → 계정 → 설정 → ‘승인된 통합’의 ‘+ 새 액세스 토큰’으로 만든 긴 글을 붙여 넣어 주세요");
           return;
         }
         onConnect(typed || t);
@@ -258,7 +258,7 @@ function ConnectForm({ busy, onConnect, folded, tip }) {
             </button>
             {/* 누른 '붙여넣기'가 이 카드로 바뀌어 사라지므로 초점은 여기로(autoFocus = 그려질 때 한 번) */}
             <button type="button" className="btn" disabled={busy} autoFocus onClick={() => onConnect(found)}>
-              {busy ? '연결하고 받는 중…' : '이 토큰으로 연결'}
+              {busy ? '연결하는 중' : '이 토큰으로 연결'}
             </button>
           </div>
         </div>
@@ -276,21 +276,21 @@ function ConnectForm({ busy, onConnect, folded, tip }) {
           </p>
           {pictured ? (
             <p className="sr-only">
-              열린 eTL 설정 아래쪽 ‘승인된 통합’에서 ‘+ 새 액세스 토큰’을 누르고, 용도에 ‘Tachyon’을 넣어 ‘토큰 생성’. 나온 긴 글(숫자~영문)을 복사해서 이 탭(Tachyon)으로 돌아오면 복사한 토큰을 알아서 찾아요.
+              열린 eTL 설정 아래쪽 ‘승인된 통합’에서 ‘+ 새 액세스 토큰’을 누르고, 용도에 ‘Tachyon’을 넣은 뒤 ‘토큰 생성’을 눌러요. 나온 긴 글을 복사해 이 탭으로 돌아오면 Tachyon이 복사한 토큰을 찾아요.
             </p>
           ) : (
             <ol className="etl-steps">
               <li>열린 eTL 설정 아래쪽 ‘승인된 통합’에서 ‘+ 새 액세스 토큰’</li>
               <li>용도에 ‘Tachyon’ → ‘토큰 생성’(만료일은 비워도 돼요)</li>
-              <li>나온 긴 글(숫자~영문)을 복사</li>
-              <li>{app ? '위의 ✕(닫기)를 눌러 돌아와 아래 칸을 길게 눌러 붙여 넣어 주세요' : '이 탭(Tachyon)으로 돌아오면 복사한 토큰을 알아서 찾아요'}</li>
+              <li>나온 긴 글을 복사</li>
+              <li>{app ? '위의 ✕(닫기)를 눌러 돌아와 아래 칸을 길게 눌러 붙여 넣어 주세요' : '이 탭으로 돌아오면 Tachyon이 복사한 토큰을 찾아요'}</li>
             </ol>
           )}
           {!app && (opened || missed) && (
             <p className="hint" aria-live="polite">
               {missed
                 ? '복사한 토큰을 못 찾았어요. 아래 칸에 직접 붙여 넣어 주세요.'
-                : '브라우저가 ‘붙여넣기 허락’을 물으면 허락해 주세요. 그 글은 토큰 모양일 때만 써요.'}
+                : '브라우저가 ‘붙여넣기 허락’을 물으면 허락해 주세요. 복사한 글이 토큰일 때만 써요.'}
             </p>
           )}
           <label className="field">
@@ -323,13 +323,13 @@ function ConnectForm({ busy, onConnect, folded, tip }) {
               </button>
             )}
             <button type="submit" className="btn" disabled={busy || !token.trim()}>
-              {busy ? '연결하고 받는 중…' : typed ? '연결' : '연결해 보기'}
+              {busy ? '연결하는 중' : typed ? '연결' : '연결해 보기'}
             </button>
           </div>
         </>
       )}
       <p className="hint">
-        토큰은 잠가서 저장하고 다시 보이지 않아요. ‘연결 끊기’를 누르거나 eTL 설정에서 토큰을 지우면 토큰 연결이 바로 끊겨요.{tip ? ' 앱이나 PC에서 하면 로그인만으로 돼요.' : ''}
+        토큰은 잠가서 저장하고 다시 보이지 않아요. ‘연결 끊기’를 누르거나 eTL 설정에서 토큰을 삭제하면 연결이 바로 끊겨요.{tip ? ' 앱이나 PC에서는 로그인만 하면 연결돼요.' : ''}
       </p>
     </form>
   );
@@ -430,16 +430,16 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
     try {
       const r = await saveFiles(items.files, (p) => {
         last = p;
-        setNote(`저장하는 중… ${p.saved + p.skipped + p.failed}/${total}`);
+        setNote(`저장하는 중 ${p.saved + p.skipped + p.failed}/${total}`);
       });
       if (!r) return setNote(null);
       const where = r.phone ? '폰의 Download/Tachyon 강의자료' : '고른 폴더의 Tachyon 강의자료';
-      const parts = [!r.saved ? '새로 저장할 자료가 없어요' : r.phone ? `${r.saved}개를 ${where}에 받기 시작했어요(진행은 알림에)` : `${r.saved}개를 ${where}에 과목별로 저장했어요`];
-      if (r.skipped) parts.push(`${r.phone ? '전에 받은' : '이미 있던'} ${r.skipped}개는 건너뛰었어요`);
-      if (r.failed) parts.push(`${r.failed}개는 받지 못했어요(eTL에서 잠긴 자료일 수 있어요)`);
+      const parts = [!r.saved ? '새로 저장할 자료가 없어요' : r.phone ? `${r.saved}개를 ${where}에 내려받기 시작했어요. 진행 상황은 알림에서 볼 수 있어요` : `${r.saved}개를 ${where}에 과목별로 저장했어요`];
+      if (r.skipped) parts.push(`${r.phone ? '전에 내려받은' : '이미 있던'} ${r.skipped}개는 건너뛰었어요`);
+      if (r.failed) parts.push(`${r.failed}개는 내려받지 못했어요. eTL에서 잠긴 자료일 수 있어요`);
       setNote(parts.join(' · '));
     } catch (err) {
-      setNote(last?.saved ? `${last.saved}개는 저장했어요. 다시 누르면 나머지만 받아요` : null);
+      setNote(last?.saved ? `${last.saved}개는 저장했어요. 다시 누르면 나머지만 내려받아요` : null);
       setError(errorText(err));
     } finally {
       setBusy(false);
@@ -449,10 +449,10 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
   const resultText = (r) => {
     const x = r && r.result;
     if (!x) return null;
-    if (x.recent) return '방금 받아 봤어요. 1분 뒤에 다시 눌러 주세요'; // 서버는 받아 본 때(last_try_at)로 1분을 잰다 — 실패했어도
+    if (x.recent) return '방금 불러왔어요. 1분 뒤에 다시 눌러 주세요'; // 서버는 받아 본 때(last_try_at)로 1분을 잰다 — 실패했어도
     if (!x.ok) return x.budget ? x.error : null; // 실패 글은 서버가 last_error에도 적어 위 빨간 줄에 한 번만 보인다
     const cal = r.calendar?.saved ? ' · eTL 캘린더도 연결했어요' : '';
-    return `과목 ${x.courses}개 · 과제 ${x.tasks}개 · 공지 ${x.notices}개 · 강의자료 ${x.files}개를 받았어요${cal}`;
+    return `과목 ${x.courses}개, 과제 ${x.tasks}개, 공지 ${x.notices}개, 강의자료 ${x.files}개를 불러왔어요${cal}`;
   };
 
   // 원터치로 받은 것: 토큰이면 연결(서버가 달력 주소도), 토큰 없이 달력 주소만 오면 달력만
@@ -464,7 +464,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
           const x = (await api.saveFeeds({ etl: g.ics })).results?.[0]; // 주소가 안 열리면 200에 saved: false
           if (!x?.saved) throw new Error(x?.error || 'eTL 캘린더를 연결하지 못했어요. 위 ‘직접 토큰 넣기’로 해 주세요');
         },
-        () => 'eTL 캘린더는 연결했어요. 토큰은 eTL이 만들어 주지 않아서, 과제 · 공지 · 강의자료는 위 ‘직접 토큰 넣기’로 넣어 주세요',
+        () => 'eTL 캘린더는 연결했어요. eTL에서 토큰을 만들지 못해서 과제, 공지, 강의자료는 ‘직접 토큰 넣기’로 연결해 주세요',
       );
   }
   const kind = oneTouchKind();
@@ -491,12 +491,12 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
           <p style={{ fontSize: 16, lineHeight: '24px', fontWeight: 700 }}>
             {pending.token ? `받은 eTL 토큰(${maskToken(pending.token)})으로 연결할까요?` : 'eTL 캘린더 주소를 받았어요. 연결할까요?'}
           </p>
-          <p className="hint">eTL 창에서 ‘Tachyon eTL 연결’을 직접 누른 게 아니면 취소해 주세요.</p>
+          <p className="hint">eTL 창에서 ‘Tachyon eTL 연결’을 직접 누르지 않았다면 닫아 주세요.</p>
           {/* #etl=은 옛 북마크(11-20~23판)만 보낸다 — 새 북마크는 eTL 창을 그대로 둔다 */}
-          <p className="hint">즐겨찾기의 ‘Tachyon eTL 연결’이 예전 것이라 eTL 창이 Tachyon으로 바뀌었어요. 그 북마크를 지우고 이 창의 단추를 새로 끌어다 놓으면, 다음부터는 eTL 창이 그대로 있어요.</p>
+          <p className="hint">즐겨찾기의 ‘Tachyon eTL 연결’이 예전 것이라 eTL 창이 Tachyon으로 바뀌었어요. 그 북마크를 삭제하고 이 창의 버튼을 새로 끌어다 놓으면 다음부터는 eTL 창이 그대로 있어요.</p>
           <div className="sheet-actions">
             <button type="button" className="btn-text" onClick={() => setPending(null)}>
-              취소
+              닫기
             </button>
             <button type="button" className="btn" disabled={busy} onClick={() => (setPending(null), connectGift(pending))}>
               연결
@@ -504,7 +504,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
           </div>
         </div>
       )}
-      {!state && <p className="hint">불러오는 중…</p>}
+      {!state && <p className="hint">불러오는 중</p>}
       {view === 'failed' && (
         <div className="sheet-actions" style={{ justifyContent: 'flex-start' }}>
           <button type="button" className="btn-line" onClick={() => (setError(null), load())}>
@@ -520,7 +520,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
             </p>
           )}
           <p ref={first} tabIndex={-1} style={{ fontSize: 16, lineHeight: '24px' }}>
-            eTL의 과제·공지·강의자료와 eTL 캘린더를 자동으로 가져와요. 하지 않아도 돼요(선택). 시험 · 휴강 날짜를 찾으려고 AI(Claude)가 공지 글을 읽어요(저장은 하지 않아요).
+            eTL의 과제, 공지, 강의자료와 eTL 캘린더를 자동으로 불러와요. 연결하지 않아도 돼요. 시험과 휴강 날짜를 찾으려고 AI(Claude)가 공지 글을 읽어요. 공지 글은 저장하지 않아요.
           </p>
           {/* 예시에서는 실제 eTL에 토큰을 만들지 않게 연결 칸을 감춘다(api.connectEtl도 예시면 거절) */}
           {example ? (
@@ -536,7 +536,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
       {view === 'linked' && (
         <div className="form-grid">
           <p ref={first} tabIndex={-1} style={{ fontSize: 15, lineHeight: '22px' }}>
-            연결됨{state.last_ok_at ? ` · 마지막으로 받은 때 ${when(state.last_ok_at)}` : ''}
+            연결됨{state.last_ok_at ? ` · 마지막으로 불러온 때 ${when(state.last_ok_at)}` : ''}
           </p>
           {state.last_error && (
             <p className="error" role="alert">
@@ -571,7 +571,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
                     {cut ? `최근 ${list.length}개 과목 폴더로 저장` : '과목 폴더로 모두 저장'}
                   </button>
                 ) : (
-                  <p className="hint">과목 폴더로 모두 저장은 컴퓨터의 크롬 · 엣지나 Tachyon 앱에서 돼요</p>
+                  <p className="hint">과목 폴더로 모두 저장은 컴퓨터의 크롬, 엣지나 Tachyon 앱에서 할 수 있어요</p>
                 ))}
             </>
           ) : (
@@ -580,11 +580,11 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
               {cut && <p className="hint">최근 {list.length}개만 보여요. 나머지는 eTL에서 볼 수 있어요</p>}
             </>
           )}
-          <p className="hint">눌러서 eTL에서 열어요(eTL에 로그인돼 있어야 해요). 공지에서 AI(Claude)가 찾은 시험·휴강·보강은 달력에 넣었어요 — 틀리면 달력에서 고치거나 지우세요.</p>
+          <p className="hint">누르면 eTL에서 열려요. eTL에 로그인돼 있어야 해요. 공지에서 AI(Claude)가 찾은 시험, 휴강, 보강은 달력에 넣었어요. 틀리면 달력에서 고치거나 삭제해 주세요.</p>
           {/* 끊기는 토큰 · 목록과 eTL로 넣은 수업 · 과목 일정(eTL 캘린더 주소가 없으면 과제도)을 지운다 — worker/9_etl.js disconnect */}
           {sure && (
             <p className="hint" role="status">
-              끊으면 eTL로 받은 수업 · 과목 일정이 달력에서 빠져요(eTL 캘린더 주소가 없으면 과제도). 공지에서 찾은 시험 · 휴강은 남아요.
+              끊으면 eTL에서 불러온 수업과 과목 일정이 달력에서 빠져요. eTL 캘린더 주소를 연결하지 않았다면 과제도 빠져요. 공지에서 찾은 시험과 휴강은 남아요.
             </p>
           )}
           <div className="sheet-actions">
@@ -596,7 +596,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
                 sure
                   ? run(
                       () => api.disconnectEtl(),
-                      () => '연결을 끊고 강의자료 · 공지 목록과 eTL로 받은 수업 · 과목 일정을 지웠어요. eTL 캘린더 주소가 이어져 있으면 과제 · 일정은 계속 들어와요(메뉴 ‘캘린더 가져오기’에서 끊어요)',
+                      () => '연결을 끊고 강의자료와 공지 목록, eTL에서 불러온 수업과 과목 일정을 삭제했어요. eTL 캘린더 주소가 연결돼 있으면 과제와 일정은 계속 들어와요. 메뉴의 ‘캘린더와 학과’에서 끊을 수 있어요',
                     )
                   : setSure(true)
               }
@@ -604,7 +604,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
               {sure ? '한 번 더 누르면 끊어요' : '연결 끊기'}
             </button>
             <button type="button" className="btn" disabled={busy} onClick={() => run(() => api.collectEtl(), resultText, 'collect')}>
-              {busy === 'collect' ? '받는 중…' : '지금 받기'}
+              {busy === 'collect' ? '불러오는 중' : '지금 불러오기'}
             </button>
           </div>
         </div>

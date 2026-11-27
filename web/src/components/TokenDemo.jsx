@@ -57,7 +57,7 @@ export default function TokenDemo({ demo }) {
           </div>
           <div className="tk-sc sc-t3">
             <b className="tk-done">eTL 연결됨 ✓</b>
-            <span className="tk-sub">과제 · 공지 · 강의자료 · eTL 캘린더를 가져왔어요</span>
+            <span className="tk-sub">과제, 공지, 강의자료와 eTL 캘린더를 불러왔어요</span>
           </div>
           <span className="tk-tap" />
         </div>

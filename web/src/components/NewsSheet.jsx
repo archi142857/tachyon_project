@@ -27,9 +27,9 @@ export default function NewsSheet({ onClose }) {
 
   return (
     <Sheet title="최근 eTL 소식" onClose={onClose} front>
-      {r === undefined && <p className="hint">불러오는 중…</p>}
-      {r === null && <p className="hint">소식을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
-      {r && !r.etl && <p className="hint">eTL을 연결하면 새 과제 · 마감 바뀜 · 제출 확인 · 성적 · 공지 · 강의자료 소식이 여기에 모여요.</p>}
+      {r === undefined && <p className="hint">불러오는 중</p>}
+      {r === null && <p className="hint">소식을 불러오지 못했어요. 잠시 후 다시 시도해 주세요</p>}
+      {r && !r.etl && <p className="hint">eTL을 연결하면 새 과제, 마감 바뀜, 제출 확인, 성적, 공지, 강의자료 소식이 여기에 모여요</p>}
       {r && r.etl && !r.news.length && <p className="hint">아직 새 소식이 없어요. eTL을 한 시간쯤마다 확인해요.</p>}
       {r && r.news.length > 0 && (
         <ul className="news-list">

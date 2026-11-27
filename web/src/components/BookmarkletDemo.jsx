@@ -91,7 +91,7 @@ export default function BookmarkletDemo({ demo }) {
             {/* 끝: eTL 탭은 그대로 두고 Tachyon 탭으로 돌아오면 연결됨 */}
             <div className="sc sc-done">
               <b>eTL 연결됨 ✓</b>
-              <span>과제 · 공지 · 강의자료 · eTL 캘린더를 가져왔어요</span>
+              <span>과제, 공지, 강의자료와 eTL 캘린더를 불러왔어요</span>
             </div>
           </div>
         </div>

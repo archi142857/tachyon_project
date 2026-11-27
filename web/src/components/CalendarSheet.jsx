@@ -48,7 +48,7 @@ export default function CalendarSheet({ onClose }) {
       <div className="form-grid">
         <GoogleSync app={app} />
         <p className="hint" style={{ fontSize: 15, lineHeight: '22px', color: 'var(--text)' }}>
-          메모·시간표·eTL 일정과 할 일 마감을 폰 캘린더에서 볼 수 있어요(구글 캘린더를 연결하면 할 일 마감만). 구글·애플·네이버·폰 캘린더에서 온 일정은 이미 그 캘린더에 있어서 빼요.
+          메모, 시간표, eTL에서 온 일정과 할 일 마감을 폰 캘린더에서 볼 수 있어요. 구글 캘린더를 연결했으면 할 일 마감만 들어가요. 구글, 애플, 네이버, 폰 캘린더에서 온 일정은 이미 그 캘린더에 있어서 넣지 않아요.
         </p>
         {/* 폰 캘린더에 바로 넣기는 구독 주소를 쓰지 않아서 주소를 못 받아도 보인다 */}
         {app && !isExample() && <PhonePush />}
@@ -76,9 +76,9 @@ export default function CalendarSheet({ onClose }) {
                 )}
                 <p className="hint">이 주소를 아는 사람은 누구나 내 일정을 볼 수 있어요. 다른 사람에게 보여 주지 마세요.</p>
                 <ul className="hint" style={{ paddingLeft: 18, display: 'grid', gap: 4 }}>
-                  {webcal && <li>{pc ? '맥 캘린더 · 아웃룩' : '아이폰'}: 아래 '{addLabel}'를 누르면 구독 창이 떠요.</li>}
+                  {webcal && <li>{pc ? '맥 캘린더, 아웃룩' : '아이폰'}: ‘{addLabel}’를 누르면 구독 창이 떠요.</li>}
                   {!app && !webcal && <li>안드로이드: Tachyon 앱에서 ‘이 폰 캘린더에 바로 넣기’를 켜 주세요.</li>}
-                  <li>구글 캘린더: 컴퓨터에서 '구글 캘린더에 추가'를 누르면 추가할지 물어요(주소를 붙여 넣지 않아도 돼요). 바뀐 것은 구글이 받아 가는 대로 최대 12시간쯤 늦게 보여요.</li>
+                  <li>구글 캘린더: 컴퓨터에서 ‘구글 캘린더에 추가’를 누르면 추가할지 물어요. 주소를 붙여 넣지 않아도 돼요. 바뀐 일정은 구글 캘린더에 최대 12시간쯤 늦게 보여요.</li>
                 </ul>
               </>
             )}
@@ -155,8 +155,8 @@ export function GoogleSync({ app }) {
   // 끊은 결과: 구글 쪽 정리는 토큰이 살아 있어야 된다(안 되면 서버가 cleaned: false)
   const unlinked = (r) =>
     broken || r?.cleaned === false
-      ? '연결을 끊었어요. 구글에서 온 일정은 달력에서 뺐어요. Tachyon이 구글에 넣은 일정은 지우지 못했으니 구글 캘린더에서 직접 지워 주세요'
-      : '연결을 끊었어요. Tachyon이 구글에 넣은 일정은 구글에서 지우고, 구글에서 온 일정은 달력에서 뺐어요';
+      ? '연결을 끊었어요. 구글에서 온 일정은 달력에서 뺐어요. Tachyon이 구글 캘린더에 넣은 일정은 남아 있으니 구글 캘린더에서 직접 삭제해 주세요'
+      : '연결을 끊었어요. Tachyon이 구글 캘린더에 넣은 일정은 구글 캘린더에서 삭제하고, 구글에서 온 일정은 달력에서 뺐어요';
   const connect = app && st?.ready && !st.example ? (
     <button type="button" className="btn" disabled={busy} style={{ justifySelf: 'start' }} onClick={() => run(gcalInApp, null)}>
       {broken ? '다시 연결' : '구글 캘린더 연결'}
@@ -177,11 +177,11 @@ export function GoogleSync({ app }) {
       {(st || !error) && (
         <p className="hint" style={{ margin: 0 }}>
           {!st
-            ? '연결 상태를 불러오는 중…'
+            ? '연결 상태를 불러오는 중'
             : broken
-              ? '다시 연결하기 전까지 구글과 주고받지 않아요. 연결을 끊으면 구독 주소 · 폰 캘린더에 일정이 다시 들어가요.'
+              ? '다시 연결하기 전까지는 구글 캘린더와 동기화하지 않아요. 연결을 끊으면 구독 주소와 폰 캘린더에 일정이 다시 들어가요.'
               : st.linked
-                ? '구글 캘린더와 Tachyon 일정이 양쪽에서 바로 바뀌어요. 노션 캘린더에도 함께 보여요. 아래 구독 주소 · 폰 캘린더에는 이제 할 일 마감만 들어가요.'
+                ? '구글 캘린더와 Tachyon 일정이 양쪽에서 바로 바뀌어요. 노션 캘린더에도 함께 보여요. 구독 주소와 폰 캘린더에는 이제 할 일 마감만 들어가요.'
                 : '연결하면 구글 캘린더와 Tachyon 일정이 양쪽에서 바로 바뀌어요. 노션 캘린더에도 함께 보여요.'}
         </p>
       )}
@@ -201,7 +201,7 @@ export function GoogleSync({ app }) {
         <p className="hint" role="status" style={{ margin: 0 }}>
           {broken
             ? '끊으면 구글에서 온 일정은 달력에서 빠져요. Tachyon이 구글에 넣은 일정은 연결이 끊겨 있어 구글에 남아요.'
-            : '끊으면 Tachyon이 구글에 넣은 일정은 구글에서 지우고, 구글에서 온 일정은 달력에서 빠져요.'}
+            : '끊으면 Tachyon이 구글 캘린더에 넣은 일정은 구글 캘린더에서 삭제하고, 구글에서 온 일정은 달력에서 빠져요.'}
         </p>
       )}
       {/* 끊긴(broken) 동안에도 '연결 끊기'를 둔다: 연결이 남아 있으면 구독 주소 · 폰 캘린더에 일정이 안 들어간다 */}
@@ -271,7 +271,7 @@ function PhonePush() {
     <div style={{ display: 'grid', gap: 6, padding: '10px 12px', border: '1px solid var(--line)', borderRadius: 8 }}>
       <p role="heading" aria-level={3} style={{ margin: 0, fontWeight: 700 }}>이 폰 캘린더에 바로 넣기 {on ? '· 켜짐' : ''}</p>
       <p className="hint" style={{ margin: 0 }}>
-        폰 안에 ‘{CAL_NAME}’ 캘린더를 만들고, 앱을 열 때마다 맞춰요. 구독 주소처럼 몇 시간씩 늦지 않아요. 이 폰에만 있어서 컴퓨터의 구글 캘린더에는 안 보여요. 고치거나 지우는 건 Tachyon에서 해 주세요.
+        폰 안에 ‘{CAL_NAME}’ 캘린더를 만들고, 앱을 열 때마다 동기화해요. 구독 주소처럼 몇 시간씩 늦지 않아요. 이 폰에만 있어서 컴퓨터의 구글 캘린더에는 보이지 않아요. 고치거나 삭제하려면 Tachyon에서 해 주세요.
       </p>
       {error && (
         <p className="error" role="alert" style={{ margin: 0 }}>
@@ -296,8 +296,8 @@ function PhonePush() {
               onClick={() =>
                 run(async () => {
                   await turnPushOff();
-                  setStatus(`폰의 ‘${CAL_NAME}’ 캘린더를 지웠어요`);
-                }, `폰의 ‘${CAL_NAME}’ 캘린더를 지우지 못했어요. 다시 켰다가 꺼 주세요`)
+                  setStatus(`폰의 ‘${CAL_NAME}’ 캘린더를 삭제했어요`);
+                }, `폰의 ‘${CAL_NAME}’ 캘린더를 삭제하지 못했어요. 다시 켰다가 꺼 주세요`)
               }
             >
               끄기

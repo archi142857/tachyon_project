@@ -15,7 +15,7 @@ import ChatFindRow from './ChatFindRow.jsx';
 import NewsRow from './NewsRow.jsx';
 import Sheet from './Sheet.jsx';
 
-const NO_PERM = '알림 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 알림에서 켜 주세요.';
+const NO_PERM = '알림 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 알림에서 켜 주세요';
 
 export function Pick({ label, items, value, onChange }) {
   return (
@@ -64,7 +64,7 @@ export function AlertRows({ onNews }) {
         if (d === 'granted') return;
         const ask = d !== 'denied' && dueSoonOn();
         if (ask) setDueSoon(false);
-        setNote(ask ? '마감 임박 알림을 받으려면 ‘켬’을 눌러 알림 권한을 허락해 주세요.' : NO_PERM);
+        setNote(ask ? '마감 임박 알림을 받으려면 ‘켬’을 눌러 알림 권한을 허락해 주세요' : NO_PERM);
       }, () => null);
   }, []);
   const toggleMorning = async (on) => {
@@ -78,7 +78,7 @@ export function AlertRows({ onNews }) {
     const saved = morningOn();
     setMorning(saved);
     if (ok === false) setNote(NO_PERM);
-    else if (ok === null) setNote(saved ? '알림 예약을 하지 못했어요. 앱을 다시 열면 다시 예약해요.' : '알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.');
+    else if (ok === null) setNote(saved ? '알림을 예약하지 못했어요. 앱을 다시 열면 다시 예약해요' : '알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요');
     else setNote('');
   };
   if (!hasAlerts()) return null;
@@ -86,14 +86,14 @@ export function AlertRows({ onNews }) {
     <>
       {canMorning() && (
         <>
-          <Pick label={`아침 브리핑 알림 (${p.wake}시, 하루 1번)`} items={[[false, '끔'], [true, '켬']]} value={morning} onChange={toggleMorning} />
+          <Pick label={`아침 브리핑 알림(${p.wake}시, 하루 1번)`} items={[[false, '끔'], [true, '켬']]} value={morning} onChange={toggleMorning} />
           {note && (
             <p className="hint" role="status">
               {note}
             </p>
           )}
           <Pick
-            label="마감 임박 알림 (마감 몇 시간 전, 하루 2번까지)"
+            label="마감 임박 알림(마감 몇 시간 전, 하루 2번까지)"
             items={[[false, '끔'], [true, '켬']]}
             value={dueSoon}
             onChange={(on) => {
@@ -104,7 +104,7 @@ export function AlertRows({ onNews }) {
                 },
                 () => {
                   if (!on) setDueSoon(dueSoonOn()); // 끄기는 먼저 적은 뒤 잡아 둔 알림을 지우다 실패할 수 있다 — 적힌 값으로(아침 브리핑과 같이)
-                  setNote('알림을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.');
+                  setNote('알림을 바꾸지 못했어요. 잠시 후 다시 시도해 주세요');
                 },
               );
             }}
@@ -115,7 +115,7 @@ export function AlertRows({ onNews }) {
       <NewsRow onNews={onNews} />
       {/* 메신저에서 일정 찾기(11-26, ChatFindRow): 안드로이드 앱에서만. 그 전 APK(플러그인 없음)에는 새 앱을 깔라는 한 줄 */}
       {canChat() && <ChatFindRow />}
-      {inApp() && !canChat() && <p className="hint">메신저(카톡 · 문자)에서 일정 찾기는 새 앱에서 돼요. GitHub Releases ‘앱-시험판’의 새 APK를 깔아 주세요.</p>}
+      {inApp() && !canChat() && <p className="hint">메신저(카톡, 문자)에서 일정 찾기는 새 앱에서 쓸 수 있어요. GitHub Releases ‘앱-시험판’의 새 APK를 설치해 주세요.</p>}
     </>
   );
 }
@@ -147,7 +147,7 @@ export default function MeSheet({ start = false, onClose, onDoneList }) {
       {start && <ScreenRows />}
       {!start && (
         <>
-          <p className="hint num">이번 주 집중한 시간: {week ? `${week}분` : '아직 없어요'} (할 일을 눌러 ‘집중’을 시작하면 쌓여요)</p>
+          <p className="hint num">이번 주 집중한 시간: {week ? `${week}분` : '아직 없어요'} (할 일을 눌러 ‘지금 집중’을 시작하면 쌓여요)</p>
           <div className="menu-list">
             <button type="button" onClick={onDoneList}>
               끝낸 일

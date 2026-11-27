@@ -56,7 +56,7 @@ class TodayWidgetService : RemoteViewsService() {
             val time = when {
                 allDay -> c.getString(R.string.widget_all_day)
                 endClock.isEmpty() -> from
-                else -> "$from–$endClock"
+                else -> "$from~$endClock"
             }
             val title = e.optString("title")
             val place = e.str("place")

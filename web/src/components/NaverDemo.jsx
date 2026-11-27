@@ -58,7 +58,7 @@ export default function NaverDemo({ demo }) {
           </div>
           <div className="tk-sc sc-n5">
             <b className="tk-done">네이버 캘린더 연결됨 ✓</b>
-            <span className="tk-sub">일정을 읽기만 하고 네이버에 쓰지 않아요</span>
+            <span className="tk-sub">일정을 읽기만 하고 네이버 캘린더에 쓰지 않아요</span>
           </div>
           <span className="tk-tap" />
         </div>

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import * as api from '../api.js';
 import { DEFAULT_KINDS, KIND_CHIP, canNativeNews, iosNeedsHome, pushOnHere, pushSupported, turnNewsOff, turnNewsOn } from '../news.js';
 
-const NO_PERM = '알림 권한이 꺼져 있어요. 폰(또는 브라우저) 설정 → 알림에서 Tachyon을 허용해 주세요.';
+const NO_PERM = '알림 권한이 꺼져 있어요. 폰이나 브라우저 설정 → 알림에서 Tachyon을 허용해 주세요';
 
 export default function NewsRow({ onNews }) {
   const [st, setSt] = useState(null); // { kinds, etl, via, ready }
@@ -40,7 +40,7 @@ export default function NewsRow({ onNews }) {
       setSt((s) => ({ ...s, kinds: r.kinds, here: r.via === 'app' || (r.via === 'push' && Boolean(r.perm)) }));
       if (r.perm === false) setNote(NO_PERM);
     } catch (e) {
-      setNote(e?.message || '바꾸지 못했어요. 잠시 후 다시 시도해 주세요.');
+      setNote(e?.message || '바꾸지 못했어요. 잠시 후 다시 시도해 주세요');
     } finally {
       setBusy(false);
     }
@@ -52,20 +52,20 @@ export default function NewsRow({ onNews }) {
   const canHere = canNativeNews() || (st.ready && !iosNeedsHome());
   const where = canNativeNews()
     ? st.here
-      ? '이 폰으로 알려 드려요(30분쯤마다 확인해요).'
+      ? '이 폰으로 알려요. 30분쯤마다 확인해요.'
       : '이 폰에서는 아직 알림을 받지 않아요.'
     : iosNeedsHome()
-      ? '아이폰은 사파리 공유 → ‘홈 화면에 추가’로 연 Tachyon에서 알림을 받을 수 있어요. 지금은 Tachyon을 열 때 보여 드려요.'
+      ? '아이폰은 사파리 공유 → ‘홈 화면에 추가’로 연 Tachyon에서 알림을 받을 수 있어요. 지금은 Tachyon을 열 때 보여요.'
       : st.ready
         ? st.here
-          ? '이 브라우저로 알려 드려요.'
+          ? '이 브라우저로 알려요'
           : '이 브라우저에서는 아직 알림을 받지 않아요.'
-        : '브라우저 알림은 준비 중이에요. 지금은 Tachyon을 열 때 보여 드려요(안드로이드 앱은 폰 알림).';
+        : '브라우저 알림은 준비 중이에요. 지금은 Tachyon을 열 때 보여요. 안드로이드 앱에서는 폰 알림으로 받아요.';
 
   return (
     <div className="news-row">
       {!st.etl ? (
-        <p className="hint">eTL 새 소식 알림(새 과제 · 마감 바뀜 · 제출 확인 · 성적)은 eTL을 연결하면 켤 수 있어요.</p>
+        <p className="hint">eTL 새 소식 알림(새 과제, 마감 바뀜, 제출 확인, 성적)은 eTL을 연결하면 켤 수 있어요</p>
       ) : (
         <>
           <div className="field">
@@ -81,7 +81,7 @@ export default function NewsRow({ onNews }) {
               ))}
             </span>
           </div>
-          {!on && <p className="hint">켜면 새 과제 · 마감이 바뀐 과제 · 제출이 확인된 과제 · 안 낸 과제 · 나온 성적을 알려 드려요(점수는 알림에 안 보여요).</p>}
+          {!on && <p className="hint">켜면 새 과제, 마감이 바뀐 과제, 제출이 확인된 과제, 안 낸 과제, 나온 성적을 알려요. 점수는 알림에 보이지 않아요.</p>}
           {on && (
             <>
               <div className="field">

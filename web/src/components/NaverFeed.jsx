@@ -179,7 +179,7 @@ export default function NaverFeed({ saved, line: given, disabled, onFeeds, onLin
           {shown.text}
         </p>
       )}
-      <p className="hint">네이버 로그인 비밀번호가 아니라 ‘애플리케이션 비밀번호’를 넣어요. 일정을 읽기만 하고 네이버 캘린더에 쓰거나 지우지 않아요.</p>
+      <p className="hint">네이버 로그인 비밀번호가 아니라 ‘애플리케이션 비밀번호’를 넣어요. 일정을 읽기만 하고 네이버 캘린더에 쓰거나 삭제하지 않아요.</p>
       <div className="feed-acts">
         {saved?.set && (
           <button
@@ -196,7 +196,7 @@ export default function NaverFeed({ saved, line: given, disabled, onFeeds, onLin
           </button>
         )}
         <button type="button" className="btn-line" disabled={busy || disabled} onClick={connect}>
-          {busy ? '연결해 보는 중…' : '연결'}
+          {busy ? '연결하는 중' : '연결'}
         </button>
       </div>
     </div>

@@ -119,7 +119,7 @@ class NextWidget : AppWidgetProvider() {
                     v.setTextViewText(R.id.widget_title, label(c, p, now))
                     v.setTextViewText(R.id.widget_next_title, p.first.optString("title"))
                     val start = p.first.optString("start")
-                    val time = "${clock(start)}–${kstClock(endOf(p.first))}"
+                    val time = "${clock(start)}~${kstClock(endOf(p.first))}"
                     val place = p.first.str("place")
                     v.setTextViewText(R.id.widget_next_meta, if (place.isNullOrBlank()) time else "$time · $place")
                     val then = p.then

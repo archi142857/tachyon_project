@@ -77,8 +77,8 @@ export default function NaverConnect({ onFeeds, onLine, onDone }) {
     <form className="form-grid naver-connect" onSubmit={connect}>
       <NaverDemo demo={demo} />
       <p className="sr-only">
-        네이버 내정보의 보안설정에서 2단계 인증 ‘관리’를 누르고, 애플리케이션 비밀번호 관리에서 종류는 ‘직접 입력’, 이름은 Tachyon으로 ‘생성하기’. 나온 12자리 비밀번호를 복사해 이 화면으로 돌아오면 알아서
-        찾아요. 네이버 아이디를 넣고 연결을 누르면 돼요. 네이버 로그인 비밀번호가 아니에요.
+        네이버 내정보의 ‘보안설정’에서 2단계 인증 ‘관리’를 누르고, ‘애플리케이션 비밀번호 관리’에서 종류는 ‘직접 입력’, 이름은 Tachyon으로 정해 ‘생성하기’를 눌러요. 나온 12자리 비밀번호를 복사해
+        이 화면으로 돌아오면 Tachyon이 찾아요. 네이버 아이디를 넣고 ‘연결’을 누르면 돼요. 네이버 로그인 비밀번호가 아니에요.
       </p>
       <div className="sheet-actions" style={{ justifyContent: 'flex-start' }}>
         <button
@@ -92,7 +92,7 @@ export default function NaverConnect({ onFeeds, onLine, onDone }) {
           {opened ? '네이버 다시 열기 ↗' : '네이버에서 비밀번호 만들기 ↗'}
         </button>
       </div>
-      <p className="hint">2단계 인증이 꺼져 있으면 네이버가 먼저 켜라고 해요(폰의 네이버 앱으로 한 번 승인).</p>
+      <p className="hint">2단계 인증이 꺼져 있으면 네이버에서 먼저 켜야 해요. 폰의 네이버 앱으로 한 번 승인하면 돼요.</p>
       {found && (
         <p className="hint" role="status" style={{ color: 'var(--accent-text)' }}>
           복사한 비밀번호를 찾았어요(…{password.slice(-4)}). 네이버 아이디만 넣어 주세요.
@@ -135,10 +135,10 @@ export default function NaverConnect({ onFeeds, onLine, onDone }) {
           </button>
         )}
         <button type="submit" className="btn" disabled={busy}>
-          {busy ? '연결하고 받는 중…' : '연결'}
+          {busy ? '연결하는 중' : '연결'}
         </button>
       </div>
-      <p className="hint">일정을 읽기만 하고 네이버 캘린더에 쓰거나 지우지 않아요.</p>
+      <p className="hint">일정을 읽기만 하고 네이버 캘린더에 쓰거나 삭제하지 않아요</p>
     </form>
   );
 }

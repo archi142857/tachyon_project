@@ -69,7 +69,7 @@ export async function saveFiles(files, onProgress = () => {}) {
   if (app) {
     r.phone = true;
     // 안드로이드 9 이하는 공용 Download에 쓸 권한이 없다(옛 앱은 통째로 꺼진다) → 부르지 않고 안내만. 앱 화면(WebView)의 사용자 에이전트는 실제 판을 적는다
-    if (/Android [7-9][.;]/.test(globalThis.navigator?.userAgent)) throw new Error('이 폰(안드로이드 9 이하)에서는 저장할 수 없어요. 컴퓨터의 크롬 · 엣지에서 저장해 주세요');
+    if (/Android [7-9][.;]/.test(globalThis.navigator?.userAgent)) throw new Error('이 폰(안드로이드 9 이하)에서는 저장할 수 없어요. 컴퓨터의 크롬이나 엣지에서 저장해 주세요');
     const seen = new Set(readSaved());
     for (const f of files) {
       if (seen.has(f.id)) r.skipped++;
@@ -81,7 +81,7 @@ export async function saveFiles(files, onProgress = () => {}) {
           writeSaved(seen);
           r.saved++;
         } catch (err) {
-          if (err?.code === 'UNIMPLEMENTED' || /not implemented/i.test(err?.message)) throw new Error('지금 깔린 앱에서는 저장할 수 없어요. 지금 앱을 지우고 새 앱(Releases의 tachyon.apk)을 깔아 주세요. Releases 주소: github.com/archi142857/tachyon_project/releases');
+          if (err?.code === 'UNIMPLEMENTED' || /not implemented/i.test(err?.message)) throw new Error('지금 설치된 앱에서는 저장할 수 없어요. 지금 앱을 삭제하고 새 앱(Releases의 tachyon.apk)을 설치해 주세요. Releases 주소: github.com/archi142857/tachyon_project/releases');
           r.failed++;
         }
       }

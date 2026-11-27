@@ -15,7 +15,7 @@ async function connect(g) {
   if (g.token) return linkText(await api.connectEtl(g.token));
   const x = (await api.saveFeeds({ etl: g.ics })).results?.[0]; // 주소가 안 열리면 200에 saved: false
   if (!x?.saved) throw new Error(x?.error || 'eTL 캘린더를 연결하지 못했어요. Tachyon eTL 연결 창의 ‘직접 토큰 넣기’로 해 주세요');
-  return '✓ eTL 캘린더를 Tachyon에 연결했어요. 과제 · 공지 · 강의자료는 eTL 연결 창의 ‘직접 토큰 넣기’로 넣어 주세요';
+  return '✓ eTL 캘린더를 Tachyon에 연결했어요. 과제, 공지, 강의자료는 eTL 연결 창의 ‘직접 토큰 넣기’로 연결해 주세요';
 }
 
 function errorText(err) {
@@ -67,12 +67,12 @@ export default function EtlLink() {
       <h1>eTL 연결</h1>
       {view.state === 'wait' && (
         <p className="hint" role="status">
-          eTL에서 받는 중…
+          eTL에서 불러오는 중
         </p>
       )}
       {view.state === 'busy' && (
         <p className="hint" role="status">
-          연결하고 과제 · 공지 · 강의자료를 받는 중이에요. 조금 걸려요…
+          연결하고 과제, 공지, 강의자료를 불러오는 중이에요. 조금 걸려요
         </p>
       )}
       {view.state === 'ok' && (
@@ -80,7 +80,7 @@ export default function EtlLink() {
           <p className="etl-link-ok" role="status">
             {view.text}
           </p>
-          <p className="hint">이 창은 저절로 닫혀요. 열어 둔 Tachyon 탭에도 바로 보여요.</p>
+          <p className="hint">이 창은 자동으로 닫혀요. 열어 둔 Tachyon 탭에도 바로 보여요.</p>
         </>
       )}
       {view.state === 'error' && (

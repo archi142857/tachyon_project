@@ -102,7 +102,7 @@ object NewsCheck {
         }
         if (news.size > ONE_BY_ONE) {
             val names = news.take(3).joinToString(" · ") { headOf(it.optString("kind")) }
-            post(BASE_ID, "eTL 새 소식 ${news.size}개", "$names … Tachyon에서 모두 볼 수 있어요")
+            post(BASE_ID, "eTL 새 소식 ${news.size}개", "$names. Tachyon에서 모두 볼 수 있어요")
             return
         }
         for (n in news) {

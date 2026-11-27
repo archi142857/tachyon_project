@@ -18,7 +18,7 @@ import Sheet from './Sheet.jsx';
 
 export const claudeLink = (mcp) => `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Tachyon&connectorUrl=${encodeURIComponent(mcp)}`;
 export const claudeCodeCommand = (mcp) => `claude mcp add --transport http --scope user tachyon ${mcp} && claude mcp login tachyon`;
-export const claudeCodePrompt = (mcp) => `Tachyon(내 일정 · 할 일 앱)을 MCP 서버로 연결해 줘. 이 명령을 실행하고, 브라우저에 Tachyon 허락 창이 뜨면 내가 허락할 때까지 기다려 줘:\n${claudeCodeCommand(mcp)}`;
+export const claudeCodePrompt = (mcp) => `Tachyon(내 일정과 할 일 앱)을 MCP 서버로 연결해 줘. 이 명령을 실행하고, 브라우저에 Tachyon 허락 창이 뜨면 내가 허락할 때까지 기다려 줘:\n${claudeCodeCommand(mcp)}`;
 export const claudeCodeLinks = (mcp) => {
   const q = encodeURIComponent(claudeCodePrompt(mcp));
   return { terminal: `claude-cli://open?q=${q}`, vscode: `vscode://anthropic.claude-code/open?prompt=${q}` };
@@ -90,7 +90,7 @@ export default function AiSheet({ onClose }) {
     <Sheet title="AI 앱 연결" onClose={onClose}>
       <div className="form-grid">
         <p className="hint" style={{ fontSize: 15, lineHeight: '22px', color: 'var(--text)' }}>
-          Claude · ChatGPT · Gemini가 내 일정 · 빈 시간 · 할 일 · eTL 공지와 강의자료 · 오늘 브리핑 · 메모를 읽고, 일정 · 할 일을 넣을 수 있어요. 과목마다 공부방도 열려서 그 AI가 시험 범위의 eTL 자료로 문제를 내며 빈틈을 채워 줘요. 예: “이번 주에 2시간 빈 때 찾아서 스터디 넣어 줘” · “공부방 열어 줘”
+          Claude, ChatGPT, Gemini 같은 AI 앱이 내 일정, 빈 시간, 할 일, eTL 공지와 강의자료, 오늘 브리핑, 메모를 읽고 일정과 할 일을 넣을 수 있어요. 과목마다 공부방을 열면 그 AI 앱이 시험 범위의 강의자료로 문제를 내요. 예: “이번 주에 2시간 비는 때를 찾아서 스터디 넣어 줘”, “공부방 열어 줘”
         </p>
         {said('top')}
         {!st && note?.at === 'top' && (
@@ -98,7 +98,7 @@ export default function AiSheet({ onClose }) {
             다시 불러오기
           </button>
         )}
-        {st?.ready === false && <p className="hint">AI 앱 연결은 아직 준비 중이에요. 곧 열려요.</p>}
+        {st?.ready === false && <p className="hint">AI 앱 연결은 아직 준비 중이에요</p>}
         {st?.example && <p className="hint">예시에서는 AI 앱을 연결하지 않아요. 로그인한 뒤 연결해 주세요.</p>}
         {said('links')}
         {st?.links?.length > 0 && (
@@ -135,7 +135,7 @@ export default function AiSheet({ onClose }) {
             <a className="btn" href={off ? undefined : claudeLink(st.mcp)} target="_blank" rel="noopener noreferrer" aria-disabled={off}>
               Claude에 연결
             </a>
-            <p className="hint">주소가 채워진 커넥터 추가 창이 열려요 → 추가 → 연결 → Tachyon ‘허락’. 한 번 하면 데스크톱 · 폰 앱과 Claude Code(Claude 계정 로그인)에서도 써요. 무료 요금제는 커넥터 1개까지, Team · Enterprise는 관리자가 추가해요.</p>
+            <p className="hint">주소가 채워진 커넥터 추가 창이 열려요. ‘추가’와 ‘연결’을 누르고 Tachyon에서 ‘허락’을 누르면 돼요. 한 번 연결하면 데스크톱 앱, 폰 앱, Claude Code(Claude 계정으로 로그인)에서도 쓸 수 있어요. 무료 요금제는 커넥터를 1개까지 쓸 수 있고, Team과 Enterprise는 관리자가 추가해요.</p>
           </Drawer>
           <Drawer title="Claude Code" group="ai">
             <span className="ai-btns">
@@ -155,8 +155,8 @@ export default function AiSheet({ onClose }) {
             </span>
             <p className="hint">
               {pc
-                ? '부탁이 채워진 Claude Code가 열려요 → Enter 한 번이면 추가하고 Tachyon ‘허락’ 창까지 떠요(터미널은 처음이면 폴더 신뢰 질문에서 Yes). Claude 계정으로 로그인해 쓰면 위 ‘Claude에 연결’만으로도 들어와요. 안 열리면 Claude Code에서 아무 말이나 한 번 보낸 뒤 다시 눌러 주세요(그때 링크가 등록돼요).'
-                : 'Claude Code는 컴퓨터에서 이 창을 열어 연결해요. Claude 계정으로 로그인해 쓰면 위 ‘Claude에 연결’만으로도 들어와요.'}
+                ? '부탁이 채워진 Claude Code가 열려요. Enter를 한 번 누르면 연결하고 Tachyon ‘허락’ 창이 떠요. 터미널에서 처음 쓰면 폴더를 믿을지 묻는 질문에 Yes를 골라요. Claude 계정으로 로그인해 쓰면 ‘Claude에 연결’만 해도 돼요. 창이 안 열리면 Claude Code에 아무 말이나 한 번 보낸 뒤 다시 눌러 주세요.'
+                : 'Claude Code는 컴퓨터에서 이 창을 열어 연결해요. Claude 계정으로 로그인해 쓰면 ‘Claude에 연결’만 해도 돼요.'}
             </p>
             {said('code')}
           </Drawer>
@@ -164,14 +164,14 @@ export default function AiSheet({ onClose }) {
             <a className="btn-line" href={off ? undefined : CHATGPT} target="_blank" rel="noopener noreferrer" aria-disabled={off} onClick={() => st && copy(st.mcp, 'chatgpt', '주소를 복사했어요. 열린 화면에서 + → Add custom MCP server → 붙여 넣기')}>
               주소 복사하고 열기
             </a>
-            <p className="hint">주소를 복사하고 ChatGPT 플러그인 화면을 열어요 → + → Add custom MCP server → Connection 칸에 붙여 넣기, 인증은 OAuth → Tachyon ‘허락’. ChatGPT는 주소를 채워 주는 링크가 없어요. 학교 ChatGPT Edu는 관리자 설정에 따라 막혀 있을 수 있어요.</p>
+            <p className="hint">주소를 복사하고 ChatGPT 플러그인 화면을 열어요. + → Add custom MCP server를 누르고 Connection 칸에 붙여 넣은 뒤, 인증은 OAuth를 고르고 Tachyon에서 ‘허락’을 눌러요. ChatGPT는 주소를 채워 주는 링크가 없어요. 학교 ChatGPT Edu는 관리자 설정에 따라 막혀 있을 수 있어요.</p>
             {said('chatgpt')}
           </Drawer>
           <Drawer title="Gemini" group="ai">
             <a className="btn-line" href={off ? undefined : GEMINI} target="_blank" rel="noopener noreferrer" aria-disabled={off} onClick={() => st && copy(st.mcp, 'gemini', '주소를 복사했어요. 열린 화면에서 + Create new → MCP Server URL에 붙여 넣기')}>
               주소 복사하고 열기
             </a>
-            <p className="hint">주소를 복사하고 Gemini 개발자 모드를 열어요 → + Create new → MCP Server URL 칸에 붙여 넣기 → Tachyon ‘허락’. Gemini도 주소를 채워 주는 링크가 없어요.</p>
+            <p className="hint">주소를 복사하고 Gemini 개발자 모드를 열어요. + Create new → MCP Server URL 칸에 붙여 넣고 Tachyon에서 ‘허락’을 눌러요. Gemini도 주소를 채워 주는 링크가 없어요.</p>
             {said('gemini')}
           </Drawer>
           <Drawer title="다른 앱" group="ai">
@@ -187,7 +187,7 @@ export default function AiSheet({ onClose }) {
             {said('url')}
           </Drawer>
         </div>
-        <p className="hint">연결하면 Tachyon 허락 화면이 떠요. 허락하면 AI 앱이 부를 때마다 그 내용이 그 앱의 대화로 가요. 일정 · 할 일은 넣기만 하고 고치기 · 지우기는 못 해요. 공부방의 시험 범위 · 개념 지도 · 문제 결과는 그 AI가 적어요.</p>
+        <p className="hint">연결하면 Tachyon 허락 화면이 떠요. 허락하면 AI 앱이 부를 때마다 필요한 내용이 그 앱의 대화로 가요. AI 앱은 일정과 할 일을 넣기만 하고, 고치거나 삭제하지는 못해요. 공부방의 시험 범위, 개념 지도, 문제 결과는 그 AI 앱이 적어요.</p>
       </div>
     </Sheet>
   );

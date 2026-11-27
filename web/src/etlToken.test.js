@@ -155,7 +155,7 @@ describe('원터치 연결(eTL 화면 안에서 도는 글)', () => {
     const f = run({ empty: true });
     await wait(20);
     expect(f.pop.closed).toBe(true);
-    expect(f.toast().textContent).toMatch(/받은 게 없어요/);
+    expect(f.toast().textContent).toMatch(/불러온 것이 없어요/);
 
     // eTL 밖에서 누르면 창도 열지 않는다
     const g = run({ origin: 'https://example.invalid' });
@@ -168,8 +168,8 @@ describe('원터치 연결(eTL 화면 안에서 도는 글)', () => {
 
   it('작은 창 결과 한 줄: 답이 왔으면 연결된 것(목록을 다 못 받아도)', () => {
     const r = { result: { ok: true, courses: 3, tasks: 4, notices: 5, files: 6 }, calendar: { saved: true } };
-    expect(linkText(r)).toBe('✓ Tachyon에 eTL을 연결했어요 — 과목 3개 · 과제 4개 · 공지 5개 · 강의자료 6개 · eTL 캘린더도 연결');
-    expect(linkText({ result: { ok: false, error: '…' }, calendar: null })).toMatch(/연결했어요\. 목록은 아직/);
+    expect(linkText(r)).toBe('✓ Tachyon에 eTL을 연결했어요. 과목 3개, 과제 4개, 공지 5개, 강의자료 6개 · eTL 캘린더도 연결');
+    expect(linkText({ result: { ok: false, error: '…' }, calendar: null })).toMatch(/연결했어요\. 목록을 아직/);
     expect(linkText({ result: { ok: true, recent: true } })).toBe('✓ Tachyon에 eTL을 연결했어요');
   });
 

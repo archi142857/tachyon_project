@@ -38,11 +38,11 @@ export default function RemindRow({ value, onChange, task = false, allDay = fals
         <small>
           {inApp() ? (
             <>
-              지금 앱을 지우고 새 앱(
+              지금 앱을 삭제하고 새 앱(
               <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
                 Releases
               </a>
-              의 tachyon.apk)을 깔면 알림이 와요.
+              의 tachyon.apk)을 설치하면 알림이 와요.
             </>
           ) : (
             '알림은 Tachyon 앱이 깔린 폰에서 와요. 폰에서 앱을 한 번 열면 알림이 잡혀요.'

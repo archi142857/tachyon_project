@@ -5,7 +5,7 @@ import { morningList, planPush, pushKey } from './native.js';
 
 const H = 60 * 60 * 1000;
 const item = (key, o = {}) => ({ key, title: `예시 ${key}`, start: Date.parse('2026-11-13T15:00:00+09:00'), end: Date.parse('2026-11-13T16:00:00+09:00'), allDay: false, place: null, ...o });
-const note = (key) => `Tachyon에서 넣은 일정이에요. 고치거나 지우려면 Tachyon에서 하세요.\ntachyon:${key}`;
+const note = (key) => `Tachyon에서 넣은 일정이에요. 고치거나 삭제하려면 Tachyon에서 해 주세요.\ntachyon:${key}`;
 const phone = (id, it, o = {}) => ({ id, title: it.title, startDate: it.start, endDate: it.end, isAllDay: it.allDay, location: it.place ?? undefined, notes: note(it.key), calendarName: 'Tachyon', ...o });
 
 describe('폰 Tachyon 캘린더 맞추기', () => {

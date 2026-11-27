@@ -120,7 +120,7 @@ async function showNews() {
       const since = Date.now() - 3 * 3600000; // 깨우기는 소식을 적은 바로 뒤에 온다 — 그 전 소식은 이미 알렸거나 앱에서 봤다
       const pick = news.filter((n) => kinds.includes(n.kind) && Date.parse(n.at) > since);
       if (pick.length > 4) {
-        await self.registration.showNotification(`eTL 새 소식 ${pick.length}개`, { body: pick.slice(0, 3).map((n) => HEAD[n.kind]).join(' · ') + ' … Tachyon에서 모두 볼 수 있어요', tag: `tachyon-news-${pick.at(-1).id}`, icon: ICON, badge: ICON });
+        await self.registration.showNotification(`eTL 새 소식 ${pick.length}개`, { body: pick.slice(0, 3).map((n) => HEAD[n.kind]).join(' · ') + '. Tachyon에서 모두 볼 수 있어요', tag: `tachyon-news-${pick.at(-1).id}`, icon: ICON, badge: ICON });
         shown = pick.length;
       } else {
         for (const n of pick) {

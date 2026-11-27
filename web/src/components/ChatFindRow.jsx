@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { APP_NAMES, chatStatus, onAppBack, openAccess, openAppInfo, setChat } from '../chatFind.js';
 
-const NO_PERM = '알림 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 알림에서 켜 주세요.';
+const NO_PERM = '알림 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 알림에서 켜 주세요';
 
 function Seg({ label, value, onChange, busy }) {
   return (
@@ -50,13 +50,13 @@ export default function ChatFindRow() {
     try {
       setSt(await setChat(v));
     } catch {
-      setNote('바꾸지 못했어요. 잠시 후 다시 시도해 주세요.');
+      setNote('바꾸지 못했어요. 잠시 후 다시 시도해 주세요');
     } finally {
       setBusy(false);
     }
   };
 
-  const open = (fn) => fn().catch((e) => setNote(e?.message || '폰 설정을 열지 못했어요.'));
+  const open = (fn) => fn().catch((e) => setNote(e?.message || '폰 설정을 열지 못했어요'));
 
   // '찾으면 알림'을 켤 때는 알림 권한부터(안드로이드 13+). 없으면 켜지 않고 까닭을 말한다
   const turnNotify = async (on) => {
@@ -72,15 +72,15 @@ export default function ChatFindRow() {
     const now = new Set(st.apps);
     if (now.has(k)) now.delete(k);
     else now.add(k);
-    if (!now.size) return setNote('앱을 하나는 골라 주세요. 다 끄려면 위에서 ‘끔’을 눌러요.');
+    if (!now.size) return setNote('앱을 하나 이상 골라 주세요. 다 끄려면 ‘끔’을 눌러 주세요');
     change({ apps: [...now] });
   };
 
   if (!st) return null;
   return (
     <div className="chat-find">
-      <Seg label="메신저에서 일정 찾기 (카톡 · 문자)" value={st.on} busy={busy} onChange={(on) => on !== st.on && change({ on })} />
-      {!st.on && <p className="hint">켜면 카톡 · 문자에 ‘내일 3시 회의’ 같은 말이 오면 Tachyon이 알아서 모아 두었다가, 일정 · 할 일로 넣을지 물어봐요.</p>}
+      <Seg label="메신저에서 일정 찾기(카톡, 문자)" value={st.on} busy={busy} onChange={(on) => on !== st.on && change({ on })} />
+      {!st.on && <p className="hint">켜면 카톡이나 문자로 ‘내일 3시 회의’ 같은 말이 왔을 때 모아 두었다가, 일정이나 할 일로 넣을지 물어봐요.</p>}
       {st.on && !st.granted && (
         <div className="chat-steps" role="group" aria-label="알림 접근 허용하기">
           <p className="hint">폰 설정에서 Tachyon의 ‘알림 접근’을 허용해 주세요. 그래야 메신저 알림을 읽을 수 있어요.</p>
@@ -92,7 +92,7 @@ export default function ChatFindRow() {
           {st.sdk >= 33 && (
             <>
               <p className="hint">
-                허용 단추가 회색이거나 ‘제한된 설정’ 창이 뜨면: 앱 정보 → 오른쪽 위 <b>⋮</b> → <b>제한된 설정 허용</b> → 다시 위 단추를 눌러요.
+                허용 버튼이 회색이거나 ‘제한된 설정’ 창이 뜨면: 앱 정보 → 오른쪽 위 <b>⋮</b> → ‘제한된 설정 허용’을 누른 뒤 다시 허용해 주세요.
               </p>
               <div className="chat-acts">
                 <button type="button" className="btn-line" onClick={() => open(openAppInfo)}>
@@ -105,7 +105,7 @@ export default function ChatFindRow() {
       )}
       {st.on && st.granted && (
         <>
-          <p className="hint">켜져 있어요. 고른 앱 알림에서 날짜 · 시각 · 마감 말이 있는 메시지만 이 폰에 잠깐 담고, Tachyon을 열면 일정 · 할 일 후보로 보여 드려요. 나머지 메시지는 바로 버려요.</p>
+          <p className="hint">켜져 있어요. 고른 앱의 알림 가운데 날짜, 시각, 마감이 들어간 메시지만 이 폰에 잠깐 담았다가, Tachyon을 열면 일정과 할 일 후보로 보여요. 나머지 메시지는 바로 버려요.</p>
           <div className="field">
             <span>읽을 앱</span>
             <span className="chat-apps" role="group" aria-label="읽을 앱">
@@ -116,10 +116,10 @@ export default function ChatFindRow() {
               ))}
             </span>
           </div>
-          <Seg label="찾으면 알림 (개수만, 글은 안 보여요)" value={st.notify} busy={busy} onChange={(on) => on !== st.notify && turnNotify(on)} />
-          {st.count > 0 && <p className="hint num">지금 담아 둔 메시지 {st.count}개 — Tachyon을 다시 열면 후보로 바꿔요.</p>}
+          <Seg label="찾으면 알림(개수만, 내용은 안 보여요)" value={st.notify} busy={busy} onChange={(on) => on !== st.notify && turnNotify(on)} />
+          {st.count > 0 && <p className="hint num">지금 담아 둔 메시지 {st.count}개. Tachyon을 다시 열면 일정 후보로 보여요.</p>}
           <p className="hint">
-            카톡은 설정 → 알림 → 알림 표시 → 알림 내용이 <b>이름 + 메시지</b>여야 글을 읽을 수 있어요. 알림을 끈 방 · 보고 있는 방 · 내가 보낸 메시지는 못 읽어요.
+            카톡 설정 → 알림 → 알림 표시에서 알림 내용이 ‘이름 + 메시지’여야 읽을 수 있어요. 알림을 끈 방, 보고 있던 방, 내가 보낸 메시지는 읽지 못해요.
           </p>
         </>
       )}

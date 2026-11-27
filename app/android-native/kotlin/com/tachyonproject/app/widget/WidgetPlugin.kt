@@ -81,7 +81,7 @@ class WidgetPlugin : Plugin() {
             }
             val waited = System.currentTimeMillis() - begin
             when {
-                status == 0 || status == DownloadManager.STATUS_FAILED -> return call.reject("받지 못했어요. 잠시 후 다시 시도해 주세요")
+                status == 0 || status == DownloadManager.STATUS_FAILED -> return call.reject("내려받지 못했어요. 잠시 후 다시 시도해 주세요")
                 status == DownloadManager.STATUS_SUCCESSFUL || status == DownloadManager.STATUS_PAUSED || bytes > 0 -> return call.resolve()
                 waited > 70_000 || (status == DownloadManager.STATUS_PENDING && waited > 3_000) -> return call.resolve()
             }
