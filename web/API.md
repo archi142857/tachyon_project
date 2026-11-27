@@ -269,7 +269,7 @@ AI 앱에서 쓰는 시험 공부방 · 튜터. 방 = 이번 학기 eTL 과목 �
 item = `{ id, src, url, title, from, to, posted, kind, tags, summary, apply_until('YYYY-MM-DD' 또는 'YYYY-MM-DDTHH:MM'), date, time, end_time, end_date, place, level('학부'|'대학원'|'전체'|null), years, colleges, who, seen }` — 모르는 칸은 null · 빈 배열. 마감이 가까운 순. '안내'(행정 알림)는 빼고 보냄.
 거르기(신청 가능 · 관심사 · 시간 됨)와 관심사 · 별표 · 숨기기는 화면이 이 기기에서(`web/src/activities.js`, localStorage `tachyon_activities_v1`). '일정에 넣기'는 `POST /api/events`.
 
-## 16_chat (컨셉 세션, 11-26 사람 요청) — 있음 (`worker/16_chat.js`), 화면은 내 설정 '메신저에서 일정 찾기'(`ChatFindRow.jsx`) · 머리 줄 '메신저 N'(`Dashboard.jsx`, `chatFind.js`)
+## 16_chat (컨셉 세션, 11-26 사람 요청) — 있음 (`worker/16_chat.js`), 화면은 ☰ 메뉴 → 알림 '메신저에서 일정 찾기'(`ChatFindRow.jsx`, `MeSheet.jsx`의 `AlertRows`가 묶음) · 머리 줄 '메신저 N'(`Dashboard.jsx`, `chatFind.js`)
 
 안드로이드 앱이 폰 알림(카톡 · 문자 · 고른 앱)에서 날짜 · 시각 · 마감 말이 있는 메시지만 폰 안에 담고(`app/android-native/.../chat/`), 화면이 앱을 열 때 그 글 · 받은 시각만 보낸다. 서버는 메모 팝업과 같은 길(`3_memo_popup.js suggestEvent`)로 후보만 만들고 **아무것도 저장하지 않는다**(로그에는 개수만). 방 이름 · 보낸 사람은 오지 않는다.
 
@@ -279,7 +279,7 @@ item = `{ id, src, url, title, from, to, posted, kind, tags, summary, apply_unti
 
 사람이 후보에서 '저장'을 누르면 화면이 그때 메모를 넣고(`POST /api/memo { text: '[카카오톡] …', suggest: false }`) 메모 팝업 저장(`POST /api/memo/:id/save`)과 같은 길로 넣는다. '버리기'는 서버에 아무것도 보내지 않는다.
 
-## 17_news (컨셉 세션, 11-27 사람 B-27) — 있음 (`worker/17_news.js`), 화면은 내 설정 'eTL 새 소식 알림'(`NewsRow.jsx`) · 소식 창(`NewsSheet.jsx`) · 대시보드 알림 줄(`news.js`)
+## 17_news (컨셉 세션, 11-27 사람 B-27) — 있음 (`worker/17_news.js`), 화면은 ☰ 메뉴 → 알림 'eTL 새 소식 알림'(`NewsRow.jsx`, `AlertRows`) · 소식 창(`NewsSheet.jsx`) · 대시보드 알림 줄(`news.js`)
 
 `9_etl.js`가 eTL을 받을 때마다 과제(마감 · 제출 · 성적 · 안 냄) · 공지 · 강의자료를 지난 모습과 견줘 새 소식을 R2(`news/<사용자 번호>/state.json`, 최근 60개)에 적는다. 처음 받을 때는 모습만(소식 없음). DB 표 바꿈 없음. eTL 연결 끊기 · 계정 지우기가 지운다.
 
