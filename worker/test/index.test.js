@@ -291,4 +291,7 @@ test('앱 링크(11-28): assetlinks.json은 wrangler 지문을 싣고, /j/<코�
   assert.equal(res.status, 302);
   assert.equal(res.headers.get('location'), 'https://tachyon.example.invalid/?join=abcd1234');
   assert.equal((await worker.fetch(req('/j/x'), env, makeCtx())).status, 404); // 짧거나 이상한 코드는 그냥 없는 주소
+  const app = await worker.fetch(req('/app'), makeEnv({ GITHUB_REPO: 'team/repo' }), makeCtx());
+  assert.equal(app.headers.get('location'), 'https://github.com/team/repo/releases/download/%EC%95%B1-%EC%8B%9C%ED%97%98%ED%8C%90/tachyon.apk'); // 앱 받기 한 주소
+  assert.match(toml, /"\/app"\]/);
 });

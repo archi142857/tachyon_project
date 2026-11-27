@@ -6,7 +6,7 @@ import { canMorning, inApp, notifyState } from '../native.js';
 
 const CHOICES = [0, 10, 30, 60, 180, 1440];
 const ahead = (m) => (m === 1440 ? '하루 전' : m >= 60 && m % 60 === 0 ? `${m / 60}시간 전` : `${m}분 전`);
-const RELEASES_URL = 'https://github.com/archi142857/tachyon_project/releases'; // 새 앱(tachyon.apk)을 받는 곳(EtlSheet와 같게)
+const RELEASES_URL = '/app'; // 새 앱(tachyon.apk)을 받는 한 주소(EtlSheet와 같게)
 
 export default function RemindRow({ value, onChange, task = false, allDay = false, noDue = false }) {
   const what = task ? '마감' : '시작';
@@ -38,11 +38,11 @@ export default function RemindRow({ value, onChange, task = false, allDay = fals
         <small>
           {inApp() ? (
             <>
-              지금 앱을 삭제하고 새 앱(
+              지금 앱을 삭제하고{' '}
               <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
-                Releases
+                새 앱
               </a>
-              의 tachyon.apk)을 설치하면 알림이 와요.
+              을 설치하면 알림이 와요.
             </>
           ) : (
             '알림은 Tachyon 앱이 깔린 폰에서 와요. 폰에서 앱을 한 번 열면 알림이 잡혀요.'

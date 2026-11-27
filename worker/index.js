@@ -103,6 +103,8 @@ export default {
       // 초대 링크(11-28): 앱이 있으면 폰이 앱으로 열고(위 확인 파일), 없으면 웹 화면 /?join=… 으로
       const join = /^\/j\/([A-Za-z0-9_-]{4,64})\/?$/.exec(url.pathname);
       if (join) return Response.redirect(`${url.origin}/?join=${join[1]}`, 302);
+      // 앱 받기 한 주소(11-28): Releases '앱-시험판'의 최신 APK로. 화면 · 안내 글은 이 주소만 쓴다
+      if (url.pathname === "/app") return Response.redirect(`https://github.com/${env.GITHUB_REPO || "archi142857/tachyon_project"}/releases/download/${encodeURIComponent("앱-시험판")}/tachyon.apk`, 302);
 
       const name = routeFor(url.pathname);
       if (!name) return fail(404, "없는 주소예요");

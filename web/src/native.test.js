@@ -320,9 +320,11 @@ describe('앱 로그인 돌아오기(listenAppLogin)', () => {
 
 describe('초대 앱 링크(11-28, https://…/j/<코드>)', () => {
   it('켜져 있으면 받기 화면으로, 꺼져 있다 켜졌으면 한 번만, 다른 https 주소는 무시', async () => {
-    expect(native.joinCodeOf('https://tachyon.tachyon-project.workers.dev/j/abcd_12')).toBe('abcd_12');
-    expect(native.joinCodeOf('https://x.dev/j/ab')).toBeNull(); // 너무 짧음
-    expect(native.joinCodeOf('tachyon://login?ticket=1')).toBeNull();
+    expect(native.appPathOf('https://tachyon.tachyon-project.workers.dev/j/abcd_12')).toBe('/?join=abcd_12');
+    expect(native.appPathOf('https://x.dev/j/ab')).toBeNull(); // 너무 짧음
+    expect(native.appPathOf('tachyon://login?ticket=1')).toBeNull();
+    expect(native.appPathOf('tachyon://open?s=etl')).toBe('/?open=etl');
+    expect(native.appPathOf('tachyon://open?s=admin')).toBeNull(); // 정한 창만
     let opened;
     const replace = vi.fn();
     const launch = { url: 'https://tachyon.tachyon-project.workers.dev/j/abcd1234' };

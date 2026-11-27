@@ -632,6 +632,15 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     params.delete('gcal');
     window.history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
   }, []);
+  // 폰 웹 '앱에서 연결'(11-28, native.js appIntent → tachyon://open?s=…)로 앱이 열렸으면 그 창을 연다
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const open = params.get('open');
+    if (!['etl', 'calendar'].includes(open)) return;
+    setSheet(open);
+    params.delete('open');
+    window.history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
+  }, []);
   // 개발자 보기 숨은 주소(/?admin, 쪽지 컨셉 261113-0104): 창을 열고 주소에서 뺀다. 개발자가 아니면 창이 한 줄로 알린다
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

@@ -37,11 +37,15 @@ export const GCAL_BACK = 'tachyon:gcal';
 export const MEMO_OPEN = 'tachyon:memo';
 export const MEMO_URL = 'tachyon://memo';
 const LAUNCH_KEY = 'tachyon.launchUsed';
-/** 초대 링크 주소(https://<Tachyon>/j/<코드>)면 코드, 아니면 null — 앱 링크(11-28)로 앱이 받은 주소를 읽는다 */
-export function joinCodeOf(url) {
-  const m = /^https:\/\/[^/]+\/j\/([A-Za-z0-9_-]{4,64})\/?(?:[?#].*)?$/.exec(url || '');
-  return m ? m[1] : null;
+/** 앱이 받은 주소(11-28) → 앱 안에서 갈 곳. 초대 링크 https://<Tachyon>/j/<코드> → /?join=…, 폰 웹의 '앱에서 연결' tachyon://open?s=etl → /?open=etl. 아니면 null */
+export function appPathOf(url) {
+  const j = /^https:\/\/[^/]+\/j\/([A-Za-z0-9_-]{4,64})\/?(?:[?#].*)?$/.exec(url || '');
+  if (j) return `/?join=${j[1]}`;
+  const o = /^tachyon:\/\/open\?s=(etl|calendar)$/.exec(url || '');
+  return o ? `/?open=${o[1]}` : null;
 }
+/** 폰 웹에서 앱의 그 창을 여는 주소. 앱이 없으면 앱 받기(/app)로 */
+export const appIntent = (sheet) => `intent://open?s=${sheet}#Intent;scheme=tachyon;package=com.tachyonproject.app;S.browser_fallback_url=${encodeURIComponent(`${window.location.origin}/app`)};end`;
 const V_KEY = 'tachyon_app_v';
 const ASKED_KEY = 'tachyon_calendar_asked';
 const OWNER_KEY = 'tachyon_calendar_owner'; // 이 폰 캘린더를 올리기로 한 계정 id(폰 권한은 계정이 아니라 앱 것이라)
@@ -119,14 +123,14 @@ export async function gcalInApp() {
 
 /** 브라우저에서 로그인하고 돌아오면(tachyon://login?…) 표를 쿠키로 바꾸러 간다. 구글 캘린더 연결(tachyon://gcal?r=…)도 여기로 온다. 앱이 켜질 때 한 번 부른다. */
 export function listenAppLogin() {
-  // 앱이 꺼져 있다가 초대 링크로 켜졌으면(그때는 appUrlOpen 대신 처음 주소로 온다) 받기 화면으로. 다시 읽혀도 한 번만(주소를 바꾸면 이 함수가 또 돈다)
+  // 앱이 꺼져 있다가 초대 링크 · '앱에서 연결'로 켜졌으면(그때는 appUrlOpen 대신 처음 주소로 온다) 받기 화면으로. 다시 읽혀도 한 번만(주소를 바꾸면 이 함수가 또 돈다)
   plugins()
     .App.getLaunchUrl?.()
     ?.then((r) => {
-      const code = joinCodeOf(r?.url);
-      if (!code || sessionStorage.getItem(LAUNCH_KEY) === r.url) return;
+      const path = appPathOf(r?.url);
+      if (!path || sessionStorage.getItem(LAUNCH_KEY) === r.url) return;
       sessionStorage.setItem(LAUNCH_KEY, r.url);
-      window.location.replace(`/?join=${code}`);
+      window.location.replace(path);
     })
     .catch(() => {});
   plugins().App.addListener('appUrlOpen', ({ url }) => {
@@ -136,8 +140,9 @@ export function listenAppLogin() {
     } catch {
       return; // 다른 앱 · 웹이 연 읽을 수 없는 주소
     }
-    const code = joinCodeOf(url);
-    if (code) return void (window.location.href = `/?join=${code}`); // 초대 링크(https://…/j/<코드>, 11-28 앱 링크)
+    const path = appPathOf(url);
+    if (path) return void (window.location.href = path); // 초대 링크(https://…/j/<코드>, 11-28 앱 링크) · 폰 웹의 '앱에서 연결'
+
     if (to.protocol === 'https:') return; // 그 밖의 웹 주소는 앱에 오지 않는다(매니페스트가 /j/만 받음)
     if (to.host === 'gcal') {
       plugins().Browser.close?.().catch(() => {}); // 안드로이드는 못 닫을 수 있다(앱이 앞으로 오면 됨)
@@ -345,7 +350,7 @@ function sameEvent(e, it) {
 //   리마인드(손으로 켠 일정 · 할 일, 번호 10000~) — '선형대수 · 30분 뒤' / '10:00–11:15 · 25동 207호'
 //   마감 임박(자동, 처음엔 켬, '내 설정'에서 끔) — 리마인드를 안 건 할 일도 마감 3시간 전 한 번. 하루 2번까지 · 23시~일어나는 시각엔 안 울림
 // 알림을 누르면 그 일정 · 할 일이 열리고, 할 일 알림의 단추 끝내기 · 1시간 뒤 · 내일 아침은 앱이 열리며 바로 된다(Dashboard.jsx).
-// ponytail: 단추를 눌러도 앱이 열린다(앱을 안 열고 끝내려면 Kotlin 수신기). 정확한 시각 알람 권한은 새 APK부터(없으면 몇 분 늦을 수 있다)
+// ponytail: 단추를 눌러도 앱이 열린다(앱을 안 열고 끝내려면 Kotlin 수신기). 정확한 시각 알람은 11-28 APK부터 USE_EXACT_ALARM(apply.py 7단계, 그 전 APK는 몇 분 늦을 수 있다)
 const MORNING_KEY = 'tachyon_morning'; // '1'이면 켬
 const DUE_KEY = 'tachyon_due_soon'; // '0'이면 끔(처음엔 켬)
 export const NOTIFY_ASKED_KEY = 'tachyon_notify_asked'; // 마감 알림을 켤지 한 번 물어봄(Dashboard.jsx)

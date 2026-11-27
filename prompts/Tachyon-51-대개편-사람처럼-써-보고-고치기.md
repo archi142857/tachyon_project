@@ -104,3 +104,6 @@
 - **서명 열쇠**: CI는 `assembleDebug` 라 만들 때마다 서명이 달라 앱 링크 지문을 못 박고, 새 APK마다 지우고 다시 깔아야 했다. 업로드 열쇠(RSA 2048, 별칭 tachyon)를 저장소 밖에 만들고, CI는 비밀값 `ANDROID_KEYSTORE_B64` · `ANDROID_KEYSTORE_PASSWORD` 가 있으면 `assembleRelease bundleRelease`(고정 서명 APK + 플레이용 AAB, versionCode = 1000 + 실행 번호), 없으면 지금처럼 debug. 저장소 비밀값은 관리자 권한이 있어야 넣을 수 있어(이 계정은 push 권한만) 관리자에게 부탁했다(소통.md).
 - **플레이 콘솔**: 열쇠로 서명한 AAB를 로컬에서 만들어 두었다. 이 계정 메일에 플레이 개발자 계정 기록이 없어, 계정(등록비 · 본인 확인)은 사람이 정한다.
 - 시험: worker `index.test.js`(assetlinks · /j/ 넘기기 · wrangler 지문), web `native.test.js`(앱 링크 코드 읽기 · 처음 주소 한 번만 · eTL 링크 가로채기).
+- **앱 받기 한 주소 `/app`**: 서버가 Releases '앱-시험판'의 최신 `tachyon.apk`로 넘긴다. 옛 앱 안내(eTL · 알림)의 'Releases의 tachyon.apk'(개발자 말)는 '새 앱' 링크 하나로.
+- **안드로이드 폰 웹의 eTL = '앱에서 한 번에 연결'**: 폰 웹은 토큰 4단계뿐이었다. 단추가 `intent://open?s=etl`(tachyon 주소)로 앱의 eTL 창을 열고, 앱이 없으면 `/app`으로 받는다. 토큰 직접 넣기는 '직접 토큰 넣기' 접기 안으로. 앱은 `tachyon://open?s=etl|calendar`를 받아 `/?open=…`로 그 창을 연다.
+- **정확한 시각 알람(apply.py 7단계)**: 안드로이드 14부터 플러그인이 넣는 SCHEDULE_EXACT_ALARM은 처음에 꺼져 있어 리마인드 · 마감 임박이 몇 분 늦을 수 있었다. 달력 앱이 쓸 수 있는 USE_EXACT_ALARM(자동 허용)과 짧은 떨림용 VIBRATE를 넣었다. 플레이 콘솔에 올릴 때 '정확한 알람' 권한 신고(달력 앱)가 필요하다.

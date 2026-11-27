@@ -359,6 +359,8 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
       ? '로그인 한 번이면 과제, 공지, 강의자료와 eTL 캘린더까지'
       : kind === 'pc'
         ? '북마크 한 번이면 과제, 공지, 강의자료와 eTL 캘린더까지'
+        : kind === 'android-web'
+          ? '앱에서 로그인 한 번이면 과제, 공지, 강의자료와 eTL 캘린더까지'
         : '토큰을 붙여 넣으면 과제, 공지, 강의자료와 eTL 캘린더까지';
   const rowState = (k) => (feedOf(k)?.set ? (feedOf(k).stopped ? 'stopped' : 'on') : null);
   // 쳐 둔 것 · 못 읽은 칸 · 붙여넣기 실패가 있으면 접지 않는다(접으면 쳐 둔 것이 안 보여 말없이 남는다)

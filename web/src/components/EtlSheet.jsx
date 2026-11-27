@@ -10,13 +10,13 @@ import BookmarkletDemo, { useDemoStep } from './BookmarkletDemo.jsx';
 import TokenDemo, { TOKEN_STEPS } from './TokenDemo.jsx';
 import * as api from '../api.js';
 import { ETL_ORIGIN, bookmarklet, giftFrom, maskToken, onEtlLinked, tokenFrom } from '../etlToken.js';
-import { appBrowser, canEtlLogin, etlLogin, inApp, inDesktop, openOutside } from '../native.js';
+import { appBrowser, appIntent, canEtlLogin, etlLogin, inApp, inDesktop, openOutside } from '../native.js';
 import { canSave, saveFiles } from '../saveFiles.js';
 import { hhmm, kst } from '../time.js';
 import Sheet from './Sheet.jsx';
 
 const SETTINGS_URL = `${ETL_ORIGIN}/profile/settings`;
-const RELEASES_URL = 'https://github.com/archi142857/tachyon_project/releases'; // 새 앱(tachyon.apk)을 받는 곳(app/README.md)
+const RELEASES_URL = '/app'; // 새 앱(tachyon.apk)을 받는 한 주소(worker/index.js → Releases 앱-시험판)
 const TAG = { exam: '시험', cancel: '휴강', makeup: '보강' };
 let etlTab = null; // PC 'eTL 열기'로 연 탭 — 북마크가 보낸 것은 이 탭에서 온 것만 받는다(창을 닫았다 다시 열어도 남게 모듈에 둠)
 
@@ -45,7 +45,8 @@ async function readCopied() {
 export function oneTouchKind() {
   if (inApp()) return canEtlLogin() ? 'app' : 'old-app';
   if (inDesktop()) return 'app'; // 데스크톱 앱(desktop/): 로그인 창이 eTL에서 토큰을 만들어 온다
-  return window.matchMedia?.('(pointer: fine)').matches ? 'pc' : null;
+  if (window.matchMedia?.('(pointer: fine)').matches) return 'pc';
+  return /Android/.test(navigator.userAgent) ? 'android-web' : null; // 안드로이드 폰 웹(11-28): 원터치가 되는 앱으로 보낸다(없으면 앱 받기)
 }
 
 function OneTouch({ kind, busy, onGift, auto }) {
@@ -96,14 +97,23 @@ function OneTouch({ kind, busy, onGift, auto }) {
     login();
   }, [kind, auto]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (kind === 'android-web')
+    return (
+      <div className="one-touch">
+        <a className="btn" href={appIntent('etl')}>
+          앱에서 한 번에 연결
+        </a>
+        <p className="hint">Tachyon 앱에서는 eTL에 로그인만 하면 과제, 공지, 강의자료가 연결돼요. 앱이 없으면 앱 파일을 받아요(처음 한 번 ‘출처를 알 수 없는 앱’ 허용). 아래 ‘직접 토큰 넣기’로도 돼요.</p>
+      </div>
+    );
   if (kind === 'old-app')
     return (
       <p className="hint">
-        지금 앱을 삭제하고 새 앱(
+        지금 앱을 삭제하고{' '}
         <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
-          Releases
+          새 앱
         </a>
-        의 tachyon.apk)을 설치하면 eTL에 로그인만 해도 연결돼요. Tachyon 로그인은 다시 해야 해요. 지금 앱에서는 토큰을 직접 넣어 주세요.
+        을 설치하면 eTL에 로그인만 해도 연결돼요. Tachyon 로그인은 다시 해야 해요. 지금 앱에서는 토큰을 직접 넣어 주세요.
       </p>
     );
   return (
@@ -529,7 +539,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
           ) : (
             <>
               {kind && <OneTouch kind={kind} busy={busy} onGift={connectGift} auto={autoOnce} />}
-              <ConnectForm busy={busy} folded={kind === 'app' || kind === 'pc'} tip={!kind} onConnect={(token) => run(() => api.connectEtl(token), resultText)} />
+              <ConnectForm busy={busy} folded={Boolean(kind)} tip={!kind || kind === 'android-web'} onConnect={(token) => run(() => api.connectEtl(token), resultText)} />
             </>
           )}
         </>

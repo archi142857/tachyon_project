@@ -94,3 +94,17 @@ else:
             f"kotlin {{\n    compilerOptions {{ jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_{java[1]} }}\n}}\n")
     app_path.write_text(app, encoding="utf-8")
     print(f"6. app/build.gradle 에 kotlin-android 켬 (jvmTarget {java[1]})")
+
+# 7. 권한(11-28): 정확한 시각 알람 — 리마인드 · 마감 임박이 몇 분 늦지 않게. 안드로이드 14부터 SCHEDULE_EXACT_ALARM(플러그인이 넣음)은
+#    처음에 꺼져 있고, 달력 앱은 USE_EXACT_ALARM(자동 허용, 플레이 정책상 달력 · 알람 앱만)을 쓸 수 있다. VIBRATE = 끝내기 · 옮기기의 짧은 떨림(native.js tick)
+manifest = read(manifest_path)
+missing = [p for p in ["android.permission.USE_EXACT_ALARM", "android.permission.VIBRATE"] if p not in manifest]
+if not missing:
+    print("7. 권한은 이미 들어 있음")
+elif manifest.count("<application") != 1:
+    fail("AndroidManifest.xml 에 <application 이 하나가 아니다")
+else:
+    at = manifest.index("<application")
+    manifest = manifest[:at] + "".join(f'<uses-permission android:name="{p}" />\n    ' for p in missing) + manifest[at:]
+    manifest_path.write_text(manifest, encoding="utf-8")
+    print(f"7. 권한 넣음: {', '.join(missing)}")

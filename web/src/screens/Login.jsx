@@ -12,7 +12,7 @@ const iosHomeApp = () => window.navigator.standalone === true && (/iPhone|iPad/.
 const shutBrowser = () => /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|\bLine\//.test(navigator.userAgent);
 const kakao = () => /KAKAOTALK/.test(navigator.userAgent);
 // 안드로이드 앱으로 초대 링크를 여는 주소(앱 링크 /j/<코드>). 앱이 없으면 back으로
-const appIntent = (code, back) => `intent://${window.location.host}/j/${code}#Intent;scheme=https;package=com.tachyonproject.app;S.browser_fallback_url=${encodeURIComponent(back)};end`;
+const joinIntent = (code, back) => `intent://${window.location.host}/j/${code}#Intent;scheme=https;package=com.tachyonproject.app;S.browser_fallback_url=${encodeURIComponent(back)};end`;
 
 export default function Login({ error, notice, onExample }) {
   const [opening, setOpening] = useState(false); // 앱: 로그인 창을 여는 중. 거듭 누르면 확인 값(PKCE)이 바뀌어 먼저 연 창의 로그인이 실패해서 막는다
@@ -36,7 +36,7 @@ export default function Login({ error, notice, onExample }) {
     // 카톡 + 안드로이드(11-28): Tachyon 앱이 깔려 있으면 로그인 없이 앱의 받기 창으로 바로. 없으면 이 화면으로 돌아온다(web=1 → 다시 안 감)
     if (!kakao() || !/Android/.test(navigator.userAgent) || url.searchParams.has('web')) return;
     url.searchParams.set('web', '1');
-    window.location.href = appIntent(code, url.href);
+    window.location.href = joinIntent(code, url.href);
   }, [shut]);
 
   // 끊겼으면 브라우저 오류 쪽으로 보내지 않는다(아이폰 홈 화면 앱에는 돌아올 단추가 없다)
