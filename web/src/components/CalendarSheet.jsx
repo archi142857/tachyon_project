@@ -62,7 +62,7 @@ export default function CalendarSheet({ onClose }) {
         )}
         {/* 11-27 간소화(사람 "서랍장처럼"): 구독 주소는 한 서랍에. 앱은 위 '이 폰 캘린더에 바로 넣기'가 먼저라 접어 두고, 브라우저는 열어 둔다 */}
         <div className="drawers sheet-drawers">
-          <Drawer title="구독 주소로 보기 (다른 폰 · PC)" open={!app}>
+          <Drawer title="구독 주소로 다른 기기에서 보기" open={!app}>
             {feed && (
               <>
                 <label className="field">
