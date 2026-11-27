@@ -77,9 +77,11 @@ dialog.sheet.front.guide { max-width: 400px; }
 
 /* ── ⑨ 메모 칸 강조(사람 "메모가 좀 더 눈에 띄게") ──
    먹 2px 테두리 + 흰 면. 빈 칸 글은 '적기만 하세요 (예: 내일 3시 팀플)'(컨셉 길잡이 1장과 같은 말).
-   왼쪽에 있던 로고의 입자(띠 + 빨간 점)는 11-19 사람 "왜 있는지 모르겠음 지워줘"로 뺐다(Composer.jsx '메모 N'과 같이). */
+   왼쪽 로고 표시(띠 + 빨간 점)는 11-19에 '메모 N'과 같이 뺐다가 11-27 사람 "타키온 로고가 빠졌더라 그건 다시 넣어줘"로 되살렸다 —
+   이제 ::before 그림이 아니라 로고 그대로(Composer.jsx LogoMark, 아래 .composer-mark). */
 .composer form { border: 2px solid var(--accent); background: var(--card); padding-left: 12px; box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 10%, transparent); }
 .composer input::placeholder { color: var(--text2); }
+.composer .composer-mark { flex: none; display: block; width: auto; height: 12px; }
 
 /* ── ⑩ 로그인 첫 화면(사람 "앱 사용 목적 파악하기 쉽게 만들기") ──
    위에서부터: 로고(높이 40) · 한 줄(`p.lead`, 컨셉 앱_소개_문구.md '메모 한 줄이면 …') · 길잡이 그림 1(`.guide-pic`) · 학교 구글 계정 단추 · 학교 계정 안내.

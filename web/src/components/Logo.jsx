@@ -25,3 +25,22 @@ export default function Logo({ height = 24 }) {
     </svg>
   );
 }
+
+// 로고 표시(띠 + 빨간 점)만 — 글자 없이 꾸밈으로 쓴다(메모 칸 왼쪽, 사람 11-27 "메모 입력하는 곳에 타키온 로고가 빠졌더라 그건 다시 넣어줘").
+// 모양 · 색은 위 Logo와 같다(viewBox를 표시 부분 0~80 × 18~46만큼 자름).
+export function LogoMark({ height = 12, className = 'logo-mark' }) {
+  const id = `logo-mark-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  return (
+    <svg className={className} viewBox="0 18 80 28" height={height} aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="66" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" style={{ stopColor: 'var(--text)', stopOpacity: 0.14 }} />
+          <stop offset="0.6" style={{ stopColor: 'var(--text)', stopOpacity: 0.41 }} />
+          <stop offset="1" style={{ stopColor: 'var(--text)', stopOpacity: 0.75 }} />
+        </linearGradient>
+      </defs>
+      <rect x="0" y="18" width="66" height="28" fill={`url(#${id})`} />
+      <circle cx="66" cy="32" r="14" fill="#ec4227" style={{ fill: 'light-dark(#ec4227, #ff5545)' }} />
+    </svg>
+  );
+}
