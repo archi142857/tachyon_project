@@ -108,7 +108,7 @@ async function saveDeviceEvents(request, env, userId, now = Date.now()) {
   if (!body || !Array.isArray(body.events)) return fail(400, 'JSON 본문이 필요해요: {"events": [...]}');
   const { from, to } = syncWindow(now);
   const range = [kstDate(from.getTime()), kstDate(to.getTime())];
-  const skip = await mirroredCalendars(env, userId, body.events, range);
+  const skip = await mirroredCalendars(env, userId, body.events, range, now);
   const seen = new Set(); // 같은 이름 · 시작이 두 캘린더에(공휴일 캘린더 둘 등) → 하나만
   const inWindow = body.events
     .filter((e) => e && Number.isFinite(e.start) && e.start >= from.getTime() && e.start < to.getTime() && !skip.has(String(e.cal ?? '')))
@@ -169,12 +169,14 @@ async function saveDeviceEvents(request, env, userId, now = Date.now()) {
  * 구글 연동(12_gcal.js)이 이미 받는 구글 캘린더의 폰 사본 → 폰 캘린더 id 모음(통째로 받지 않는다).
  * 11-28 감사: 같은 구글 캘린더가 연동 · 폰 두 길로 와서 한 계정에 693줄이 겹쳤고, 폰이 며칠 안 올리면 구글에서 옮기거나 지운 일정이
  * 폰 사본으로 남았다(362줄). 일정이 3개 넘고 그 가운데 60 % 넘게가 구글 줄과 이름 · 시작이 같은 캘린더를 사본으로 본다.
- * 화면이 캘린더 id(cal)를 안 보내면(옛 앱) 빈 모음 — 그때는 일정마다 겹침만 뺀다(skipTwins)
+ * 화면이 캘린더 id(cal)를 안 보내면(옛 앱) 빈 모음 — 그때는 일정마다 겹침만 뺀다(skipTwins).
+ * 구글 줄이 새것일 때만 뺀다: 연동이 살아 있거나, 11-28부터는 구글 주소(iCal)가 이틀 안에 탈 없이 받아졌을 때도
+ * (사람 "다 적용해" — 주소로 붙인 구글도 폰 사본이 겹쳤다). 주소가 고장 나 구글 줄이 낡았으면 폰 사본을 그대로 받는다
  */
-async function mirroredCalendars(env, userId, list, [from, to]) {
+async function mirroredCalendars(env, userId, list, [from, to], now = Date.now()) {
   const cals = new Map();
   for (const e of list) if (e && e.cal != null) cals.set(String(e.cal), [...(cals.get(String(e.cal)) ?? []), e]);
-  if (!cals.size || !(await isLinked(env, userId))) return new Set();
+  if (!cals.size || !(await googleFresh(env, userId, now))) return new Set();
   const { results } = await env.DB.prepare("SELECT title, start FROM events WHERE user_id = ? AND source = 'google' AND start >= ? AND start < ?").bind(userId, from, to).all();
   const google = new Set(results.map((r) => `${r.title}\n${r.start}`));
   const out = new Set();
@@ -183,6 +185,13 @@ async function mirroredCalendars(env, userId, list, [from, to]) {
     if (evs.length > 3 && same / evs.length > 0.6) out.add(cal);
   }
   return out;
+}
+
+async function googleFresh(env, userId, now) {
+  const feed = await env.DB.prepare("SELECT 1 FROM feeds WHERE user_id = ? AND kind = 'google' AND last_error IS NULL AND last_ok_at >= ?")
+    .bind(userId, kstIso(now - 2 * DAY_MS))
+    .first();
+  return !!feed || isLinked(env, userId);
 }
 
 /**

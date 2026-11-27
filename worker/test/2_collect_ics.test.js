@@ -906,3 +906,22 @@ test('폰 캘린더(11-28 감사): 구글 연동이 받는 구글 캘린더의 �
   const titles = env.DB.sqlite.prepare("SELECT title FROM events WHERE source = 'device' ORDER BY start").all().map((r) => r.title);
   assert.deepEqual(titles, ['예시 폰에만', '예시 공휴일']);
 });
+
+test('폰 캘린더(11-28 다 적용해): 구글을 주소(iCal)로 붙였어도 이틀 안에 탈 없이 받았으면 그 사본 캘린더를 빼고, 주소가 고장이면 받는다', async () => {
+  const { env, user } = await setup();
+  const at = (iso) => Date.parse(iso);
+  const send = async (events) => (await handle(req('/api/feeds/device', { method: 'POST', body: JSON.stringify({ events }) }), env, makeCtx(), user)).json();
+  const google = env.DB.sqlite.prepare("INSERT INTO events (user_id, title, start, source, ext_id) VALUES (?, ?, ?, 'google', ?)");
+  for (let d = 10; d <= 14; d++) google.run(user.id, `예시 구글 ${d}`, `2026-11-${d}T09:00:00+09:00`, `g${d}`);
+  const feed = env.DB.sqlite.prepare("INSERT INTO feeds (user_id, kind, url, last_ok_at, last_error) VALUES (?, 'google', 'x', ?, ?)");
+  const okAt = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19) + '+09:00';
+  feed.run(user.id, okAt, null);
+  const mirror = [10, 11, 12, 13].map((d) => ({ id: `m${d}`, cal: '3', title: `예시 구글 ${d}`, start: at(`2026-11-${d}T00:00:00Z`) }));
+  const mine = { id: 'x1', cal: '9', title: '예시 폰에만', start: at('2026-11-20T03:00:00Z') };
+  assert.equal((await send([...mirror, mine])).count, 1);
+  env.DB.sqlite.prepare("UPDATE feeds SET last_error = '주소가 바뀌었어요' WHERE user_id = ?").run(user.id);
+  // 고장 난 주소: 캘린더째 빼지 않는다(겹치는 줄 하나하나는 그대로 겹침 정리가 맡는다)
+  assert.ok((await send([...mirror, mine, { id: 'm-new', cal: '3', title: '예시 구글에 아직 없음', start: at('2026-11-21T03:00:00Z') }])).count >= 2);
+  const titles = env.DB.sqlite.prepare("SELECT title FROM events WHERE source = 'device' ORDER BY start").all().map((r) => r.title);
+  assert.ok(titles.includes('예시 구글에 아직 없음'));
+});
