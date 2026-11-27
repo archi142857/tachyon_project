@@ -448,7 +448,7 @@ dialog .snackbar { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
 
 /* ── ⑤ 정면 창(사람 "일정 넣을 때 정면에 뙇 나오게", "클릭했을 때 바로 뜨는거 좋다") ──
    일정 넣기 · 고치기 창(Sheet)과 메모 즉시 확인(MemoPopup)을 폰에서도 화면 가운데에 띄우고 뒤는 막 + 흐림(4px).
-   뜨는 데 120ms(--dur-in × 0.6, 자리 옮김 없이 살짝 커지기만), 동작 줄이기면 바로. 폰에서 글 칸에 초점이 가면 창을 위로 올려 글자판에 안 가리게. */
+   뜨는 데 120ms(--dur-in × 0.6, 자리 옮김 없이 살짝 커지기만), 동작 줄이기면 바로. 폰에서 글자판이 뜨는 칸에 처음 초점이 가면 창을 위로 올려 글자판에 안 가리게(`.lifted`). */
 @keyframes front-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes front-pop { from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); } to { opacity: 1; transform: translate(-50%, -50%); } }
 /* Sheet: `<dialog class="sheet front">` — 지금은 폰에서 아래에 붙는다(margin: auto auto 0) */
@@ -461,9 +461,11 @@ dialog.sheet.front .sheet-head h2 { font-size: 20px; line-height: 28px; }
 .popup.front .popup-title { font-size: 20px; line-height: 28px; }
 .popup-scrim { position: fixed; inset: 0; z-index: 29; background: var(--scrim); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 dialog.sheet.front::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+/* 11-28 고침(화면 11-13 13:32 부탁): 올리는 때는 `:has(.input:focus)`가 아니라 `.lifted`(web/src/lift.js)다. 글자판이 뜨는 칸(글 · 숫자)에
+   처음 초점이 갈 때만 붙고 창이 열린 동안 그대로 둔다. 날짜 · 시각 칸은 안 올린다(올리면 처음 누를 때 고르기 창이 안 떴다, 사람 11-13 13:20). */
 @media (max-width: 599px) {
-  .popup.front:has(.input:focus) { top: 16px; transform: translateX(-50%); animation: none; }
-  dialog.sheet.front:has(.input:focus) { margin: 16px auto auto; }
+  .popup.front.lifted { top: calc(16px + env(safe-area-inset-top)); transform: translateX(-50%); animation: none; }
+  dialog.sheet.front.lifted { margin: calc(16px + env(safe-area-inset-top)) auto auto; } /* 노치 · 상태 줄 밑으로 */
 }
 
 /* ── ⑥ 마감 선형(사람 "마감 시간 선형으로 보이게") ──
@@ -536,3 +538,17 @@ dialog.sheet.front.guide { max-width: 400px; }
 }
 .login p.lead { font-size: 17px; line-height: 26px; color: var(--text); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { dialog.sheet.front, .popup.front { animation: none; } }
+
+/* ════ 11-28 여섯째 묶음: 메뉴 · 창 서랍 다듬기 (화면 11-27 19:10 쪽지 → 사람이 시안 B '서랍'을 고름, 11-28) ════
+   menu1127.css(화면) 위에 얹는 값이다. 화면이 menu1127.css 끝에 그대로 붙이면 된다. 테마 값만 쓴다.
+   ① 서랍 꺾쇠는 오른쪽 그대로 두고 방향만 바꾼다: 닫힘 ▾(아래로 빼는 서랍) → 열림 ▴. 오른쪽 ›는 '다른 창으로 간다'로 읽혀서
+      서랍(그 자리에서 펼침)과 헷갈렸다. 창 안 서랍(AI 앱 · 새 테마 가져오기 · TT Wizard 더 보기 · 구독 주소)도 같은 규칙이라 같이 바뀐다.
+   ② 다른 창을 여는 줄(캘린더와 학과 · eTL · TT Wizard · 구글 캘린더 · AI 앱 · 테마 · 배치 바꾸기 · 사용법 · 의견 · 계정 삭제)은 끝에 옅은 ›.
+      바로 하는 줄(로그아웃 · 예시 끝내기 · 홈 화면에 추가)에는 `className="act"`를 붙여 ›를 뺀다. 상태 꼬리표('1개 연결됨')는 › 앞에 그대로.
+   ③ 서랍 안 줄 사이 1px 선을 뺀다. 묶음은 왼쪽 줄기 하나로 보이고, 줄기는 조금 진하게(글자색 16%) — 바우하우스 · 뉴모피즘에서 거의 안 보였다. */
+.drawer > summary::after { transform: rotate(45deg); margin-top: -4px; }
+.drawer[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.drawer-body { border-left-color: color-mix(in srgb, var(--text) 16%, transparent); }
+.drawer-body > .menu-list button { border-top: 0; }
+.drawers .menu-list button:not(.act) { position: relative; padding-right: 28px; }
+.drawers .menu-list button:not(.act)::after { content: ''; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; border-top: 1.5px solid var(--text3); border-right: 1.5px solid var(--text3); transform: translateY(-50%) rotate(45deg); pointer-events: none; }
