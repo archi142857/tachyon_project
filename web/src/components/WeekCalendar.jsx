@@ -414,21 +414,27 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
         {days.map((day, i) => {
           const d = dens[i];
           const p = kst(day);
+          const hol = holidayOf(dateInput(day));
           return (
             <button
               key={day.toISOString()}
               type="button"
               inert={off(i)}
               className={`cal-day${i === todayIdx ? ' today' : ''}${weekend(day)}`}
-              aria-label={`${i === todayIdx ? '오늘, ' : ''}${dayName(day)}${holidayOf(dateInput(day)) ? `, ${holidayOf(dateInput(day))}` : ''}${used(d) ? `, ${hoursText(used(d))}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}. 이 날 하루 보기`}
+              aria-label={`${i === todayIdx ? '오늘, ' : ''}${dayName(day)}${hol ? `, ${hol}` : ''}${used(d) ? `, ${hoursText(used(d))}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}. 이 날 하루 보기`}
               onClick={() => onDay?.(day)}
             >
-              <span className="wd" title={holidayOf(dateInput(day))}>{WEEKDAYS[p.wd]}</span>
+              <span className="wd" title={hol}>{WEEKDAYS[p.wd]}</span>
               <span className="dn-ring">
                 <DensityRing day={d} size={36} />
                 <span className="dn num">{p.d}</span>
               </span>
-              <span className="dh num">{used(d) ? hoursText(used(d)) : ''}</span>{/* 앱의 다른 곳과 같은 '40분' · '1.5시간'(이름에도 같은 글자) */}
+              {/* 11-28 친절 점검 18: 빨간 날의 이름도 머리에(전엔 화면 읽기 · 마우스 올림에만). 좁으면 말줄임 */}
+              <span className={`dh num${hol ? ' has-hol' : ''}`}>
+                {hol && <span className="dh-hol">{hol}</span>}
+                {hol && used(d) ? ' · ' : ''}
+                {used(d) ? hoursText(used(d)) : ''}
+              </span>{/* 앱의 다른 곳과 같은 '40분' · '1.5시간'(이름에도 같은 글자) */}
             </button>
           );
         })}

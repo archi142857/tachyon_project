@@ -99,7 +99,12 @@ export default function MeetGrid({ slots, known, paint, picked, now = new Date()
       {times.map((t) => (
         <div key={t} className="mg-row">
           <span className="mg-time num" aria-hidden="true">
-            {t.endsWith(':00') ? t.replace(/^0/, '') : ''}
+            {t.endsWith(':00') && (
+              <>
+                {t.slice(0, 2).replace(/^0/, '')}
+                <span className="mg-min">:00</span>{/* 폰은 30 px 열이라 '10:00'이 두 줄로 쪼개져 시만(11-28 재확인) */}
+              </>
+            )}
           </span>
           {dates.map((d) => {
             const s = byStart.get(`${d}T${t}:00+09:00`);

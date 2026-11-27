@@ -127,6 +127,9 @@ describe('예시 팝업 흉내(서버 없을 때만, 서버와 같은 모양)', 
     expect(examplePopup('12/2까지 장학금 서류 제출', now)).toMatchObject({ kind: 'task', date: '2026-12-02', title: '장학금 서류 제출' }); // 11-28 날짜 'M/D'
     expect(examplePopup('12월 5일 3시 동아리 공연', now)).toMatchObject({ date: '2026-12-05', time: '15:00' });
     expect(examplePopup('1/3 가족 여행', now)).toMatchObject({ date: '2027-01-03' }); // 지난 날이면 내년
+    expect(examplePopup('오늘 기분 좋음', now)).toBeNull(); // 11-28 날짜 낱말만 있는 일기 · 생각은 묻지 않는다
+    expect(examplePopup('내일 너무 피곤하다', now)).toBeNull();
+    expect(examplePopup('내일 동아리 회식', now)).toMatchObject({ date: '2026-11-10', title: '동아리 회식' }); // '…음/다'로 끝나지 않으면 그대로
   });
 
   it('시각 뒤 조사 · 시간 범위 · 저녁/밤(서버 3_memo_popup.js와 같게)', () => {

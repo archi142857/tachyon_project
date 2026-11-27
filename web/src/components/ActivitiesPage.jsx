@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as api from '../api.js';
 import { applyEnd, collegeOf, deadlineText, eventFor, fitFor, freeAt, loadPrefs, matchesInterest, parseWords, periodText, savePrefs, taskFor, toggle, view, whenText } from '../activities.js';
 import { PLAN_DAYS } from '../density.js';
-import { addDays, dayStart, dayStartKst, daysUntil, hhmm, isDateOnly, kst } from '../time.js';
+import { addDays, dayStart, dayStartKst, daysUntil, dueAt, hhmm, isDateOnly, kst, shortDate } from '../time.js';
 
 const TABS = [
   ['all', '전체'],
@@ -222,13 +222,16 @@ export default function ActivitiesPage({ events = [], tasks = [], eventsReady = 
       () => (markAdded(id, what, false), onChanged?.(what === 'task' ? 'tasks' : 'events')),
       (err) => onSnack?.(err.message || '되돌리지 못했어요. 잠시 후 다시 시도해 주세요'),
     );
+  // 알림 한 줄에 다 보이게 긴 공고 제목은 줄인다(11-28 친절 점검 16)
+  const cut = (t) => (t.length > 20 ? `${t.slice(0, 19)}…` : t);
   // 응답 전에 먼저 막는다(두 번 눌러 할 일 · 일정이 둘 생기지 않게). 못 넣으면 다시 누를 수 있게
   async function addTask(item) {
     markAdded(item.id, 'task', 'busy');
     try {
-      const { task } = await api.createTask(taskFor(item));
+      const body = taskFor(item);
+      const { task } = await api.createTask(body);
       markAdded(item.id, 'task', true);
-      onSnack?.(`‘${item.title}’ 신청 마감을 할 일에 넣었어요`, undoAdd(item.id, 'task', () => api.deleteTask(task.id)));
+      onSnack?.(`‘${cut(item.title)}’ 신청을 할 일에 넣었어요 · ${shortDate(dueAt(body.due))} 마감`, undoAdd(item.id, 'task', () => api.deleteTask(task.id)));
       onChanged?.('tasks');
     } catch (err) {
       markAdded(item.id, 'task', false);
@@ -240,7 +243,7 @@ export default function ActivitiesPage({ events = [], tasks = [], eventsReady = 
     try {
       const { event } = await api.createEvent(eventFor(item));
       markAdded(item.id, 'event', true);
-      onSnack?.(`‘${item.title}’ 행사를 일정에 넣었어요`, undoAdd(item.id, 'event', () => api.deleteEvent(event.id)));
+      onSnack?.(`‘${cut(item.title)}’ 행사를 일정에 넣었어요`, undoAdd(item.id, 'event', () => api.deleteEvent(event.id)));
       onChanged?.('events');
     } catch (err) {
       markAdded(item.id, 'event', false);
@@ -354,7 +357,7 @@ export default function ActivitiesPage({ events = [], tasks = [], eventsReady = 
               onStar={() => save(toggle(prefs, 'star', item.id))}
               onHide={() => {
                 save(toggle(prefs, 'hide', item.id));
-                onSnack?.('숨겼어요. ‘숨긴 것’에서 되돌릴 수 있어요', () => unhide(item.id)); // 둘째 = [되돌리기]
+                onSnack?.('숨겼어요. 목록 맨 아래 ‘숨긴 것’에 있어요', () => unhide(item.id)); // 둘째 = [되돌리기]
               }}
               onTask={() => addTask(item)}
               onEvent={() => addEvent(item)}

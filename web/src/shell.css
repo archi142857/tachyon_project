@@ -91,6 +91,7 @@ label.tidy-row { cursor: pointer; } /* 체크 줄만(마감 고르기 · 정리 
 .tidy-from { font-size: 13px; line-height: 18px; color: var(--text2); overflow-wrap: anywhere; }
 .tidy-to { font-size: 15px; line-height: 21px; color: var(--text); }
 .layout-tools .layout-pick { margin-right: 8px; }
+.layout-how { margin-right: 8px; font-size: 13px; color: var(--text2); white-space: nowrap; }
 @media not (min-width: 1200px) {
   .only-1200 { display: none !important; } /* 배치 넷은 1200px부터(900~1199는 어느 배치든 2 × 2) */
 }

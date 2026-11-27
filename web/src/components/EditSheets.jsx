@@ -131,8 +131,10 @@ function whenText(event) {
   if (isAllDay(event)) return `${dayText(event.start)}${oneDay ? '' : ` ~ ${dayText(last)}`} · 하루 종일`;
   return oneDay ? popupTime(event.start, event.end) : `${dayText(event.start)} ${hhmm(event.start)} ~ ${dayText(end)} ${hhmm(end)}`;
 }
-export function EventInfoSheet({ event, leg, campus, events, onEdit, onClose }) {
+// onDelete = 직접 넣은 일정만(지운 뒤 되돌리기가 있다): 정보 창에서 바로 한 번에 지운다(11-28 재확인: 내 일정 하나 지우는 데 세 번 눌렀다)
+export function EventInfoSheet({ event, leg, campus, events, onEdit, onDelete, onClose }) {
   const when = whenText(event);
+  const { busy, error, run } = useRun();
   return (
     <Sheet title="일정 정보" onClose={onClose} front>
       <p className="info-title">{event.title}</p>
@@ -148,7 +150,13 @@ export function EventInfoSheet({ event, leg, campus, events, onEdit, onClose }) 
         </dd>
       </dl>
       <RouteInfo event={event} leg={leg} campus={campus} events={events} />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="sheet-actions">
+        {onDelete && <DeleteButton busy={busy} once onDelete={() => run('delete', onDelete)} />}
         <button type="button" className="btn" data-autofocus onClick={onEdit}>
           고치기
         </button>

@@ -241,3 +241,11 @@ html .month-grid .mcell > :is(.mline, .mmore, .mhol, .mtop) { flex-shrink: 0; }
   html:not([data-theme^='입자']) .month-grid .mcell.roomy > .mline:not(.mbar, .mgap) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 13px; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 }
 .btn-text.nowrap { white-space: nowrap; } /* '한 번 더 누르면 모두 삭제'가 두 줄로 쪼개지지 않게(메모 머리 줄) */
+@media (max-width: 599.98px) { .mg-time .mg-min { display: none; } .mg-time { white-space: nowrap; } }
+
+/* 주간 머리 빨간 날 이름(11-28 친절 점검 18): 좁은 7일 칸에서도 한 줄, 넘치면 말줄임 */
+html .cal.wk .cal-days .dh.has-hol { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html .cal.wk .cal-days .dh-hol { color: var(--cal-sun, var(--text2)); }
+
+/* 배치 바꾸는 동안 카드 머리 단추는 숨긴다(11-28: 오른쪽 위 손잡이가 '모두 삭제'를 덮어 '모두 삭…'). 자리는 그대로 두어 들어가고 나올 때 줄이 흔들리지 않게 */
+.today-grid.editing .tasks-head > :is(button, .btn-text) { visibility: hidden; }

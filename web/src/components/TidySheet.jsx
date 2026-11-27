@@ -42,6 +42,9 @@ export default function TidySheet({ onClose, onDone }) {
 
   const plan = res?.plan;
   const rows = plan ? plan.memos.length + plan.tasks.length : 0;
+  // 그냥 메모로 둘 줄은 접어 둔다(11-28 친절 점검 6: 바뀌는 것 없는 줄이 할 일 줄 사이에 섞여 길었다). 그것뿐이면 펼쳐서
+  const isNote = (m) => !m.task && m.answered !== false;
+  const notes = plan ? plan.memos.filter(isNote) : [];
   const usable = plan ? rows - plan.memos.filter((m) => m.answered === false).length : 0; // AI가 못 읽은 메모는 넣어도 그대로라(서버가 뺀다) 고르지 않는다
   const toggle = (key) =>
     setSkip((s) => {
@@ -96,9 +99,9 @@ export default function TidySheet({ onClose, onDone }) {
       {res && (
         <>
           {usable > 0 && <p className="hint">할 일은 언제까지 할지 고르고, 넣고 싶지 않은 줄은 ‘빼기’를 골라요. 뺀 메모는 메모에 그대로 남아요.</p>}
-          {rows > 0 && (
+          {rows > notes.length && (
             <ul className="tidy-list">
-              {plan.memos.map((m) => (
+              {plan.memos.filter((m) => !isNote(m)).map((m) => (
                 <li key={`m${m.id}`}>
                   {m.task ? (
                     <div className="tidy-row">
@@ -136,15 +139,7 @@ export default function TidySheet({ onClose, onDone }) {
                         <span className="tidy-to">이번에는 정리하지 못했어요. 밤사이 다시 정리해 둘게요</span>
                       </span>
                     </div>
-                  ) : (
-                  <label className="tidy-row">
-                    <input type="checkbox" checked={!skip.has(`m${m.id}`)} onChange={() => toggle(`m${m.id}`)} />
-                    <span className="tidy-text">
-                      <span className="tidy-from">‘{m.text}’</span>
-                      <span className="tidy-to">그냥 메모로 둬요</span>
-                    </span>
-                  </label>
-                  )}
+                  ) : null}
                 </li>
               ))}
               {plan.tasks.map((t) => (
@@ -159,6 +154,24 @@ export default function TidySheet({ onClose, onDone }) {
                 </li>
               ))}
             </ul>
+          )}
+          {notes.length > 0 && (
+            <details className="task-old tidy-notes" open={rows === notes.length || undefined}>
+              <summary>그냥 메모로 둘 메모 {notes.length}개</summary>
+              <ul className="tidy-list">
+                {notes.map((m) => (
+                  <li key={`m${m.id}`}>
+                    <label className="tidy-row">
+                      <input type="checkbox" checked={!skip.has(`m${m.id}`)} onChange={() => toggle(`m${m.id}`)} />
+                      <span className="tidy-text">
+                        <span className="tidy-from">‘{m.text}’</span>
+                        <span className="tidy-to">그냥 메모로 둬요</span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           <div className="sheet-actions">
             {usable > 0 && (

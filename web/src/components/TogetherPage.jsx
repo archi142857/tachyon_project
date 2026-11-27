@@ -7,6 +7,7 @@ import { BACK } from '../native.js';
 import { addDays, dateInput, dayStart, dayStartKst, hhmm, shortDate } from '../time.js';
 import { bestTimes } from '../meet.js';
 import MeetGrid from './MeetGrid.jsx';
+import { TwoStep } from './TwoStep.jsx';
 
 // 누른 단추가 숨거나 사라져 초점이 빠졌는지(폰 너비에서 목록이 숨을 때 · 패널이 바뀔 때) — 그때만 새 화면으로 초점을 옮긴다
 const focusLost = () => {
@@ -20,40 +21,6 @@ const minutesOf = (t) => {
   return h * 60 + m;
 };
 const timeOf = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-
-// 두 번 눌러야 하는 단추(끊기·나가기·지우기). 한 번 누른 상태는 8초 뒤 · 다른 곳으로 가면 풀리고,
-// 더블클릭 · 두 번 톡은 한 번으로 친다(DeleteAccount와 같게). 보내는 동안은 막는다. name = 누구 것인지(화면 읽기에 '끊기: 이름')
-export function TwoStep({ label, sure, onGo, name, className = 'btn-text danger' }) {
-  const [armed, setArmed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const armedAt = useRef(0);
-  useEffect(() => {
-    if (!armed) return undefined;
-    const t = setTimeout(() => setArmed(false), 8000);
-    return () => clearTimeout(t);
-  }, [armed]);
-  async function click() {
-    if (!armed) {
-      armedAt.current = Date.now();
-      setArmed(true);
-      return;
-    }
-    if (Date.now() - armedAt.current < 700) return;
-    setArmed(false);
-    setBusy(true);
-    try {
-      await onGo();
-    } finally {
-      setBusy(false);
-    }
-  }
-  const text = armed ? sure : label;
-  return (
-    <button type="button" className={armed && !className.includes('danger') ? `${className} danger` : className} disabled={busy} aria-label={name ? `${text}: ${name}` : undefined} onClick={click} onBlur={() => setArmed(false)} onKeyDown={(e) => e.repeat && e.preventDefault()}>
-      {text}
-    </button>
-  );
-}
 
 // 초대 링크 한 칸: 복사·보내기(폰은 공유 창). 예시 링크는 받을 수 없어 보내지 않는다
 function InviteLink({ link, what }) {

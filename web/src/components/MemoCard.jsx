@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { dayLabel, hhmm } from '../time.js';
 import Sheet from './Sheet.jsx';
-import { TwoStep } from './TogetherPage.jsx';
+import { TwoStep } from './TwoStep.jsx';
 
 const FINE = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches; // 마우스 컴퓨터만 창을 열자마자 글 칸에 초점(폰은 글자판이 화면을 덮는다)
 

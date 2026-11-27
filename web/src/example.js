@@ -175,6 +175,8 @@ export function examplePopup(text, now = new Date()) {
     place = m[0];
     rest = rest.replace(m[0], ' ');
   }
+  // 날짜 낱말만 있고 시각 · 장소 없이 '…음' · '…다'로 끝나면 일기 · 생각(11-28 친절 점검 19: '오늘 기분 좋음'이 종일 일정으로 뜰 뻔했다)
+  if (time === '?' && place === '?' && /(음|다)$/.test(rest.trim()) && !looksLikeTodo(text)) return null;
   // 일정 전에 할 일(11-14, 서버는 AI의 prep): '… 전에 A, B' → A·B. ponytail: 예시에서는 쉼표·'랑'·'하고'로만 나눈다
   let prep = [];
   if ((m = rest.match(/^(.*?)[,，]?\s*(?:그\s*)?전에\s+(.+)$/))) {

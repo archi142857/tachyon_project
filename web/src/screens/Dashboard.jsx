@@ -820,14 +820,15 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     };
   }, [rank.tasks, planEvents, got.plan, got.rank]);
   const plan = useMemo(
-    () => (daily?.days?.length ? fromServerPlan(daily, openTasks) : planDensity({ events: planEvents, tasks: openTasks, now })),
+    () => (daily?.days?.length ? fromServerPlan(daily, openTasks) : planDensity({ events: dropDeadlineTwins(planEvents, openTasks), tasks: openTasks, now })), // 달력에서 뺀 마감 쌍둥이는 시간에도 안 센다(11-28 재확인)
     [daily, planEvents, openTasks, now],
   );
   const densityOf = useMemo(() => {
     const byKey = new Map(plan.map((d) => [d.key, d]));
     const start = dayStart(now).getTime();
-    return (date) => byKey.get(dateKey(date)) || eventOnlyDay(allEvents, date, new Date(date).getTime() < start);
-  }, [plan, allEvents, now]);
+    const shown = dropDeadlineTwins(allEvents, openTasks);
+    return (date) => byKey.get(dateKey(date)) || eventOnlyDay(shown, date, new Date(date).getTime() < start);
+  }, [plan, allEvents, openTasks, now]);
 
   const closeSnack = useCallback(() => setSnack(null), []);
   // 되돌리기가 안 되면 다시 받고 말한다(조용히 넘어가거나 오류 자동 보고로 새지 않게). 4xx는 서버가 까닭을 말한다(다른 기기에서 지움 등 — 다시 해도 안 됨)
@@ -853,7 +854,10 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       setMemos((m) => m.map((x) => (x.id === temp.id ? memo : x)));
       // 앞 팝업이 아직 떠 있으면(작은 창 · 가운데 창에 둔 채 또 보냄) 덮거나 닫지 않는다 — 뒤 메모는 메모로 남는다.
       // 답이 온 지금 떠 있는지를 본다(기다리는 사이 앞 팝업을 저장하거나 닫았으면 뒤 팝업을 띄운다)
-      const show = found && !popupNow.current;
+      // 마감 · 때 말이 하나도 없는 할 일('장학금 서류 내기')은 큰 창 대신 아래 한 줄로 묻는다(11-28 친절 점검 5: 쓸 때마다 창이 떠 거슬렸다).
+      // 놓쳐도 메모는 남고 밤 정리가 다시 읽는다
+      const quiet = found?.kind === 'task' && found.date === '?' && found.time === '?' && !found.plan;
+      const show = found && !quiet && !popupNow.current;
       // Tachyon 창이 안 보이면(다른 탭 · 최소화 · 다른 앱에 가림) 화면 가운데 새 창에(11-20), 그게 막히면 작은 창을 키워 그 안에(11-19).
       // 보이면 지금처럼 이 창에. 둘 다 못 하면(AI 답이 늦어 손 누름 허락이 지남) 이 창에 두고 작은 창에 '창 띄우기'
       if (show) {
@@ -867,7 +871,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       // 할 일로 넣기는 팝업 저장과 같은 길(ext_id 'memo:<id>' + 메모 handled = 1)이라 밤 정리가 같은 할 일을 또 만들지 않는다.
       // AI가 못 읽은 것을 사람이 할 일로 정했으니 edited, 이름은 직접 넣기(POST /api/tasks)처럼 200자까지.
       // 떠 있는 창 때문에 못 띄운 것(found): 할 일이면 AI가 읽은 이름 · 마감 그대로(suggested = 읽은 것), 일정이면 할 일로 바꾸지 않고 까닭만
-      if (!show && page !== 'memo') {
+      if (!show && (page !== 'memo' || quiet)) {
         const read = found?.kind === 'task' && found.title !== '?';
         const offer = found || offerLeft(now);
         if (!found && offer) countOffer(now, false);
@@ -877,7 +881,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             : !offer
               ? { text: '메모로 남겼어요' }
               : {
-                  text: found ? '떠 있는 창이 있어 메모로 남겼어요' : '메모로 남겼어요',
+                  text: found && !quiet ? '떠 있는 창이 있어 메모로 남겼어요' : '메모로 남겼어요',
                   actionLabel: '할 일로 넣기',
                   onAction: () => {
                     countOffer(now, true);
@@ -1435,11 +1439,13 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           : !hintOff && got.plan && conn.gcal && conn.feeds && conn.etl && !conn.gcal.linked && !conn.etl.connected && !conn.feeds.some((f) => f.set) && !planEvents.some((e) => e.source !== 'memo')
             ? { text: '아직 연결한 캘린더가 없어요', actions: [['eTL 연결', () => setSheet('etl')], ['구글 캘린더 연결', () => setSheet('calendar')]] }
             : null;
-  const feedsOn = conn?.feeds?.filter((f) => f.set).length || 0;
+  // 구글 캘린더 주소로 붙인 것은 '구글 캘린더' 줄에, 나머지(애플 · 네이버 · eTL 주소)는 '애플 · 네이버 캘린더 · 학과' 줄에 센다(11-28 재확인: 구글 주소가 애플 줄의 '1개 연결됨'으로 보이고 구글 줄은 비었다)
+  const other = conn?.feeds?.filter((f) => f.set && f.kind !== 'google') || [];
+  const gFeed = conn?.feeds?.find((f) => f.set && f.kind === 'google');
   const menuState = {
-    feeds: deadFeed ? '끊김' : feedsOn ? `${feedsOn}개 연결됨` : '',
+    feeds: other.some((f) => f.stopped) ? '끊김' : other.length ? `${other.length}개 연결됨` : '',
     etl: conn?.etl?.dead ? '끊김' : conn?.etl?.connected ? '연결됨' : '',
-    gcal: conn?.gcal?.linked ? (gcalDead ? '끊김' : '연결됨') : '',
+    gcal: conn?.gcal?.linked ? (gcalDead ? '끊김' : '연결됨') : gFeed ? (gFeed.stopped ? '끊김' : '주소로 연결됨') : '',
   };
 
   const themeName = useThemeName();
@@ -1695,6 +1701,10 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           {/* 11-27 간소화: '배치 바꾸기'는 자주 누르지 않아 메뉴 '화면' 서랍으로 옮겼다. 바꾸는 동안의 도구(배치 · 기본 배치로 · 완료)만 여기 */}
           {page === 'today' && arranging && (
             <span className="layout-tools only-wide">
+              {/* 11-28 친절 점검 17: 어떻게 옮기는지 화면에도 짧게(전에는 화면 읽기 프로그램만 들었다) */}
+              <span className="layout-how" aria-hidden="true">
+                칸을 끌어 서로 바꿔요
+              </span>
               <span className="layout-pick only-1200" role="group" aria-label="배치">
                 {LAYOUTS.map(([k, label]) => (
                   <button key={k} type="button" className={k} aria-pressed={todayLayout.layout === k} aria-label={label} title={label} onClick={() => saveLayout({ layout: k, order: DEFAULT_ORDER[k] })}>
@@ -1705,7 +1715,15 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
                   </button>
                 ))}
               </span>
-              <button type="button" className="btn-text quiet" onClick={() => saveLayout(FIRST)}>
+              <button
+                type="button"
+                className="btn-text quiet"
+                onClick={() => {
+                  const before = todayLayout;
+                  saveLayout(FIRST);
+                  setSnack({ text: '기본 배치로 돌렸어요', actionLabel: '되돌리기', onAction: () => saveLayout(before) });
+                }}
+              >
                 기본 배치로
               </button>
               <button type="button" className="btn-text" onClick={() => setArranging(false)}>
@@ -2097,6 +2115,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           events={allEvents}
           onClose={() => setSheet(null)}
           onEdit={() => setSheet({ event: sheet.event, edit: true })}
+          onDelete={sheet.event.source === 'memo' && !sheet.event.edited ? () => deleteEvent(sheet.event) : undefined}
         />
       )}
       {sheet?.event && sheet.edit && (

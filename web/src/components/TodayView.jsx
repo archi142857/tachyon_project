@@ -128,11 +128,14 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
             <div key={i} className="hline" style={{ top: `calc(var(--hour) * ${i + 1})` }} aria-hidden="true" />
           ))}
           <div className="hours" aria-hidden="true">
-            {Array.from({ length: last - first }, (_, i) => (
-              <span key={i} className="num" style={{ top: i === 0 ? '2px' : `calc(var(--hour) * ${i} - 8px)` }}>
-                {first + i}
-              </span>
-            ))}
+            {/* 지금 시각 글자(05:25)와 겹치는 시 글자는 뺀다(11-28 친절 점검: '5'가 반쯤 가려 보였다, 구글 캘린더와 같게) */}
+            {Array.from({ length: last - first }, (_, i) =>
+              Math.abs(nowMin - (first + i) * 60) < 30 ? null : (
+                <span key={i} className="num" style={{ top: i === 0 ? '2px' : `calc(var(--hour) * ${i} - 8px)` }}>
+                  {first + i}
+                </span>
+              ),
+            )}
           </div>
           <div className="col">
             {layoutDay(busy.map((b) => b.ev), SHORT * 60000).map(({ ev, col, cols }) => {

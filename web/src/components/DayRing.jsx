@@ -211,8 +211,10 @@ function ParticleRing({ arcs, nowMin, sel, onPick, loose = [], children }) {
 
 // arcs = [{ key, from, to, kind }] (분, kind = timetable | ics | memo | slot), loose = 정리 안 된 메모를 적은 분들
 // 그림 테마(태양계 · 오선지 · 뉴모피즘, 사람 11-13 02:47)는 그 테마의 고리(components/art)를 쓴다.
-export default function DayRing(props) {
+export default function DayRing({ loose = [], ...rest }) {
   const theme = useThemeName();
+  // 방금 적은 메모 점은 지금 시각 글자를 덮는다('●24') → 지금에서 30분 안의 점은 그리지 않는다(11-28 친절 점검). 개수는 고리 밑 '메모 N개 정리'가 센다
+  const props = { ...rest, loose: loose.filter((m) => apart(m, rest.nowMin) >= 30) };
   const Art = ART.find((r) => r.name === theme)?.Ring;
   const particles = PARTICLE_THEMES.has(theme);
   if (Art) return <Art {...props} />;
