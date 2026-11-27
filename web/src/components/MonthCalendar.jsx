@@ -10,7 +10,8 @@
 import { useMemo } from 'react';
 import { hoursText } from '../density.js';
 import { categoryOf, dDay, endOf, isAllDay, kindOf } from '../layout.js';
-import { WEEKDAYS, addDays, dayStart, dayStartKst, dueAt, hhmm, kst, minuteOfDay, monthGrid, sameDay } from '../time.js';
+import { WEEKDAYS, addDays, dateInput, dayStart, dayStartKst, dueAt, hhmm, kst, minuteOfDay, monthGrid, sameDay } from '../time.js';
+import { holidayOf } from '../holidays.js';
 import DensityRing from './DensityRing.jsx';
 import Icon from './Icon.jsx';
 import { tint } from '../themeName.js';
@@ -117,21 +118,27 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
           const past = !today && day < new Date(now);
           const d = density(day);
           const busy = d ? d.eventMin + d.taskMin + d.over : 0;
+          const hol = holidayOf(dateInput(day)); // 공휴일(11-28): 날짜 빨강 + 이름 한 줄
           return (
             <button
               key={day.toISOString()}
               type="button"
-              className={`mcell${out ? ' out' : ''}${today ? ' today' : ''}${past ? ' past' : ''}`}
+              className={`mcell${out ? ' out' : ''}${today ? ' today' : ''}${past ? ' past' : ''}${hol ? ' hol' : ''}${p.wd === 6 ? ' sun' : p.wd === 5 ? ' sat' : ''}`}
               onClick={() => onDay(day)}
             >
               {/* 이름 = 화면 읽기용 날짜 한 줄(오늘 · 밀도 고리 몫 포함) + 보이는 글자(보이는 글자가 이름 안에 있어야 한다). 누르면 그날부터 주간 달력 */}
-              <span className="sr-only">{`${today ? '오늘, ' : ''}${p.m}월 ${p.d}일 ${WEEKDAYS[p.wd]}요일, ${lines.length ? `일정과 마감 ${lines.length}개` : '일정과 마감 없음'}${busy ? `, ${hoursText(busy)}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}, 이 날부터 보기. `}</span>
+              <span className="sr-only">{`${today ? '오늘, ' : ''}${p.m}월 ${p.d}일 ${WEEKDAYS[p.wd]}요일, ${hol ? `${hol}, ` : ''}${lines.length ? `일정과 마감 ${lines.length}개` : '일정과 마감 없음'}${busy ? `, ${hoursText(busy)}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}, 이 날부터 보기. `}</span>
               <span className="mtop">
                 <span className="mdn num" aria-hidden="true">
                   {p.d}
                 </span>
                 <DensityRing day={d} size={18} />
               </span>
+              {hol && (
+                <span className="mhol" aria-hidden="true">
+                  {hol}
+                </span>
+              )}
               {shown.map((l) => (
                 <span key={l.key} className={`mline ${l.kind}${l.cat ? ` cat-${l.cat}` : ''}${l.dd ? ` ${l.dd.level}` : ''}`} style={{ '--c': tint(l.text) }}>
                   {l.kind === 'deadline' && <span className="sr-only">마감 </span>}

@@ -5,14 +5,15 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { hoursText } from '../density.js';
 import { categoryOf, dDay, endOf, isAllDay } from '../layout.js';
-import { WEEKDAYS, addDays, dueAt, hhmm, kst, sameDay } from '../time.js';
+import { WEEKDAYS, addDays, dateInput, dueAt, hhmm, kst, sameDay } from '../time.js';
+import { holidayOf } from '../holidays.js';
 import { tint } from '../themeName.js';
 
 const dateText = (day) => {
   const p = kst(day);
   return `${p.m}월 ${p.d}일(${WEEKDAYS[p.wd]})`;
 };
-const weekend = (day) => ['', '', '', '', '', ' sat', ' sun'][kst(day).wd];
+const weekend = (day) => (holidayOf(dateInput(day)) ? ' sun' : ['', '', '', '', '', ' sat', ' sun'][kst(day).wd]); // 공휴일도 일요일처럼 빨강
 
 // 종강까지(서버 3_memo_popup.js semesterEnd와 같은 규칙: 2학기 12월 14일 — 2026-2 서울대 학사일정 11-28 확인, 1학기 6월 15일)
 export function termLeft(now) {
@@ -104,10 +105,11 @@ export default function AgendaList({ from, n, events, tasks, now, onEvent, onTas
           return (
             <section key={day.toISOString()} ref={today ? todayRef : undefined} className={`ag-day${today ? ' today' : ''}${past ? ' past' : ''}`} aria-label={dateText(day)}>
               <h3 className="ag-date">
-                <button type="button" className={`ag-date-btn${weekend(day)}`} onClick={() => onDay?.(day)} aria-label={`${today ? '오늘, ' : tomorrow ? '내일, ' : ''}${dateText(day)}, 이 날 하루 보기`}>
+                <button type="button" className={`ag-date-btn${weekend(day)}`} onClick={() => onDay?.(day)} aria-label={`${today ? '오늘, ' : tomorrow ? '내일, ' : ''}${dateText(day)}${holidayOf(dateInput(day)) ? ` ${holidayOf(dateInput(day))}` : ''}, 이 날 하루 보기`}>
                   {today && <b>오늘</b>}
                   {tomorrow && <b>내일</b>}
                   <span className="num">{dateText(day)}</span>
+                  {holidayOf(dateInput(day)) && <span className="ag-hol">{holidayOf(dateInput(day))}</span>}
                 </button>
               </h3>
               {dl.map(({ t, at }) => {

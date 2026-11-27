@@ -18,6 +18,7 @@ import { arriveText, lateOf } from '../campus.js';
 import { hm } from '../slots.js';
 import { hoursText } from '../density.js';
 import { categoryOf, dDay, endOf, hourRange, isAllDay, kindOf, layoutDay, packLanes } from '../layout.js';
+import { holidayOf } from '../holidays.js';
 import { addDays, dateInput, dayIndex, dayStartKst, deadlineLabel, dueAt, endOrHour, hhmm, kst, minuteOfDay, toKstIso, WEEKDAYS, weekTitle } from '../time.js';
 import DensityRing from './DensityRing.jsx';
 import Icon from './Icon.jsx';
@@ -40,7 +41,7 @@ function eventLabel(ev, leg) {
 }
 
 const used = (d) => (d ? d.eventMin + d.taskMin + d.over : 0);
-const weekend = (day) => ['', '', '', '', '', ' sat', ' sun'][kst(day).wd]; // 토 파랑 · 일 빨강(우리 달력 버릇)
+const weekend = (day) => (holidayOf(dateInput(day)) ? ' sun hol' : ['', '', '', '', '', ' sat', ' sun'][kst(day).wd]); // 토 파랑 · 일 · 공휴일 빨강(우리 달력 버릇)
 
 // 화면 읽기용 날 이름: '11월 22일 일요일'(날짜 단추 · 맨 위 줄과 시간 칸의 묶음 이름 — 일정 단추만 들어도 무슨 날인지)
 function dayName(day) {
@@ -419,10 +420,10 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
               type="button"
               inert={off(i)}
               className={`cal-day${i === todayIdx ? ' today' : ''}${weekend(day)}`}
-              aria-label={`${i === todayIdx ? '오늘, ' : ''}${dayName(day)}${used(d) ? `, ${hoursText(used(d))}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}. 이 날 하루 보기`}
+              aria-label={`${i === todayIdx ? '오늘, ' : ''}${dayName(day)}${holidayOf(dateInput(day)) ? `, ${holidayOf(dateInput(day))}` : ''}${used(d) ? `, ${hoursText(used(d))}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}. 이 날 하루 보기`}
               onClick={() => onDay?.(day)}
             >
-              <span className="wd">{WEEKDAYS[p.wd]}</span>
+              <span className="wd" title={holidayOf(dateInput(day))}>{WEEKDAYS[p.wd]}</span>
               <span className="dn-ring">
                 <DensityRing day={d} size={36} />
                 <span className="dn num">{p.d}</span>

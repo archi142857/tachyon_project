@@ -170,3 +170,9 @@ html[data-theme^='입자'] .ag-now span { background: var(--bg); }
 /* 오선지: 달력 쪽 카드는 종이로 덮는다 — 뒤 오선 띠 · 음표가 일정 글자 밑으로 비쳐 읽기 어려웠다(11-28 써 보기). 오늘 화면 카드와 같은 면 */
 html[data-theme='오선지'] .page-cal > .card { background: var(--paper); }
 @media (min-width: 900px) { .agenda .ag-scroll > * { max-width: 760px; } } /* 넓은 화면에서 한 줄이 너무 길어 시각과 제목이 멀어지지 않게 */
+
+/* 공휴일(11-28, holidays.js): 일요일처럼 빨간 날짜 + 이름 한 줄. 월 칸도 토 파랑 · 일 빨강(주 · 목록과 같게) */
+html .month-grid .mcell:is(.sun, .hol) .mdn { color: var(--cal-sun); }
+html .month-grid .mcell.sat .mdn { color: var(--cal-sat); }
+html .month-grid .mcell .mhol { display: block; max-width: 100%; overflow: hidden; font-size: 10px; line-height: 1.25; color: var(--cal-sun); text-overflow: ellipsis; white-space: nowrap; }
+.ag-date-btn .ag-hol { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--cal-sun, var(--text2)); }
