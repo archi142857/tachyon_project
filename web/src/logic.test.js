@@ -124,6 +124,9 @@ describe('예시 팝업 흉내(서버 없을 때만, 서버와 같은 모양)', 
     expect(examplePopup('금요일 오전 10시 반 면담', now)).toMatchObject({ date: '2026-11-13', time: '10:30', title: '면담', place: '?' });
     expect(examplePopup('다음 주 월요일 회의', now)).toMatchObject({ date: '2026-11-16', time: '?', title: '회의' });
     expect(examplePopup('내일 2시간 공부하기', now)).toMatchObject({ date: '2026-11-10', time: '?' }); // '2시간'은 시각이 아니다(서버와 같게)
+    expect(examplePopup('12/2까지 장학금 서류 제출', now)).toMatchObject({ kind: 'task', date: '2026-12-02', title: '장학금 서류 제출' }); // 11-28 날짜 'M/D'
+    expect(examplePopup('12월 5일 3시 동아리 공연', now)).toMatchObject({ date: '2026-12-05', time: '15:00' });
+    expect(examplePopup('1/3 가족 여행', now)).toMatchObject({ date: '2027-01-03' }); // 지난 날이면 내년
   });
 
   it('시각 뒤 조사 · 시간 범위 · 저녁/밤(서버 3_memo_popup.js와 같게)', () => {

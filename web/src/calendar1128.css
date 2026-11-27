@@ -210,3 +210,4 @@ html .month-grid .mcell .mhol { display: block; max-width: 100%; overflow: hidde
 /* 오늘 쪽 하루 칸도 달력과 같은 말(11-28 달력 비교 13: 같은 '알바'가 오늘 쪽은 흰 상자, 달력 · 고리는 먹 면이라 다른 종류로 읽혔다) */
 html .cal-grid.one .ev.cat-mine { background: var(--ink-fill); border-color: transparent; color: var(--on-ink); font-weight: 700; }
 html .cal-grid.one .ev.cat-mine .place { color: color-mix(in srgb, var(--on-ink) 80%, transparent); font-weight: 400; }
+.page-memo .bubble-row time { display: inline; font-size: 11px; } /* 폰 메모 쪽도 적은 시각을 작게(11-28 달력 비교 17 — 카톡 나와의 채팅처럼) */

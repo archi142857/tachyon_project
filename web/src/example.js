@@ -140,6 +140,12 @@ export function examplePopup(text, now = new Date()) {
     else if (diff < 0) diff += 7;
     offset = diff;
     rest = rest.replace(m[0], ' ');
+  } else if ((m = rest.match(/\s(\d{1,2})\s?(?:\/|월\s?)(\d{1,2})일?/)) && m[1] >= 1 && m[1] <= 12 && m[2] >= 1 && m[2] <= 31) {
+    // '12/2까지' · '12월 2일'(11-28 달력 비교 20: 예시가 날짜를 못 읽어 '날짜를 모르는 앱'으로 보였다). 지난 날이면 내년
+    const day0 = fromKst(today.y, today.m, today.d).getTime();
+    const at = (y) => Math.round((fromKst(y, Number(m[1]), Number(m[2])).getTime() - day0) / 86400000);
+    offset = at(today.y) >= 0 ? at(today.y) : at(today.y + 1);
+    rest = rest.replace(m[0], ' ');
   }
 
   let time = '?';
