@@ -177,6 +177,7 @@ function readOverlay() {
 // 고른 것은 이 기기에(CAL_KEY = 'month' 또는 날 수, CAL_DAYS_KEY = 월로 가도 기억하는 날 수), 처음엔 폰 3일 · 넓은 화면 7일
 const CAL_KEY = 'tachyon_cal_mode';
 const CAL_DAYS_KEY = 'tachyon_cal_days';
+const LIST_ONCE_KEY = 'tachyon_cal_list_once'; // 폰에서 목록 보기를 한 번 열어 보였다
 const CAL_MAX = 14;
 const OLD_DAYS = { day: 1, three: 3, week: 7 }; // 11-19 전에 기억해 둔 값
 const LIST_PAST = 7; // 목록 보기: 지난 며칠(위로 굴리면 옅게)
@@ -191,8 +192,18 @@ function readCal(wide) {
     /* 저장이 막힌 브라우저 */
   }
   const n = Number(d) || OLD_DAYS[v] || Number(v);
-  // 11-28 달력 개편: 폰은 처음엔 '목록'(시간 칸이 좁아 제목이 잘리던 3일 대신). 고른 보기는 그대로 기억한다
-  return { days: n >= 1 && n <= CAL_MAX ? Math.round(n) : wide ? 7 : 3, month: v === 'month', list: v === 'list' || (v == null && !wide) };
+  // 11-28 달력 개편: 폰은 처음엔 '목록'(시간 칸이 좁아 제목이 잘리던 3일 대신). 고른 보기는 그대로 기억한다.
+  // 목록이 생기기 전에 날 수를 골라 둔 폰도 한 번은 목록으로 연다(11-28 사람 '다 적용해'). 월을 고른 사람과 그 뒤에 고른 것은 그대로
+  let firstList = false;
+  if (!wide && v !== 'month' && v !== 'list') {
+    try {
+      firstList = !localStorage.getItem(LIST_ONCE_KEY);
+      localStorage.setItem(LIST_ONCE_KEY, '1');
+    } catch {
+      firstList = v == null;
+    }
+  }
+  return { days: n >= 1 && n <= CAL_MAX ? Math.round(n) : wide ? 7 : 3, month: v === 'month', list: v === 'list' || (v == null && !wide) || firstList };
 }
 
 const PAGES = [
@@ -1757,13 +1768,6 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             <Icon name="menu" />
           </button>
         </header>
-        <nav className="tabs only-narrow" aria-label="쪽" inert={popupHere}>
-          {PAGES.map(([key, label]) => (
-            <button key={key} type="button" aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>
-              {label}
-            </button>
-          ))}
-        </nav>
         {(page === 'today' || page === 'tasks' || page === 'cal') && (
           <section className="subbar only-narrow" aria-label="보기 고르기" inert={popupHere}>
             <span className="date num">{page === 'today' ? dateText : ''}</span>
@@ -1920,6 +1924,14 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         {popupHere && <div className="popup-scrim" aria-hidden="true" onClick={() => editingPopup.current !== popup.memoId && cancelPopup()} />}
         {popupHere && popupView}
         <Composer onSend={sendMemo} waiting={waiting} seed={seed} onFloat={canFloat() ? (floatWin ? closeFloat : openFloat) : null} floating={!!floatWin} inert={popupHere} />
+        {/* 폰 쪽 탭은 맨 아래, 메모 칸 밑(11-28 사람 "다 적용해" — 엄지 자리). 넓은 화면은 왼쪽 메뉴 */}
+        <nav className="tabs only-narrow" aria-label="쪽" inert={popupHere}>
+          {PAGES.map(([key, label]) => (
+            <button key={key} type="button" aria-current={page === key ? 'page' : undefined} onClick={() => setPage(key)}>
+              {label}
+            </button>
+          ))}
+        </nav>
         {floatWin &&
           createPortal(
             popupInFloat ? (

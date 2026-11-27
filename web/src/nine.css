@@ -112,7 +112,7 @@ html[data-theme^='입자'] .sw i { position: absolute; left: 4px; top: 4px; widt
 html[data-theme^='입자'] .sw i::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: color-mix(in srgb, var(--ink) 9%, var(--bg)); translate: calc(7px + 15px * var(--k)) calc(-5px - 11px * var(--k)); }
 html[data-theme^='입자'] .sw::after { content: ''; position: absolute; left: 13px; top: 13px; width: 2px; height: 2px; border-radius: 50%; translate: calc(24px * var(--k)) 0; opacity: var(--k); scale: calc(0.4 + 0.6 * var(--k)); rotate: calc(90deg * var(--k));
   box-shadow: 0 -10.5px 0 0.6px var(--ink), 7.4px -7.4px 0 0.6px var(--ink), 10.5px 0 0 0.6px var(--ink), 7.4px 7.4px 0 0.6px var(--ink), 0 10.5px 0 0.6px var(--ink), -7.4px 7.4px 0 0.6px var(--ink), -10.5px 0 0 0.6px var(--ink), -7.4px -7.4px 0 0.6px var(--ink); }
-/* 폰 위 탭(9판 .pnav): 가운데 모은 작은 글자, 고른 것만 진하게 */
+/* 폰 아래 탭(9판 .pnav, 11-28 아래로): 가운데 모은 작은 글자, 고른 것만 진하게 */
 html[data-theme^='입자'] .tabs { border: 0; background: color-mix(in srgb, var(--bg) 84%, transparent); }
 html[data-theme^='입자'] .tabs button { border: 0; font-size: 14px; font-weight: 400; color: var(--mu); box-shadow: none; transition: color 0.25s; } /* 자리 · 높이는 기본 탭(고르게 펼침, 11-15 통일) */
 html[data-theme^='입자'] .tabs button[aria-current='page'] { color: var(--ink); font-weight: 500; border: 0; box-shadow: none; }
@@ -296,6 +296,9 @@ html[data-theme^='입자'] .slot-note.fixed::before { border-top-color: var(--te
 
 /* ── 메모 칸(9판 .md): 아래 꽉 찬 유리 막대(폭은 feedback1114), '메모 N ▴' · 입력 · 흰 '남기기 →' ── */
 html[data-theme^='입자'] .shell .composer, html[data-theme^='입자'] .composer { background: none; padding: 0 16px calc(14px + env(safe-area-inset-bottom)); }
+@media (max-width: 899.98px) {
+  html[data-theme^='입자'] .shell .composer { padding-bottom: 8px; } /* 폰: 안전 여백은 아래 탭이 */
+}
 /* 11-19 빛: 떠 있는 유리 막대에 보라 → 청록으로 흐르는 빛 테, 적는 동안 더 밝게 번진다 */
 html[data-theme^='입자'] .composer form { display: flex; gap: 8px; padding: 8px; border: 0; border-radius: 22px; background: var(--glass), color-mix(in srgb, var(--row) 70%, transparent); box-shadow: inset 0 1px 0 var(--rim), inset 1px 0 0 color-mix(in srgb, var(--vi) 45%, transparent), inset -1px 0 0 color-mix(in srgb, var(--te) 40%, transparent), inset 0 0 0 1px var(--edge), 0 0 50px -18px var(--bloom), 0 12px 32px var(--sh); transition: box-shadow 0.35s; }
 html[data-theme^='입자'] .composer form::before { display: none; }

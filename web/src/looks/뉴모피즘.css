@@ -36,8 +36,8 @@ html[data-theme='뉴모피즘'] .segmented button { border: 0; }
 html[data-theme='뉴모피즘'] .segmented button[aria-pressed='true'] { background: var(--clay); color: var(--accent-text); font-weight: 700; box-shadow: var(--up-sm); }
 html[data-theme='뉴모피즘'] .btn:not(:disabled) { background: var(--terra); box-shadow: var(--up-sm); }
 html[data-theme='뉴모피즘'] :is(.btn, .composer .send, .float-memo .send):not(:disabled):active { box-shadow: inset 3px 3px 6px rgb(0 0 0 / 0.25), inset -2px -2px 5px rgb(255 255 255 / 0.2); }
-html[data-theme='뉴모피즘'] .tabs { gap: 6px; padding: 6px 10px; border-bottom: 0; }
-html[data-theme='뉴모피즘'] .tabs button { border-bottom: 0; border-radius: 999px; }
+html[data-theme='뉴모피즘'] .tabs { gap: 6px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); border-top: 0; } /* 아래 탭(11-28) */
+html[data-theme='뉴모피즘'] .tabs button { border-top: 0; margin-top: 0; border-radius: 999px; }
 html[data-theme='뉴모피즘'] .tabs button[aria-current='page'] { color: var(--accent-text); box-shadow: var(--in-sm); }
 
 /* ── 칸: 선 없이 볼록한 판. 그림자가 잘리지 않게 사이를 넓게 */

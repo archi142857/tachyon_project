@@ -36,8 +36,9 @@ html[data-theme='오선지'] .icon-btn:hover { color: var(--red); }
 html[data-theme='오선지'] .segmented { background: transparent; box-shadow: inset 0 0 0 1px var(--ink); }
 html[data-theme='오선지'] .segmented button { font-family: var(--font-head); color: var(--text2); }
 html[data-theme='오선지'] .segmented button[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-html[data-theme='오선지'] .tabs { border-bottom: 1px solid var(--ink); box-shadow: 0 2px 0 var(--bg), 0 3px 0 var(--ink); }
-html[data-theme='오선지'] .tabs button[aria-current='page'] { color: var(--ink); border-bottom-color: var(--red); }
+html[data-theme='오선지'] .tabs { border-top: 1px solid var(--ink); } /* 아래 탭(11-28): 바로 위 메모 칸 겹테와 줄 넷이 몰려 탭은 한 줄 + 틈 */
+@media (max-width: 899.98px) { html[data-theme='오선지'] .shell .composer { padding-bottom: 12px; } }
+html[data-theme='오선지'] .tabs button[aria-current='page'] { color: var(--ink); border-top-color: var(--red); }
 
 /* ── 칸: 상자 대신 한 장의 종이를 먹 괘선으로 나눔(사이 1px = 먹), 바깥은 겹줄. 칸 이름 앞 = 악장 번호 */
 html[data-theme='오선지'] .today-grid { gap: 1px; background: var(--ink); border: 1px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 3px; }

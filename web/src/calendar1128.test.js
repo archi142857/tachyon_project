@@ -1,5 +1,5 @@
 // 11-28 달력 개편의 계산(layout.js): 종류 · D-day · 여러 날 막대 줄 · 마감과 겹친 일정 빼기 · 과목 색
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { categoryOf, dDay, dropDeadlineTwins, packLanes } from './layout.js';
 import { termLeft } from './components/AgendaList.jsx';
 import { setCourses, tint } from './themeName.js';
@@ -65,6 +65,21 @@ describe('달력 개편', () => {
     const colors = ['유기화학', '생명과학', '미적분학', '일반화학', '공학수학 실습'].map(tint);
     expect(new Set(colors).size).toBe(5);
     expect(tint('유기화학 퀴즈')).toBe(tint('유기화학')); // 첫 낱말이 같으면 같은 색
+  });
+
+  it('과목 색은 기기에 적어 두어, 다시 열고 새 과목이 생겨도 앞 과목 색이 그대로(여덟 색)', async () => {
+    const box = new Map();
+    vi.stubGlobal('localStorage', { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)) });
+    vi.resetModules();
+    const first = await import('./themeName.js');
+    first.setCourses(['물리학', '화학']);
+    const before = first.tint('화학');
+    vi.resetModules();
+    const again = await import('./themeName.js'); // 다시 연 화면
+    again.setCourses(['가정학', '물리학', '화학', '경제학', '논리학', '디자인', '라틴어', '미술사']); // 가나다순 앞에 새 과목
+    expect(again.tint('화학')).toBe(before);
+    expect(new Set(['가정학', '물리학', '화학', '경제학', '논리학', '디자인', '라틴어', '미술사'].map(again.tint)).size).toBe(8);
+    vi.unstubAllGlobals();
   });
 
   it('종강까지: 2학기 12월 14일, 방학엔 없음', () => {

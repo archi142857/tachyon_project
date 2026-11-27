@@ -68,7 +68,8 @@ export default function Composer({ onSend, waiting = false, seed, onFloat = null
             <span>작은 창</span>
           </button>
         )}
-        <button type="submit" className="send" aria-label="메모 남기기" disabled={!text.trim() || waiting}>
+        {/* 누를 때 입력에서 초점을 빼지 않는다: 자판이 그대로 남아 이어 적을 수 있고, 폰 아래 탭이 그 순간 다시 나타나 단추가 밀리는 일도 없다(11-28) */}
+        <button type="submit" className="send" aria-label="메모 남기기" disabled={!text.trim() || waiting} onMouseDown={(e) => e.preventDefault()}>
           {nine ? '남기기' : <Icon name="send" />}
         </button>
       </form>

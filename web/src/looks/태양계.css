@@ -36,8 +36,8 @@ html[data-theme='태양계'] .segmented { background: transparent; box-shadow: i
 html[data-theme='태양계'] .segmented button { color: var(--text2); }
 html[data-theme='태양계'] .segmented button[aria-pressed='true'] { background: rgb(242 196 107 / 0.16); color: var(--gold-hi); border-color: transparent; box-shadow: inset 0 0 0 1px rgb(242 196 107 / 0.55), 0 0 14px rgb(255 190 80 / 0.25); }
 html[data-theme='태양계'] .btn:not(:disabled) { box-shadow: 0 0 20px rgb(255 170 50 / 0.35); }
-html[data-theme='태양계'] .tabs { border-bottom: 1px solid var(--hair-dim); }
-html[data-theme='태양계'] .tabs button[aria-current='page'] { color: var(--gold-hi); border-bottom-color: var(--gold); text-shadow: 0 0 10px rgb(255 190 80 / 0.5); }
+html[data-theme='태양계'] .tabs { border-top: 1px solid var(--hair-dim); background: rgb(8 12 32 / 0.78); } /* 아래 탭(11-28): 뒤 별이 글자 밑에 비치지 않게 어두운 막 */
+html[data-theme='태양계'] .tabs button[aria-current='page'] { color: var(--gold-hi); border-top-color: var(--gold); text-shadow: 0 0 10px rgb(255 190 80 / 0.5); }
 
 /* ── 칸: 별이 비치는 얇은 계기판, 네 모서리에 금빛 눈금 */
 html[data-theme='태양계'] .card {

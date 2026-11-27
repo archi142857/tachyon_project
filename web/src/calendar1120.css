@@ -9,14 +9,14 @@
 
 /* ── 테마마다의 일정 색(같은 첫 낱말 = 같은 색) · 토/일 색 · 면 진하기 ── */
 :root {
-  --tint-0: #1e4d9b; --tint-1: #c4321e; --tint-2: #d9a300; --tint-3: #2f7d4f; --tint-4: #6b4fbb; /* 바우하우스: 원색 */
+  --tint-0: #1e4d9b; --tint-1: #c4321e; --tint-2: #d9a300; --tint-3: #2f7d4f; --tint-4: #6b4fbb; --tint-5: #0e7c86; --tint-6: #b0306a; --tint-7: #8a5a2b; /* 바우하우스: 원색(5~7은 11-28 과목 여덟 색) */
   --cal-sat: #2f62c8; --cal-sun: #d0362a; --ev-fill: 15%;
 }
-html[data-theme='입자 밤'] { --tint-0: #8f7bff; --tint-1: #35e0c0; --tint-2: #ff6fb5; --tint-3: #5aa2ff; --tint-4: #ffa04a; --cal-sat: #86aeff; --cal-sun: #ff8a8a; --ev-fill: 26%; }
-html[data-theme='입자 낮'] { --tint-0: #6a55e8; --tint-1: #0e9e84; --tint-2: #d9478f; --tint-3: #3b7be0; --tint-4: #dd7a1c; --cal-sun: #b3123c; --ev-fill: 16%; }
-html[data-theme='태양계'] { --tint-0: #f2c46b; --tint-1: #7fb0ff; --tint-2: #ff8a65; --tint-3: #8fd694; --tint-4: #c792ea; --cal-sat: #8fb4ff; --cal-sun: #ff8f7a; --ev-fill: 24%; }
-html[data-theme='오선지'] { --tint-0: #2e5a87; --tint-1: #8b2e2e; --tint-2: #a0671a; --tint-3: #4f6b3a; --tint-4: #5d4a7a; --cal-sat: #2e5a87; --cal-sun: #8b2e2e; --ev-fill: 14%; }
-html[data-theme='뉴모피즘'] { --tint-0: #a8452a; --tint-1: #3f6e8c; --tint-2: #b9822f; --tint-3: #6d8a3f; --tint-4: #7d5a9e; --cal-sat: #38647f; --cal-sun: #a8452a; --ev-fill: 17%; }
+html[data-theme='입자 밤'] { --tint-0: #8f7bff; --tint-1: #35e0c0; --tint-2: #ff6fb5; --tint-3: #5aa2ff; --tint-4: #ffa04a; --tint-5: #ffd65a; --tint-6: #7ee081; --tint-7: #ff7a7a; --cal-sat: #86aeff; --cal-sun: #ff8a8a; --ev-fill: 26%; }
+html[data-theme='입자 낮'] { --tint-0: #6a55e8; --tint-1: #0e9e84; --tint-2: #d9478f; --tint-3: #3b7be0; --tint-4: #dd7a1c; --tint-5: #b8860b; --tint-6: #3f8f2e; --tint-7: #0891b2; --cal-sun: #b3123c; --ev-fill: 16%; }
+html[data-theme='태양계'] { --tint-0: #f2c46b; --tint-1: #7fb0ff; --tint-2: #ff8a65; --tint-3: #8fd694; --tint-4: #c792ea; --tint-5: #66d9e8; --tint-6: #f48fb1; --tint-7: #b0bec5; --cal-sat: #8fb4ff; --cal-sun: #ff8f7a; --ev-fill: 24%; }
+html[data-theme='오선지'] { --tint-0: #2e5a87; --tint-1: #8b2e2e; --tint-2: #a0671a; --tint-3: #4f6b3a; --tint-4: #5d4a7a; --tint-5: #2f6f6a; --tint-6: #7a3b5c; --tint-7: #6b5d3a; --cal-sat: #2e5a87; --cal-sun: #8b2e2e; --ev-fill: 14%; }
+html[data-theme='뉴모피즘'] { --tint-0: #a8452a; --tint-1: #3f6e8c; --tint-2: #b9822f; --tint-3: #6d8a3f; --tint-4: #7d5a9e; --tint-5: #3e8577; --tint-6: #a34d6d; --tint-7: #8a6d3b; --cal-sat: #38647f; --cal-sun: #a8452a; --ev-fill: 17%; }
 
 /* ── 틀 ── */
 html .cal.wk { --cal-hour-base: 52px; --axis: 34px; --cal-hline: color-mix(in srgb, var(--text) 12%, transparent); --cal-half: color-mix(in srgb, var(--text) 6%, transparent); }

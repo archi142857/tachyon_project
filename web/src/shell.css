@@ -19,7 +19,7 @@ html.locked, html.locked body { height: 100%; overflow: hidden; overscroll-behav
 .shell .topbar .date { font-family: var(--font-head); font-size: 17px; line-height: 24px; font-weight: 700; color: var(--heading); white-space: nowrap; }
 .shell .topbar > .only-wide { display: inline-flex; align-items: center; }
 .shell .page { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 4px; overscroll-behavior: contain; }
-.shell .composer { position: static; flex: none; padding: 6px 12px calc(10px + env(safe-area-inset-bottom)); }
+.shell .composer { position: static; flex: none; padding: 6px 12px 8px; } /* 폰: 아래 안전 여백(홈 막대)은 그 밑 탭이 맡는다. 넓은 화면은 아래에서 따로 */
 
 /* 왼쪽 메뉴(넓은 화면) */
 .side { display: none; }
@@ -31,10 +31,15 @@ html.locked, html.locked body { height: 100%; overflow: hidden; overscroll-behav
 .side-nav .count, .tabs .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; background: var(--fill); color: var(--text2); font-size: 12px; line-height: 20px; font-weight: 700; text-align: center; }
 .side-nav button[aria-current='page'] .count { background: var(--card); }
 
-/* 위 탭(폰) */
-.tabs { flex: none; display: flex; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--line); }
-.tabs button { flex: 1; height: 40px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text3); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
-.tabs button[aria-current='page'] { color: var(--heading); font-weight: 700; border-bottom-color: var(--accent); }
+/* 아래 탭(폰). 11-28 사람 "다 적용해": 감사에서 나온 '위 40 px 탭은 엄지가 안 닿는다 → 맨 아래로, 메모 칸은 그 바로 위'.
+   여섯 쪽 그대로(375 px에서 한 칸 62 px — 글자만이라 넉넉하다). 메모를 적는 동안(자판이 뜬 동안)은 숨겨 자판 위 자리를 메모 칸에 준다 */
+.tabs { flex: none; display: flex; gap: 2px; padding: 0 8px env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--bg); }
+.tabs button { flex: 1; height: 48px; margin-top: -1px; border: 0; border-top: 2px solid transparent; background: transparent; color: var(--text3); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.tabs button[aria-current='page'] { color: var(--heading); font-weight: 700; border-top-color: var(--accent); }
+.main:has(#memo-input:focus) > .tabs { display: none; }
+@media (max-width: 899.98px) {
+  .snackbar { bottom: calc(142px + env(safe-area-inset-bottom)); } /* 메모 칸 + 아래 탭 위(가장 높은 뉴모피즘 134 px) */
+}
 .subbar { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 12px 0 16px; }
 .subbar .date { font-family: var(--font-head); font-size: 16px; line-height: 22px; font-weight: 700; color: var(--heading); white-space: nowrap; }
 .subbar .grow { flex: 1; }

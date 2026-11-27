@@ -22,7 +22,7 @@ export const KEYS = `--bg --card --inset --raised --heading --text --text2 --tex
   --snack-bg --snack-text --snack-action --scrim --shadow
   --r-chip --r-postit --r-card --r-btn --r-bubble --r-sheet --font --font-head
   --map-bg --map-dot --map-halo --map-route --map-pin --map-pin-text --map-label
-  --tint-0 --tint-1 --tint-2 --tint-3 --tint-4 --cal-sat --cal-sun --ev-fill`.split(/\s+/); // 끝줄 = 주간 달력 일정 색 · 토 · 일 색 · 면 진하기(calendar1120.css)
+  --tint-0 --tint-1 --tint-2 --tint-3 --tint-4 --tint-5 --tint-6 --tint-7 --cal-sat --cal-sun --ev-fill`.split(/\s+/); // 끝줄 = 주간 달력 일정 색 · 토 · 일 색 · 면 진하기(calendar1120.css)
 
 const PICK = 'tachyon_theme'; // 고른 테마 이름(테마 창에서 고를 때만 적는다)
 const MINE = 'tachyon_themes'; // 가져온 테마 목록
