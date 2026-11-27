@@ -40,16 +40,24 @@ const bare = (t) =>
     .replace(/\[[^\]]*\]|\([^)]*\)/g, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '');
-/** 마감(할 일 due)과 같은 날 · 같은 과제인 일정을 뺀다(마감 칩 하나만 남게). 수업은 그대로 */
+/**
+ * 마감(할 일 due)과 같은 날 · 같은 과제인 바깥 캘린더 일정을 뺀다(마감 칩 하나만 남게).
+ * 11-28 달력 비교 시험: 내가 넣은 '토론'이 같은 날 마감 '토론 글 올리기'에 먹혀 사라졌다 → 수업 · 내 일정(메모 · 직접 · 같이)은 절대 빼지 않고,
+ * 바깥 일정도 사본 티가 날 때만 뺀다: 이름이 'eTL ·'로 시작 · 종일 · 시작 시각이 마감 시각과 같음
+ */
 export function dropDeadlineTwins(events, tasks) {
-  const dues = tasks.filter((t) => t.due).map((t) => ({ day: kst(dueAt(t.due)), k: bare(t.title) })).filter((d) => d.k.length >= 2);
+  const dues = tasks
+    .filter((t) => t.due)
+    .map((t) => ({ at: dueAt(t.due), day: kst(dueAt(t.due)), k: bare(t.title) }))
+    .filter((d) => d.k.length >= 2);
   if (!dues.length) return events;
   return events.filter((e) => {
-    if (categoryOf(e) === 'class') return true;
+    if (categoryOf(e) !== 'ext') return true;
     const k = bare(e.title);
     if (k.length < 2) return true;
     const p = kst(e.start);
-    return !dues.some((d) => d.day.y === p.y && d.day.m === p.m && d.day.d === p.d && (d.k.includes(k) || k.includes(d.k)));
+    const copyLike = (d) => /^\s*eTL\s*·/i.test(e.title || '') || isAllDay(e) || Math.abs(Date.parse(e.start) - d.at) < 60000;
+    return !dues.some((d) => d.day.y === p.y && d.day.m === p.m && d.day.d === p.d && (d.k.includes(k) || k.includes(d.k)) && copyLike(d));
   });
 }
 

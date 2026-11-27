@@ -175,11 +175,12 @@ export function TaskEditSheet({ task, onSave, onDelete, onClose }) {
   };
 
   return (
-    <Sheet title="할 일 고치기" onClose={onClose} onEnter={save} front>
+    // id가 없으면 새 할 일 넣기(11-28 달력 비교 10: [+ 할 일]이 메모 칸에 커서만 줘 아무 일도 안 일어난 것 같았다 — [+ 일정]과 같게 창으로)
+    <Sheet title={task.id == null ? '할 일 넣기' : '할 일 고치기'} onClose={onClose} onEnter={save} front>
       <div className="form-grid">
         <label className="field">
           <span>이름</span>
-          <input className="input" value={title} disabled={locked} onChange={(e) => setTitle(e.target.value)} autoComplete="off" />
+          <input className="input" value={title} disabled={locked} onChange={(e) => setTitle(e.target.value)} autoComplete="off" data-autofocus={task.id == null || undefined} placeholder={task.id == null ? '예: 확률론 과제 3장' : undefined} />
         </label>
         <div className="form-row two">
           <label className="field">
@@ -207,11 +208,11 @@ export function TaskEditSheet({ task, onSave, onDelete, onClose }) {
           {error}
         </p>
       )}
-      {!locked && !title.trim() && <p className="hint">이름을 적어 주세요</p>}
+      {!locked && !title.trim() && task.id != null && <p className="hint">이름을 적어 주세요</p>}{/* 새로 넣을 때는 처음부터 꾸짖지 않는다 — 넣기 단추가 꺼져 있다 */}
       <div className="sheet-actions">
         {!locked && onDelete && <DeleteButton busy={busy} once={task.source === 'memo'} onDelete={() => run('delete', onDelete)} />}
         <button type="button" className="btn" disabled={!!busy || (!locked && !title.trim())} onClick={save}>
-          {busy === 'save' ? '저장하는 중' : '저장'}
+          {busy === 'save' ? '저장하는 중' : task.id == null ? '넣기' : '저장'}
         </button>
       </div>
     </Sheet>

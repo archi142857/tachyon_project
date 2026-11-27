@@ -499,6 +499,23 @@ export function listMemos() {
   return ex ? reply({ memos: ex.memos }) : call('GET', '/api/memo?limit=50');
 }
 
+// 메모 하나: 글 고치기 → { memo: { id, text } } · 지우기 → { ok }(메모로 넣은 일정 · 할 일은 남는다)
+export function editMemo(id, text) {
+  if (ex) {
+    const m = ex.memos.find((x) => x.id === id);
+    if (m) m.text = text;
+    return reply({ memo: { id, text } });
+  }
+  return call('PATCH', `/api/memo/${encodeURIComponent(id)}`, { text });
+}
+export function deleteMemo(id) {
+  if (ex) {
+    ex.memos = ex.memos.filter((x) => x.id !== id);
+    return reply({ ok: true });
+  }
+  return call('DELETE', `/api/memo/${encodeURIComponent(id)}`);
+}
+
 // 메모 모두 지우기(11-15 사람) → { ok, deleted }. 메모로 만든 일정·할 일은 남는다
 export function clearMemos() {
   if (ex) {

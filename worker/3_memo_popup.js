@@ -27,6 +27,7 @@
 //                                 also = [{ title, minutes }] 같은 메모의 나머지 할 일(마감은 같게, ext_id 'memo:<id>:2' …), tasks = 넣은 할 일 모두
 //   POST   /api/memo/:id/cancel   { kind?, app? }             → { ok }            일정 팝업 취소: 메모는 남아서 밤 정리가 읽는다. 할 일 팝업 취소: 메모로만(handled = 1)
 //                                 app = true면 앱이 쓴 메모의 팝업('이 시간에 넣기' · 모임 잡기)이라 취소 기록(popup_cancel)을 남기지 않는다
+//   PATCH  /api/memo/:id          { text }                    → { memo }          글만 고치기(11-28 달력 비교 시험: 오타 하나에 모두 지우기뿐이었다). 넣은 일정 · 할 일은 그대로
 //   DELETE /api/memo/:id                                      → { ok }
 //   DELETE /api/memo           { confirm: true }           → { ok, deleted }   메모 모두 지우기(11-15 사람). 메모로 만든 일정·할 일은 그대로
 //
@@ -57,6 +58,7 @@ export async function handle(request, env, ctx, user) {
   if (!id && request.method === "GET") return listMemos(url, env, user);
   if (id && action === "save" && request.method === "POST") return savePopup(request, env, ctx, user, id);
   if (id && action === "cancel" && request.method === "POST") return cancelPopup(request, env, ctx, user, id);
+  if (id && !action && request.method === "PATCH") return editMemo(request, env, user, id);
   if (id && !action && request.method === "DELETE") return deleteMemo(env, user, id);
   if (!id && request.method === "DELETE") return deleteAllMemos(request, env, user);
   return fail(404, "없는 주소예요");
@@ -232,6 +234,15 @@ async function cancelPopup(request, env, ctx, user, memoId) {
 // 메모를 지워도 그 메모로 만든 일정·할 일은 남기고, 이름표(ext_id 'memo:<id>' · ':w1' · ':p1' · ':2')만 뗀다(직접 넣은 것처럼 NULL).
 // memos.id는 AUTOINCREMENT가 아니라 가장 최근 메모를 지우면 다음 메모가 같은 id를 받는다 → 남은 줄이 새 메모에 붙어
 // 목록에 '달력에 넣었어요'가 뜨고, 새 팝업을 저장하면 옛 일정을 덮어쓰고, 밤 정리는 새 할 일을 못 넣는다
+async function editMemo(request, env, user, memoId) {
+  const body = (await request.json().catch(() => null)) ?? {};
+  const text = String(body.text ?? "").trim();
+  if (!text) return fail(400, "메모가 비어 있어요. 내용을 적어 주세요");
+  if (text.length > 1000) return fail(400, "메모는 1000자까지 쓸 수 있어요. 줄여서 다시 보내 주세요");
+  const memo = await env.DB.prepare("UPDATE memos SET text = ? WHERE id = ? AND user_id = ? RETURNING id, text").bind(text, memoId, user.id).first();
+  return memo ? json({ memo }) : fail(404, NO_MEMO);
+}
+
 async function deleteMemo(env, user, memoId) {
   const [r] = await env.DB.batch([
     env.DB.prepare("DELETE FROM memos WHERE id = ? AND user_id = ?").bind(memoId, user.id),

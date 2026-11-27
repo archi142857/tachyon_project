@@ -9,6 +9,7 @@ import { dayLegs, loadCampus } from '../campus.js';
 import Composer from '../components/Composer.jsx';
 import { FloatMemo, FloatPopup, activeWindow, canFloat, growFloat, openCenterWindow, shrinkFloat, useFloatWindow } from '../components/MemoFloat.jsx';
 import { EventEditSheet, EventInfoSheet, TaskEditSheet } from '../components/EditSheets.jsx';
+import SearchSheet from '../components/SearchSheet.jsx';
 import { onEtlLinked, takeHashGift } from '../etlToken.js';
 import { canChat, dropFound, foundList, memoText, onAppBack, sourceLine, takeChats } from '../chatFind.js';
 import { freshNews } from '../news.js';
@@ -944,7 +945,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     setChatFound(foundList());
   }
 
-  async function savePopup(fields, changeId, weekly) {
+  async function savePopup(fields, changeId, weekly, at = null) {
     setBusy(true);
     setPopupError(null);
     try {
@@ -959,6 +960,11 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         const when = asked && (fields.date === popup.popup.date ? asked : asked.date === popup.popup.date && /^\d{4}-\d{2}-\d{2}$/.test(fields.date) ? { ...asked, date: fields.date } : null);
         if (when) {
           tasks.forEach((t) => planTask(t.id, when, todayKey));
+          setLocalTick((n) => n + 1);
+        } else if (at) {
+          // 팝업에서 '오늘 9:10~9:40에 하기'를 켰다 → 오늘 정함 + 오늘 맨 앞(11-28)
+          fixTask(task.id, todayKey, at[0], at[1]);
+          pinTask(task.id);
           setLocalTick((n) => n + 1);
         }
         setMemos((m) => m.map((x) => (x.id === memoId ? { ...x, handled: 1, task_id: task.id } : x)));
@@ -1077,6 +1083,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         return void setSnack(null);
       }
       if (typing || mod || e.altKey || sheet || popup || guide || join || arranging || document.querySelector('dialog[open]')) return;
+      if (e.key === '/') return void (e.preventDefault(), setSheet('search')); // 찾기(11-28)
       if (page === 'cal' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         const k = e.key === 'ArrowLeft' ? -1 : 1;
         if (calDays) setWeekFrom((w) => addDays(w, k * calDays).toISOString());
@@ -1271,6 +1278,16 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     tick();
   }
 
+  async function addTask({ ready, ...fields }) {
+    const { task } = await api.createTask(fields);
+    if (ready === 0) await api.updateTask(task.id, { ready: 0 }); // 넣기 주소는 ready를 안 받는다(7_items createTask)
+    setSheet(null);
+    loadRank();
+    setSnack({ text: `‘${task.title}’ 넣었어요`, actionLabel: '되돌리기', onAction: () => api.deleteTask(task.id).then(loadRank, undoFailed(loadRank)) });
+  }
+  // [+ 할 일] = 할 일 넣기 창(마감은 보이는 날, 지난 기간이면 오늘)
+  const newTaskOn = (day) => setSheet({ newTask: { id: null, title: '', due: day ? `${dateInput(new Date(day))}T23:59:00+09:00` : null, minutes: null, ready: 1, remind: null, source: 'memo' } });
+
   async function saveTask(id, fields) {
     await api.updateTask(id, fields);
     setSheet(null);
@@ -1415,7 +1432,41 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         setSnack({ text: `메모 ${deleted}개를 삭제했어요` });
       })
       .catch((err) => setSnack({ text: why(err, '메모를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요') }));
-  const memoCardOf = (widget) => <MemoCard memos={memos} now={now} activeId={popup?.memoId} waiting={waiting} loading={!got.memo} failed={got.memo === null} onRetry={() => reloadRef.current()} widget={widget} onTidy={() => setSheet('tidy')} onClear={clearMemos} />;
+  // 메모 하나 고치기 · 지우기(11-28 달력 비교 3). 넣은 일정 · 할 일은 그대로. '달력에 넣었어요 ›'는 그 일정, '할 일에 넣었어요 ›'는 그 할 일 창
+  const editMemo = (memo, text) => api.editMemo(memo.id, text).then(() => setMemos((m) => m.map((x) => (x.id === memo.id ? { ...x, text } : x))));
+  const deleteMemo = (memo) =>
+    api.deleteMemo(memo.id).then(() => {
+      setMemos((m) => m.filter((x) => x.id !== memo.id));
+      setSnack({ text: '메모를 지웠어요' });
+    });
+  const openMemoEvent = (id) => {
+    const ev = allEvents.find((e) => String(e.id) === String(id));
+    if (ev) setSheet({ event: ev });
+    else setSnack({ text: '그 일정을 찾지 못했어요. 지웠거나 다른 기간이에요' });
+  };
+  const openMemoTask = (id) => {
+    const t = rank.tasks.find((x) => String(x.id) === String(id));
+    if (t) setSheet({ act: t });
+    else setSnack({ text: '그 할 일을 찾지 못했어요. 끝냈거나 지웠어요' });
+  };
+  const memoCardOf = (widget) => (
+    <MemoCard
+      memos={memos}
+      now={now}
+      activeId={popup?.memoId}
+      waiting={waiting}
+      loading={!got.memo}
+      failed={got.memo === null}
+      onRetry={() => reloadRef.current()}
+      widget={widget}
+      onTidy={() => setSheet('tidy')}
+      onClear={clearMemos}
+      onEdit={editMemo}
+      onDelete={deleteMemo}
+      onOpenEvent={openMemoEvent}
+      onOpenTask={openMemoTask}
+    />
+  );
   // 메모 팝업은 이 창 · 작은 창 · 가운데 창 가운데 한 곳에만 뜬다. 이 창이면 뒤(옆 메뉴 · 머리 · 쪽 · 메모 칸)는 inert — Tab이 막 뒤로 나가지 않게
   const popupHere = Boolean(popup && !popupInFloat && !popupInCenter);
   // 고치기 칸이 열린 팝업의 memoId(MemoPopup onEditing) — 그동안은 막을 눌러도 닫지 않는다(폰에서 글자판을 내리려다 고친 값을 잃지 않게)
@@ -1423,18 +1474,13 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   // 추천 시간은 오늘 화면(TodayView)과 같은 목록 · 정한 자리 · 하기로 한 날로 센다 — 넣은 뒤 오늘 화면에서도 같은 자리에 오게
   const popupView = popup && <MemoPopup key={popup.memoId} popup={popup.popup} plan={{ events: planEvents, tasks: todayTasks.slice(0, wide ? 6 : 3), fixed: fixedToday, plans: plansAhead, today, now }} busy={busy} error={popupError?.memoId === popup.memoId ? popupError.text : null} onSave={savePopup} onCancel={cancelPopup} onEditing={(on) => (editingPopup.current = on ? popup.memoId : null)} source={popup.chat ? { line: sourceLine(popup.chat), text: popup.chat.text } : null} />;
 
-  // 메모 칸에 'M/D '(일정) 또는 'M/D까지 '(할 일)를 적어 두고 초점 — 나머지는 사람이 적고 보내면 메모 → 팝업 → 저장.
-  // 날 = 보이는 기간에 오늘이 있으면 오늘, 아니면 그 기간 첫날(월 보기는 그 달 1일). 지난 날을 적은 메모는 서버가 팝업 없이 메모로만 두니
-  // 지난 기간에서는 '+ 일정'이 빈 칸 누르기처럼 일정 넣기 창을, '+ 할 일'은 오늘 날짜를 쓴다
+  // '+ 일정' · '+ 할 일'은 넣기 창(11-28). 날 = 보이는 기간에 오늘이 있으면 오늘, 아니면 그 기간 첫날(월 보기는 그 달 1일).
+  // 지난 기간에서는 '+ 할 일'의 마감을 오늘로
   const t0 = Date.parse(today);
   const calDay = calDays
     ? (Date.parse(weekFrom) <= t0 && t0 < addDays(weekFrom, calDays).getTime() ? today : weekFrom)
     : (month.y === date.y && month.m === date.m ? today : fromKst(month.y, month.m, 1).toISOString());
   const pastCal = Date.parse(calDay) < t0;
-  const seedDay = (day, tail) => {
-    const p = kst(new Date(day));
-    setSeed({ text: `${p.m}/${p.d}${tail || ' '}` });
-  };
   // 일정 넣기 창(메모를 거치지 않는다): 그날 min분째부터 한 시간
   const newEventAt = (day, min) => setSheet({ newEvent: { title: '', start: toKstIso(new Date(day.getTime() + min * 60000)), end: toKstIso(new Date(day.getTime() + (min + 60) * 60000)) } });
   const monthOut = !calDays && `${cal.days}일 보기로`; // 월 · 목록 보기의 − · +는 날 수를 바꾸지 않고 그 날 수 보기로 간다
@@ -1511,7 +1557,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         <button type="button" className="chip-btn cal-add" onClick={addEventNow}>
           + 일정
         </button>
-        <button type="button" className="chip-btn cal-add only-wide" onClick={() => seedDay(pastCal ? today : calDay, '까지 ')}>
+        <button type="button" className="chip-btn cal-add only-wide" onClick={() => newTaskOn(pastCal ? today : calDay)}>
           + 할 일
         </button>
         {/* 폰: 보기 고르기를 늘 보이는 한 줄로(11-28 — 예전엔 조절 단추 뒤에 숨어 월까지 두 번 · 7일까지 다섯 번 눌러야 했다) */}
@@ -1563,8 +1609,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         </span>
       </span>
     ) : page === 'tasks' ? (
-      // 할 일 쪽에서도 한 번에 넣기(11-21): 메모 칸으로 가서 적으면 된다
-      <button type="button" className="chip-btn cal-add" onClick={() => setSeed({ text: '' })}>
+      // 할 일 쪽에서도 한 번에 넣기(11-21) → 11-28부터 할 일 넣기 창
+      <button type="button" className="chip-btn cal-add" onClick={() => newTaskOn(null)}>
         + 할 일
       </button>
     ) : null;
@@ -1641,6 +1687,9 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
               메신저 {chatFound.length}
             </button>
           )}
+          <button type="button" className="icon-btn" aria-label="찾기" title="찾기 — 일정 · 할 일 · 메모 (/)" onClick={() => setSheet('search')}>
+            <Icon name="search" />
+          </button>
           {/* 11-28 첫사용자: 받은함 아이콘은 '알림 · 받은 편지'로 읽혀 브리핑인 줄 몰랐다 → 글 단추 */}
           <button type="button" className="btn-text" title="오늘 브리핑 — 먼저 할 것 · 미뤄도 되는 것" onClick={() => setSheet('inbox')}>
             브리핑
@@ -1729,6 +1778,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
                 onAll={() => setPage('tasks')}
                 onWeek={() => showWeekOf(today)}
                 loose={looseMin}
+                tidyCount={memos.filter((m) => !m.handled && !m.event_id && !m.task_id).length}
                 onTidy={() => setSheet('tidy')}
                 widget={widget}
                 editing={arranging}
@@ -2021,6 +2071,19 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         />
       )}
       {sheet?.newEvent && <EventEditSheet event={sheet.newEvent} events={allEvents} onClose={() => setSheet(null)} onSave={addEvent} />}
+      {sheet === 'search' && (
+        <SearchSheet
+          events={allEvents}
+          tasks={rank.tasks}
+          memos={memos}
+          now={now}
+          onEvent={(event) => setSheet({ event })}
+          onTask={(task) => setSheet(task.done ? { task } : { act: task })}
+          onMemo={() => (setSheet(null), setPage('memo'))}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.newTask && <TaskEditSheet task={sheet.newTask} onClose={() => setSheet(null)} onSave={addTask} />}
       {sheet?.task && <TaskEditSheet task={sheet.task} onClose={() => setSheet(null)} onSave={(fields) => saveTask(sheet.task.id, fields)} onDelete={() => deleteTask(sheet.task)} />}
       {snack && <Snackbar {...snack} snack={snack} onDone={closeSnack} />}
     </div>

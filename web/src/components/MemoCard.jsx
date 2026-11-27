@@ -1,14 +1,20 @@
 // 메모(왼쪽 아래, 나와의 채팅처럼 쌓인다). 팝업으로 일정에 넣은 메모(event_id)·밤 정리로 할 일이 된 메모(task_id) 아래에는 한 줄을 붙인다.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { dayLabel, hhmm } from '../time.js';
+import Sheet from './Sheet.jsx';
 
 // widget = 넓은 화면 '오늘' 쪽 위젯 칸(WidgetGrid의 widget('memo')): { slot, lifted, grip }
 // onTidy = '지금 정리' 창 열기(11-13 사람 피드백 10 · 15). 없으면 단추도 없다
 // onClear = 메모 모두 지우기(11-15 사람). 묻고 나서 부른다. 메모가 없을 때 · 보내는 중 · 팝업이 떠 있을 때는 단추도 없다(그 메모가 지워져 팝업 저장이 실패하지 않게).
 //   목록을 아직 못 받았을 때도 없다(안 보이는 메모까지 지우지 않게)
 // loading = 처음 받는 중(빈 목록 글 대신 '불러오는 중…'), failed = 처음 받기를 못 함 → 한 줄 + [다시 시도](onRetry) — 할 일 쪽과 같게(11-21)
-export default function MemoCard({ memos, now, activeId, waiting, loading = false, failed = false, onRetry, widget = {}, onTidy, onClear }) {
+// onEdit(memo, text) · onDelete(memo) = 메모 하나 고치기 · 지우기(Promise). onOpenEvent(id) · onOpenTask(id) = '달력에 넣었어요' · '할 일에 넣었어요'를 누르면 그것을 연다.
+//   11-28 달력 비교 시험: 말풍선을 눌러도 꾹 눌러도 아무 일이 없고, 지우는 길은 '모두 삭제'뿐이었다(카톡 나와의 채팅은 꾹 눌러 삭제 · 복사)
+export default function MemoCard({ memos, now, activeId, waiting, loading = false, failed = false, onRetry, widget = {}, onTidy, onClear, onEdit, onDelete, onOpenEvent, onOpenTask }) {
   const logRef = useRef(null);
+  const [open, setOpen] = useState(null); // 누른 메모
+  // 글을 끌어 고르는 중(복사하려고)이면 창을 열지 않는다
+  const tap = (memo) => onEdit && !String(window.getSelection?.() || '') && setOpen(memo);
 
   useEffect(() => {
     const log = logRef.current;
@@ -22,10 +28,10 @@ export default function MemoCard({ memos, now, activeId, waiting, loading = fals
       <div className="tasks-head">
         <h2 className="card-title">메모</h2>
         <span className="grow" />
-        {/* 11-28 첫사용자: '지금 정리'는 무엇을 어디로 정리하는지 몰랐다 → 하는 일 그대로. 되돌릴 수 없는 '모두 삭제'는 뒤에, 흐리게 */}
+        {/* 11-28 첫사용자: '지금 정리'는 무엇을 어디로 정리하는지 몰랐다 → 오늘 화면과 같은 이름 '메모 정리'(창이 일정 · 할 일을 찾는다고 말한다). 되돌릴 수 없는 '모두 삭제'는 뒤에, 흐리게 */}
         {onTidy && (
           <button type="button" className="btn-text" onClick={onTidy}>
-            일정 · 할 일 찾기
+            메모 정리
           </button>
         )}
         {onClear && memos.length > 0 && !waiting && !activeId && !loading && !failed && (
@@ -62,15 +68,77 @@ export default function MemoCard({ memos, now, activeId, waiting, loading = fals
                 <time className="num" dateTime={memo.created_at}>
                   {hhmm(memo.created_at)}
                 </time>
-                <span className={memo.id === activeId ? 'bubble on' : 'bubble'}>{memo.text}</span>
+                <span
+                  className={memo.id === activeId ? 'bubble on' : 'bubble'}
+                  {...(onEdit && typeof memo.id === 'number'
+                    ? { role: 'button', tabIndex: 0, 'aria-label': `메모 ‘${memo.text}’ 고치기 · 지우기`, onClick: () => tap(memo), onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen(memo)) }
+                    : {})}
+                >
+                  {memo.text}
+                </span>
               </div>
-              {memo.event_id && <p className="memo-saved">달력에 넣었어요</p>}
-              {!memo.event_id && memo.task_id && <p className="memo-saved">할 일에 넣었어요</p>}
+              {memo.event_id &&
+                (onOpenEvent ? (
+                  <button type="button" className="memo-saved link" onClick={() => onOpenEvent(memo.event_id)}>
+                    달력에 넣었어요 ›
+                  </button>
+                ) : (
+                  <p className="memo-saved">달력에 넣었어요</p>
+                ))}
+              {!memo.event_id &&
+                memo.task_id &&
+                (onOpenTask ? (
+                  <button type="button" className="memo-saved link" onClick={() => onOpenTask(memo.task_id)}>
+                    할 일에 넣었어요 ›
+                  </button>
+                ) : (
+                  <p className="memo-saved">할 일에 넣었어요</p>
+                ))}
             </div>
           );
         })}
         {waiting && <p className="memo-wait">살펴보는 중</p>}
       </div>
+      {open && <MemoSheet memo={memos.find((m) => m.id === open.id) || open} onEdit={onEdit} onDelete={onDelete} onClose={() => setOpen(null)} />}
     </section>
+  );
+}
+
+// 메모 하나: 글 고치기 · 복사 · 삭제(두 번 눌러). 넣은 일정 · 할 일은 그대로 남는다(서버 3_memo_popup PATCH · DELETE)
+function MemoSheet({ memo, onEdit, onDelete, onClose }) {
+  const [text, setText] = useState(memo.text);
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const go = (job) => {
+    setBusy(true);
+    setErr('');
+    Promise.resolve(job())
+      .then(onClose, (e) => setErr(e?.message || '바꾸지 못했어요. 잠시 후 다시 시도해 주세요'))
+      .finally(() => setBusy(false));
+  };
+  const save = () => (text.trim() && text.trim() !== memo.text ? go(() => onEdit(memo, text.trim())) : onClose());
+  return (
+    <Sheet title="메모" onClose={onClose} onEnter={save} front>
+      <textarea className="memo-edit" value={text} rows={3} maxLength={1000} aria-label="메모 글" onChange={(e) => setText(e.target.value)} data-autofocus />
+      {(memo.event_id || memo.task_id) && <p className="hint">고치거나 지워도 이 메모로 넣은 {memo.event_id ? '일정' : '할 일'}은 그대로 남아요.</p>}
+      {err && (
+        <p className="error" role="alert">
+          {err}
+        </p>
+      )}
+      <div className="sheet-actions">
+        <button type="button" className="btn" disabled={busy || !text.trim()} onClick={save}>
+          저장
+        </button>
+        <button type="button" className="btn-line" onClick={() => navigator.clipboard?.writeText(memo.text).then(onClose, () => setErr('복사하지 못했어요. 글을 길게 눌러 복사해 주세요'))}>
+          복사
+        </button>
+        <span className="grow" />
+        <button type="button" className="btn-text danger" disabled={busy} onClick={() => (sure ? go(() => onDelete(memo)) : setSure(true))}>
+          {sure ? '한 번 더 누르면 삭제' : '삭제'}
+        </button>
+      </div>
+    </Sheet>
   );
 }

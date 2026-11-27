@@ -252,6 +252,15 @@ label.tidy-row { cursor: pointer; } /* 체크 줄만(마감 고르기 · 정리 
 :root .month-grid .mcell:focus-visible, :root .meet-grid .mg-cell:focus-visible { outline-offset: -2px; }
 .meet-who { margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--text); }
 .meet-key { margin: 6px 0 0; }
+/* 11-28 첫사용자 시험 2: 폰에서 7일이 다 안 들어가고 칸이 22 px · 칠하기와 보기가 똑같아 보였다 → 좁은 화면은 열을 줄여 7일이 한 화면에,
+   손가락 칸은 28 px 이상, 칠하기에서는 칸 테를 점선으로 · 내가 되는 칸은 안쪽 진한 테 */
+@media (max-width: 599.98px) { .meet-grid { --mg-time: 30px; --mg-col: 38px; } .mg-date { font-size: 11px; line-height: 14px; } .mg-wd { display: block; } }
+@media (pointer: coarse) { .mg-cell { min-height: 28px; } }
+.meet-grid.painting .mg-cell:not(.past, .off) { border-style: dashed; border-color: var(--text3); }
+.meet-grid.painting .mg-cell.mine { box-shadow: inset 0 0 0 2px var(--heading); }
+.meet-reset { display: inline-flex; }
+.t-panel.meet .tasks-head .card-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-panel.meet .tasks-head .btn-text { white-space: nowrap; flex-shrink: 0; }
 
 /* 로고(디자인 A18-1, 사람 11-12 00:15): 띠가 담긴 칸의 왼쪽 벽에 닿게 — 칸의 왼쪽 안쪽 여백만큼 당긴다(docs/tachyon/디자인/로고/README.md) */
 .wordmark .logo { display: block; width: auto; }

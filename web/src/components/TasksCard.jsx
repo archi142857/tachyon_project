@@ -3,6 +3,7 @@ import { fromFeed } from '../api.js';
 import { minutesLabel, readyLabel, slackLabel } from '../tasks.js';
 import { daysUntil, deadlineLabel, dueAt } from '../time.js';
 import { tint } from '../themeName.js';
+import { dDay } from '../layout.js';
 
 // track = 마감 자(디자인 ⑥, 사람 피드백 4 '마감 시간 선형으로'): 지금 → 7일 뒤 같은 자에 마감 ▲. 할 일 쪽 전체 목록에서만
 // 모든 테마가 같은 줄(사람 11-15 16:52 "테마가 달라도 위치·레이아웃·기능은 같게" — 기준은 기본 테마 배치):
@@ -17,6 +18,8 @@ export function TaskRow({ task, now, onDone, onEdit, onLater, track = false, not
   const late = task.due && dueAt(task.due) < new Date(now); // 날짜만 마감은 그날 23:59(dueAt)
   const soon = !late && task.due && daysUntil(task.due, now) === 0;
   const due = <span className={late ? 'due late-due' : soon ? 'due soon' : 'due'}>{deadlineLabel(task.due, now)}</span>;
+  // 사흘 안 마감은 달력과 같은 D-day 알약(오늘 · D-1 빨강, D-2 · D-3 주황). 11-28 첫사용자 시험 2: 오늘 화면의 '내일 마감'이 회색 12 px라 덜 급해 보였다
+  const dd = task.due && !task.done && !late ? dDay(dueAt(task.due).getTime(), now) : null;
   return (
     <div className={task.done ? 'task done' : 'task'} style={{ '--c': tint(task.title) }}>
       <input type="checkbox" aria-label={`${task.title} 끝내기`} title="끝내기" checked={!!task.done} onChange={() => onDone(task)} />
@@ -25,6 +28,11 @@ export function TaskRow({ task, now, onDone, onEdit, onLater, track = false, not
           {task.title}
         </button>
         <span className="meta num">
+          {dd && dd.level !== 'calm' && (
+            <span className={`task-dd ${dd.level}`}>
+              <span className="dd">{dd.text}</span>{' '}
+            </span>
+          )}
           {due}
           {minutes && <span className="min"> · {minutes}</span>}
           {slack && <span className={task.slack_days < 0 ? 'min short' : 'min'}> · {slack}</span>}

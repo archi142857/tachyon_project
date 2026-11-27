@@ -2,7 +2,7 @@
 // 시간 칸이 좁아 제목이 잘리던 폰 3일 · 7일 대신, 제목 · 장소를 다 읽을 수 있게 한 줄씩 쓴다.
 // 처음 열면 오늘이 맨 위(지난 날은 위로 굴리면 옅게). 오늘 목록엔 지금 자리에 빨간 선. 비어 있는 날이 이어지면 한 줄로 묶는다.
 // 날 머리를 누르면 그날 하루 보기(onDay), 일정 · 마감을 누르면 바로 자세히(onEvent · onTask) — 주간 달력과 같은 손짓
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hoursText } from '../density.js';
 import { categoryOf, dDay, endOf, isAllDay } from '../layout.js';
 import { WEEKDAYS, addDays, dateInput, dueAt, hhmm, kst, sameDay } from '../time.js';
@@ -64,11 +64,19 @@ export default function AgendaList({ from, n, events, tasks, now, onEvent, onTas
   }, [from, n, evs, dues, now]);
 
   // 처음 열 때(와 보는 기간이 바뀔 때) 오늘 머리를 맨 위로
-  useLayoutEffect(() => {
+  const toToday = () => {
     const sc = scRef.current;
     const el = todayRef.current;
     if (sc && el) sc.scrollTop = el.offsetTop;
-  }, [from]);
+  };
+  useLayoutEffect(toToday, [from]);
+  // 오늘이 화면 밖으로 멀어지면 머리에 [오늘](11-28 달력 비교 9: 1,000 px 굴린 뒤 돌아올 단추가 없었다)
+  const [away, setAway] = useState(false);
+  const onScroll = () => {
+    const sc = scRef.current;
+    const el = todayRef.current;
+    setAway(!!(sc && el) && Math.abs(sc.scrollTop - el.offsetTop) > sc.clientHeight / 2);
+  };
 
   const last = addDays(from, n - 1);
   const term = termLeft(now);
@@ -78,9 +86,14 @@ export default function AgendaList({ from, n, events, tasks, now, onEvent, onTas
       <div className="cal-head">
         <h2 className="card-title">다가오는 일정</h2>
         {term && <span className="ag-term num">{term}</span>}
+        {away && (
+          <button type="button" className="chip-btn ag-today" onClick={toToday}>
+            오늘
+          </button>
+        )}
         {tools}
       </div>
-      <div className="ag-scroll" ref={scRef}>
+      <div className="ag-scroll" ref={scRef} onScroll={onScroll}>
         {blocks.map((b) => {
           if (b.empty) {
             const a = b.empty[0];

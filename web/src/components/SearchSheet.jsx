@@ -1,0 +1,92 @@
+// 찾기(11-28 달력 비교 시험 2: 사흘 전 메모 '회비', 달력의 '치과'를 찾을 길이 없었다 — 구글 캘린더 · 삼성 노트 · 카톡은 다 찾기가 된다).
+// 이미 받아 둔 일정(이름 · 장소) · 할 일 · 메모 글에서 찾는다(서버에 묻지 않는다 — 받은 기간 밖의 일정은 안 나온다고 아래에 적는다).
+// 누르면 일정 → 일정 정보 창, 할 일 → 할 일 창, 메모 → 메모 쪽. 머리 줄 돋보기 · 컴은 '/' 키
+import { useMemo, useState } from 'react';
+import { shortDate, hhmm } from '../time.js';
+import Sheet from './Sheet.jsx';
+
+const norm = (t) => String(t ?? '').toLowerCase().replace(/\s+/g, '');
+const LIMIT = 30;
+
+export function findAll(q, { events = [], tasks = [], memos = [], now = new Date() }) {
+  const t0 = new Date(now).getTime();
+  const k = norm(q);
+  if (!k) return { events: [], tasks: [], memos: [] };
+  const hit = (...xs) => xs.some((x) => norm(x).includes(k));
+  const seen = new Set();
+  return {
+    // 같은 일정이 두 목록(오늘 · 달력)에 있어도 한 번만. 다가오는 것을 가까운 차례로, 그 뒤에 지난 것을 최근 차례로
+    events: events
+      .filter((e) => hit(e.title, e.place) && !seen.has(e.id) && seen.add(e.id))
+      .map((e) => ({ e, s: Date.parse(e.start) }))
+      .sort((a, b) => (a.s >= t0) !== (b.s >= t0) ? (a.s >= t0 ? -1 : 1) : a.s >= t0 ? a.s - b.s : b.s - a.s)
+      .map((x) => x.e)
+      .slice(0, LIMIT),
+    tasks: tasks.filter((t) => hit(t.title)).slice(0, LIMIT),
+    memos: memos.filter((m) => typeof m.id === 'number' && hit(m.text)).reverse().slice(0, LIMIT),
+  };
+}
+
+export default function SearchSheet({ events, tasks, memos, now, onEvent, onTask, onMemo, onClose }) {
+  const [q, setQ] = useState('');
+  const found = useMemo(() => findAll(q, { events, tasks, memos, now }), [q, events, tasks, memos, now]);
+  const total = found.events.length + found.tasks.length + found.memos.length;
+  return (
+    <Sheet title="찾기" onClose={onClose} front className="search-sheet">
+      <input
+        className="input search-input"
+        type="search"
+        value={q}
+        placeholder="일정 · 할 일 · 메모에서 찾기"
+        aria-label="찾을 말"
+        enterKeyHint="search"
+        autoComplete="off"
+        onChange={(e) => setQ(e.target.value)}
+        data-autofocus
+      />
+      {q.trim() && (
+        <p className="hint" role="status">
+          {total ? `${total}개 찾았어요` : '찾지 못했어요'} · 일정은 받아 둔 기간(앞뒤 몇 주)에서만 찾아요
+        </p>
+      )}
+      {found.events.length > 0 && (
+        <section className="search-group" aria-label="일정">
+          <h3 className="group-title">일정</h3>
+          {found.events.map((e) => (
+            <button key={`e${e.id}`} type="button" className="search-row" onClick={() => onEvent(e)}>
+              <span className="search-when num">
+                {shortDate(e.start)} {hhmm(e.start)}
+              </span>
+              <span className="search-text">
+                {e.title}
+                {e.place ? <small> · {e.place}</small> : null}
+              </span>
+            </button>
+          ))}
+        </section>
+      )}
+      {found.tasks.length > 0 && (
+        <section className="search-group" aria-label="할 일">
+          <h3 className="group-title">할 일</h3>
+          {found.tasks.map((t) => (
+            <button key={`t${t.id}`} type="button" className="search-row" onClick={() => onTask(t)}>
+              <span className="search-when num">{t.done ? '끝냄' : t.due ? `마감 ${shortDate(t.due)}` : '마감 없음'}</span>
+              <span className="search-text">{t.title}</span>
+            </button>
+          ))}
+        </section>
+      )}
+      {found.memos.length > 0 && (
+        <section className="search-group" aria-label="메모">
+          <h3 className="group-title">메모</h3>
+          {found.memos.map((m) => (
+            <button key={`m${m.id}`} type="button" className="search-row" onClick={() => onMemo(m)}>
+              <span className="search-when num">{shortDate(m.created_at)}</span>
+              <span className="search-text">{m.text}</span>
+            </button>
+          ))}
+        </section>
+      )}
+    </Sheet>
+  );
+}

@@ -23,11 +23,29 @@ export default function MeetGrid({ slots, known, paint, picked, now = new Date()
     if (!paint || isPast(s) || e.button !== 0) return; // 오른쪽 · 가운데 단추는 칠하지 않는다
     e.preventDefault();
     const mode = meOf(s) === 'free' ? 'busy' : 'free';
-    drag.current = { mode, map: new Map([[s.start, mode]]) };
+    const box = e.currentTarget.closest('.meet-scroll');
+    // 옆으로 넘길 날이 있으면(14일 · 좁은 화면) 첫 칸에서 옆으로 민 것은 칠하기가 아니라 넘기기(11-28 첫사용자 시험 2: 밀다가 칠해졌다)
+    const pan = box && box.scrollWidth > box.clientWidth + 1 ? { box, x: e.clientX, y: e.clientY, left: box.scrollLeft, had: pending?.has(s.start), was: pending?.get(s.start) } : null;
+    drag.current = { mode, map: new Map([[s.start, mode]]), first: s.start, pan };
     add(s.start, mode);
   }
   function move(e) {
     if (!drag.current) return;
+    const d = drag.current;
+    if (d.pan?.on) return void (d.pan.box.scrollLeft = d.pan.left - (e.clientX - d.pan.x));
+    if (d.pan && d.map.size === 1) {
+      const dx = e.clientX - d.pan.x;
+      if (Math.abs(dx) > 12 && Math.abs(dx) > 2 * Math.abs(e.clientY - d.pan.y)) {
+        d.pan.on = true; // 첫 칸에 칠한 것은 되돌린다
+        setPending((p) => {
+          const n = new Map(p);
+          if (d.pan.had) n.set(d.first, d.pan.was);
+          else n.delete(d.first);
+          return n.size ? n : null;
+        });
+        return;
+      }
+    }
     const start = cellAt(e.clientX, e.clientY);
     if (start && !drag.current.map.has(start) && Date.parse(start) >= nowMs) {
       drag.current.map.set(start, drag.current.mode);
@@ -36,9 +54,10 @@ export default function MeetGrid({ slots, known, paint, picked, now = new Date()
   }
   function up() {
     if (!drag.current) return;
+    const panned = drag.current.pan?.on;
     const marks = [...drag.current.map].map(([start, state]) => ({ start, state }));
     drag.current = null;
-    send(marks);
+    if (!panned) send(marks);
   }
   // 응답(새 표)이 올 때까지 칠한 모양을 둔다(옛 모양으로 깜빡이지 않게). 보낸 것이 다 오고 칠하는 중이 아닐 때 지운다
   function send(marks) {
@@ -61,7 +80,7 @@ export default function MeetGrid({ slots, known, paint, picked, now = new Date()
   return (
     <div
       className={`meet-grid${paint ? ' painting' : ''}`}
-      style={{ gridTemplateColumns: `44px repeat(${dates.length}, minmax(44px, 1fr))`, '--rows': times.length }}
+      style={{ gridTemplateColumns: `var(--mg-time, 44px) repeat(${dates.length}, minmax(var(--mg-col, 44px), 1fr))`, '--rows': times.length }}
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
@@ -72,7 +91,9 @@ export default function MeetGrid({ slots, known, paint, picked, now = new Date()
       <span className="mg-corner" aria-hidden="true" />
       {dates.map((d) => (
         <span key={d} className="mg-date num" aria-hidden="true">
-          {shortDate(`${d}T00:00:00+09:00`)}
+          {/* 요일은 따로(좁은 화면은 아랫줄로 — 7일이 한 화면에 들어가게, shell.css .mg-wd) */}
+          {shortDate(`${d}T00:00:00+09:00`).replace(/\(.\)$/, '')}
+          <span className="mg-wd">{shortDate(`${d}T00:00:00+09:00`).match(/\(.\)$/)?.[0]}</span>
         </span>
       ))}
       {times.map((t) => (

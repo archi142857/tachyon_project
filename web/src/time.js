@@ -164,7 +164,7 @@ export function deadlineLabel(dueIso, now = new Date()) {
   return `마감 ${at} · D-${d}`;
 }
 
-// 좁은 칩에 넣는 짧은 마감 글: 오늘 '23:59', 일주일 안 '목 23:59', 더 멀면 '11/20 23:59', 지났으면 '지남'
+// 좁은 칩에 넣는 짧은 마감 글: 오늘 '23:59', 내일 '내일 23:59', 일주일 안 '목요일 23:59', 더 멀면 '11/20 23:59', 지났으면 '지남'
 export function deadlineShort(dueIso, now = new Date()) {
   if (!dueIso) return '?';
   const due = dueAt(dueIso);
@@ -172,7 +172,9 @@ export function deadlineShort(dueIso, now = new Date()) {
   const d = daysUntil(due, now);
   const p = kst(due);
   if (d === 0) return hhmm(due);
-  if (d < 7) return `${WEEKDAYS[p.wd]} ${hhmm(due)}`;
+  // '마감 일 23:59'가 '마감일'로 읽혔다(11-28 첫사용자 시험 2) → 내일은 '내일', 그 뒤 일주일은 '일요일'
+  if (d === 1) return `내일 ${hhmm(due)}`;
+  if (d < 7) return `${WEEKDAYS[p.wd]}요일 ${hhmm(due)}`;
   return `${p.m}/${p.d} ${hhmm(due)}`;
 }
 

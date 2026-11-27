@@ -36,7 +36,7 @@ const card = (base, w) => `card ${base}${w.lifted ? ' lifted' : ''}`;
 //   '내일 오전에 하기로 했어요', 그날이면 그때(from~to)에서 먼저 자리를 찾는다. todayKey = 'YYYY-MM-DD'
 // onTask(task, slot) = 할 일 바로 다루기 창(slot = 추천 자리, 없으면 null)
 // failed = 일정 · 할 일 처음 받기를 못 함 → 할 일 칸에 한 줄 + [다시 시도](onRetry, 메모 칸과 같게)
-export default function TodayView({ today, events, tasks, total, now, fixed = {}, plans = {}, todayKey = '', onDone, onEvent, onTask, onAll, onWeek, loose = [], onTidy, loading = false, failed = false, onRetry, widget = () => ({}), editing = false, layoutKey = '' }) {
+export default function TodayView({ today, events, tasks, total, now, fixed = {}, plans = {}, todayKey = '', onDone, onEvent, onTask, onAll, onWeek, loose = [], tidyCount = loose.length, onTidy, loading = false, failed = false, onRetry, widget = () => ({}), editing = false, layoutKey = '' }) {
   const [sel, setSel] = useState(null);
   const w = { day: widget('day'), ring: widget('ring'), tasks: widget('tasks') };
   // 낮은 칸에서 타임라인이 카드 안에서 굴면(디자인 ②) 처음엔 지금 시각이 보이게 굴려 둔다
@@ -168,10 +168,11 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
 
       <section className={card('ring-card', w.ring)} data-slot={w.ring.slot} data-widget={w.ring.slot && 'ring'} aria-label="하루 고리">
         {w.ring.grip}
-        {loose.length > 0 && onTidy && (
+        {/* 개수는 정리 창과 같은 목록(정리 안 된 메모 전부)으로 센다 — 바깥 점은 오늘 적은 것만(11-28 첫사용자 시험 2: '1개 정리'를 눌렀더니 창은 2개) */}
+        {tidyCount > 0 && onTidy && (
           <button type="button" className="btn-text loose-btn" onClick={onTidy}>
             <i className="key-loose" />
-            메모 {loose.length}개 정리
+            메모 {tidyCount}개 정리
           </button>
         )}
         <DayRing arcs={items} nowMin={nowMin} sel={sel} onPick={pick} loose={loose}>
@@ -207,7 +208,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
               자세히
             </button>
             <button type="button" className="btn-text quiet" onClick={() => setSel(null)}>
-              고르기 풀기
+              닫기
             </button>
           </div>
         ) : particles ? (
@@ -271,9 +272,9 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
         )}
         {tasks.map((task, i) => {
           const key = `t${task.id}`;
-          // 끝내기 체크는 고르기가 아니다(끝낸 할 일이 골라진 채 남지 않게). 추천 칸이 없어진 할 일은 골라진 것으로 안 보인다
           return (
-            <div key={key} className={picked?.key === key ? 'pick on' : 'pick'} onClick={slots[i] ? (e) => e.target.type !== 'checkbox' && setSel(key) : undefined}>
+            // 11-28 첫사용자 시험 2: 줄을 누르면 할 일 창과 함께 고리 가운데까지 그 할 일로 바뀐 채 남아 '다음 일정'이 사라졌다 → 줄은 창만 연다(고리 고르기는 고리 · 타임라인에서)
+            <div key={key} className={picked?.key === key ? 'pick on' : 'pick'}>
               <TaskRow task={task} now={now} onDone={onDone} onEdit={(t) => onTask(t, slots[i])} />
               {fixed[task.id] ? (
                 <p className="slot-note fixed num">예정 {hm(fixed[task.id].from)}–{hm(fixed[task.id].to)}</p>

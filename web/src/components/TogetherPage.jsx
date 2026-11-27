@@ -164,12 +164,12 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
       if (e.defaultPrevented || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (view.kind === 'meet') backToGroup();
+      if (view.kind === 'meet' && !view.home) backToGroup();
       else goHome();
     };
     window.addEventListener(BACK, onBack, true);
     return () => window.removeEventListener(BACK, onBack, true);
-  }, [view.kind, backToGroup, goHome]);
+  }, [view.kind, view.home, backToGroup, goHome]);
 
   const run = async (job, done) => {
     try {
@@ -191,20 +191,25 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
       },
     );
   // 친구와 둘이 시간 맞추기(11-28 사람 "같이 탭에서 일대일로도 웬투밋 가능하게(카톡처럼)"): 둘만 있는 그룹 '나 · 친구'를 처음 한 번 만들고
-  // (서버는 그룹 단위로 모임 시간표를 연다 — 새 표 없이), 그다음부터는 그 그룹을 연다. 열면 모임 시간표 만들기 칸이 바로 펼쳐져 있다
+  // (서버는 그룹 단위로 모임 시간표를 연다 — 새 표 없이) 바로 모임 시간표를 연다. 11-28 첫사용자 시험 2: 그룹 화면 + 칸 7개 만들기 창을 거치느라
+  // '시간 맞추기'가 무엇을 하는지 몰랐다 → 아직 안 끝난 둘의 시간표가 있으면 그것, 없으면 오늘부터 7일 · 9–22시 · 1시간으로 만들어 바로 칠하게
   const meetWith = (f) => {
-    const pairOf = (name) => data.groups.find((g) => g.members === 2 && g.name === name);
-    // 이미 있던 둘 그룹은 그대로 연다(만들어 둔 모임 시간표가 보이게), 새로 만들었으면 모임 시간표 만들기 칸까지 펼친다
     once(async () => {
       const me = await api.getMe().catch(() => null);
       const name = `${me?.name || '나'} · ${f.name}`.slice(0, 40);
-      const had = pairOf(name);
-      if (had) return { id: had.id };
-      const res = await api.createGroup(name);
-      await api.addFriendToGroup(res.group.id, f.id);
+      const day = dayStart(now);
+      let gid = data.groups.find((g) => g.members === 2 && g.name === name)?.id;
+      if (gid) {
+        const live = (await api.getGroup(gid)).meets.find((m) => m.to >= dateInput(day)); // 서버는 시작 날 늦은 것부터
+        if (live) return { gid, meetId: live.id };
+      } else {
+        gid = (await api.createGroup(name)).group.id;
+        await api.addFriendToGroup(gid, f.id);
+      }
+      const res = await api.createMeet(gid, { title: `${f.name}님과 약속`, from: dateInput(day), to: dateInput(addDays(day, 6)), dayStart: '09:00', dayEnd: '22:00', slot: 30, length: 60 });
       load();
-      return { id: res.group.id, meet: `${f.name}님과 약속` };
-    }, ({ id, meet }) => setView({ kind: 'group', id, groupId: id, meet }));
+      return { gid, meetId: res.meet.id };
+    }, ({ gid, meetId }) => setView({ kind: 'meet', id: meetId, groupId: gid, home: true })); // 뒤로 = 친구 목록(둘 그룹 화면은 거치지 않는다)
   };
   // 한 번만 갈 요청(만들기 · 초대 · 넣기 · 이름 바꾸기): 응답 전에 또 누르면 무시. 칠하기는 막지 않게 run 그대로 쓴다
   const once = async (job, done) => {
@@ -356,7 +361,6 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
           <GroupPanel
             key={view.id}
             id={view.id}
-            startMeet={view.meet}
             friends={data.friends}
             now={now}
             run={once}
@@ -368,7 +372,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
             onSnack={onSnack}
           />
         )}
-        {view.kind === 'meet' && <MeetPanel key={view.id} id={view.id} now={now} run={run} onBack={backToGroup} onSnack={onSnack} />}
+        {view.kind === 'meet' && <MeetPanel key={view.id} id={view.id} now={now} run={run} home={view.home} onBack={view.home ? goHome : backToGroup} onSnack={onSnack} />}
       </div>
       {example && <p className="sr-only">예시 자료예요. 실제 친구나 그룹이 아니에요.</p>}
     </div>
@@ -376,18 +380,18 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
 }
 
 // run = 한 번만 갈 요청(TogetherPage once), busy = 그 요청이 가는 중, onLeft = 나간 뒤 목록으로
-function GroupPanel({ id, friends, now, startMeet = null, run: once, busy, onBack, onLeft, onChanged, onMeet, onSnack }) {
+function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChanged, onMeet, onSnack }) {
   const [g, setG] = useState(null);
   const [failed, setFailed] = useState(null); // 못 불러온 오류
   const [link, setLink] = useState(null);
   const [rename, setRename] = useState(null);
   const [pickFriend, setPickFriend] = useState('');
-  // 모임 시간표 만들기 칸(null = 닫힘). 친구와 '시간 맞추기'로 열었으면(startMeet = 이름) 처음부터 펼쳐 둔다
+  // 모임 시간표 만들기 칸(null = 닫힘)
   const meetForm = (title = '모임') => {
     const day = dayStart(now);
     return { title, from: dateInput(day), to: dateInput(addDays(day, 6)), dayStart: '09:00', dayEnd: '22:00', slot: 30, length: 60 };
   };
-  const [form, setForm] = useState(() => (startMeet ? meetForm(startMeet) : null));
+  const [form, setForm] = useState(null);
   const load = useCallback(() => {
     api.getGroup(id).then(setG, setFailed);
   }, [id]);
@@ -687,7 +691,7 @@ function GroupPanel({ id, friends, now, startMeet = null, run: once, busy, onBac
   );
 }
 
-function MeetPanel({ id, now, run, onBack, onSnack }) {
+function MeetPanel({ id, now, run, home = false, onBack, onSnack }) {
   const [m, setM] = useState(null);
   const [failed, setFailed] = useState(null); // 못 불러온 오류
   const [paint, setPaint] = useState(false);
@@ -736,7 +740,7 @@ function MeetPanel({ id, now, run, onBack, onSnack }) {
       <section className="card t-card" aria-busy="true">
         <div className="tasks-head">
           <button type="button" className="btn-text quiet t-back" onClick={onBack}>
-            ← 그룹
+            {home ? '← 목록' : '← 그룹'}
           </button>
           <p className="hint">불러오는 중</p>
         </div>
@@ -755,8 +759,9 @@ function MeetPanel({ id, now, run, onBack, onSnack }) {
   return (
     <section className="card t-card t-panel meet" aria-labelledby="t-meet-title">
       <div className="tasks-head">
-        <button type="button" className="btn-text quiet t-back" title={m.meet.group} onClick={onBack}>
-          ← {m.meet.group}
+        {/* 11-28 첫사용자 시험 2: '← 그룹 이름'이 잘려 무엇으로 가는지 몰랐다 → 가는 곳을 짧게, 이름은 풍선 글로 */}
+        <button type="button" className="btn-text quiet t-back" title={home ? '같이 목록' : m.meet.group} onClick={onBack}>
+          {home ? '← 목록' : '← 그룹'}
         </button>
         <h2 id="t-meet-title" ref={title} tabIndex={-1} className="card-title">
           {m.meet.title}
@@ -789,8 +794,11 @@ function MeetPanel({ id, now, run, onBack, onSnack }) {
           </div>
         )}
         <span className="hint">{painting ? '누르거나 끌어서 되는 칸과 안 되는 칸을 바꿔요' : '칸을 누르면 되는 사람이 보여요'}</span>
-        {painting && myMarks.length > 0 && (
-          <TwoStep className="btn-text quiet" label="달력대로 되돌리기" sure={`한 번 더 누르면 칠한 ${myMarks.length}칸을 지워요`} onGo={() => mark(myMarks.map((s) => ({ start: s.start, state: null })))} />
+        {/* 자리는 칠하기 동안 늘 잡아 둔다: 첫 칸을 칠하자 단추가 생기며 표가 52 px 밀려 다음 칸을 잘못 칠했다(11-28 첫사용자 시험 2) */}
+        {painting && (
+          <span className="meet-reset" style={myMarks.length ? undefined : { visibility: 'hidden' }} aria-hidden={myMarks.length ? undefined : true}>
+            <TwoStep className="btn-text quiet" label="달력대로 되돌리기" sure={`한 번 더 누르면 칠한 ${myMarks.length}칸을 지워요`} onGo={() => mark(myMarks.map((s) => ({ start: s.start, state: null })))} />
+          </span>
         )}
       </div>
       <div className="list-scroll meet-scroll">

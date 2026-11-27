@@ -1,6 +1,6 @@
 // 지금 정리(11-13 사람 피드백 10 '할 일 바로 정리' · 15 '메모 더 똑똑하게 정리', AI 0ea4fff, 시연 9판 '지금 정리 · 정리 보기 · 이대로 정리하기').
 // 밤 정리(01:30)를 기다리지 않고 지금: 창을 열면 정리 보기(아무것도 안 바뀜) → 줄마다 넣을지 고르고 → '이대로 정리하기'.
-// 할 일이 될 메모는 줄마다 '그대로(AI 마감) · 오늘 · 내일 · 일주일 안 · 빼기'(결정 '메모 정리', 9판). 고른 마감은 서버가 그대로 넣는다(worker 4_night keepDue).
+// 할 일이 될 메모는 줄마다 '적은 대로(AI가 읽은 마감, 없으면 '마감 없음' — 11-28 첫사용자 시험 2: '그대로'가 무엇인지 몰랐다) · 오늘 · 내일 · 일주일 안 · 빼기'(결정 '메모 정리', 9판). 고른 마감은 서버가 그대로 넣는다(worker 4_night keepDue).
 // AI 한 번이라 몇 초~수십 초 걸린다. 10분에 5번까지(429) · AI 없음(503) · AI 실패(502)는 서버 문장 그대로, 그 밖의 서버 오류는 이 창 문장(failText).
 import { useEffect, useState } from 'react';
 import * as api from '../api.js';
@@ -67,11 +67,11 @@ export default function TidySheet({ onClose, onDone }) {
 
   // 넣는 동안은 닫지 않는다(늦게 온 onDone이 그사이 연 다른 창을 닫거나, 실패를 못 보지 않게 — 메모 팝업 저장과 같게)
   return (
-    <Sheet title="메모에서 일정 · 할 일 찾기" onClose={busy ? () => {} : onClose} front>
+    <Sheet title="메모 정리" onClose={busy ? () => {} : onClose} front>
       {/* 기다림 글 → 결과 요약을 늘 있는 한 칸에(결과가 오면 화면 읽기가 알린다) */}
       {(res || !error) && (
         <p className={res ? 'tidy-summary' : 'hint'} role="status">
-          {res ? res.summary : '정리하지 않은 메모와 걸리는 시간을 모르는 할 일을 살펴보는 중이에요. 몇십 초 걸릴 수 있어요'}
+          {res ? res.summary : '정리하지 않은 메모에서 일정 · 할 일을 찾고, 걸리는 시간을 모르는 할 일을 살펴보는 중이에요. 몇십 초 걸릴 수 있어요'}
         </p>
       )}
       {error && (
@@ -95,7 +95,7 @@ export default function TidySheet({ onClose, onDone }) {
       )}
       {res && (
         <>
-          {usable > 0 && <p className="hint">할 일은 언제까지 할지 고르고, 빼고 싶은 줄은 ‘빼기’를 고르거나 체크를 풀어요. 뺀 메모는 그대로 남아요.</p>}
+          {usable > 0 && <p className="hint">할 일은 언제까지 할지 고르고, 넣고 싶지 않은 줄은 ‘빼기’를 골라요. 뺀 메모는 메모에 그대로 남아요.</p>}
           {rows > 0 && (
             <ul className="tidy-list">
               {plan.memos.map((m) => (
@@ -122,7 +122,7 @@ export default function TidySheet({ onClose, onDone }) {
                             };
                             return (
                               <button key={k} type="button" aria-pressed={on} onClick={pick}>
-                                {label}
+                                {k === 'ai' ? (m.due ? '적은 대로' : '마감 없음') : label}
                               </button>
                             );
                           })}
@@ -166,9 +166,12 @@ export default function TidySheet({ onClose, onDone }) {
                 {busy ? '정리하는 중' : '이대로 정리하기'}
               </button>
             )}
-            <button type="button" className="btn-text quiet" disabled={busy} onClick={onClose}>
-              닫기
-            </button>
+            {/* 닫기는 위 머리 하나(11-28 첫사용자 시험 2: 위 · 아래 두 개) — 넣을 것이 없을 때만 여기에도 */}
+            {usable === 0 && (
+              <button type="button" className="btn-text quiet" disabled={busy} onClick={onClose}>
+                닫기
+              </button>
+            )}
           </div>
         </>
       )}

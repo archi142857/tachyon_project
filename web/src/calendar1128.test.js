@@ -48,6 +48,18 @@ describe('달력 개편', () => {
     expect(dropDeadlineTwins(events, tasks).map((e) => e.id)).toEqual(['b', 'c', 'd']);
   });
 
+  it('내가 넣은 일정 · 사본 티가 없는 바깥 일정은 마감과 이름이 겹쳐도 남는다(11-28 같은 이름 사라짐)', () => {
+    const tasks = [{ id: 1, title: '토론 글 올리기', due: '2026-12-03T23:59:00+09:00' }];
+    const events = [
+      { id: 'mine', source: 'memo', title: '토론', start: '2026-12-03T15:30:00+09:00' },
+      { id: 'meet', source: 'together', title: '토론', start: '2026-12-03T17:00:00+09:00' },
+      { id: 'g', source: 'google', title: '토론', start: '2026-12-03T13:00:00+09:00' },
+      { id: 'due', source: 'google', title: '토론 글 올리기', start: '2026-12-03T23:59:00+09:00' },
+      { id: 'all', source: 'apple', title: '토론 글 올리기', start: '2026-12-03T00:00:00+09:00', end: '2026-12-04T00:00:00+09:00' },
+    ];
+    expect(dropDeadlineTwins(events, tasks).map((e) => e.id)).toEqual(['mine', 'meet', 'g']);
+  });
+
   it('과목 색: 가나다순으로 다섯 색에 나눠 두 과목이 한 색이 되지 않는다', () => {
     setCourses(['유기화학', '생명과학 실험', '미적분학', '일반화학', '공학수학']);
     const colors = ['유기화학', '생명과학', '미적분학', '일반화학', '공학수학 실습'].map(tint);

@@ -538,6 +538,12 @@ test("잘못된 요청과 남의 메모", async () => {
   assert.equal((await call(env, other, "POST", `/api/memo/${body.memo.id}/save`, { title: "x", date: "2026-11-10" })).status, 404);
   assert.equal((await call(env, other, "POST", `/api/memo/${body.memo.id}/cancel`)).status, 404);
   assert.equal((await call(env, other, "DELETE", `/api/memo/${body.memo.id}`)).status, 404);
+  // 글 고치기(11-28): 남의 메모 404 · 빈 글 400 · 고치면 목록에도
+  assert.equal((await call(env, other, "PATCH", `/api/memo/${body.memo.id}`, { text: "x" })).status, 404);
+  assert.equal((await call(env, me, "PATCH", `/api/memo/${body.memo.id}`, { text: "  " })).status, 400);
+  const fixed = await call(env, me, "PATCH", `/api/memo/${body.memo.id}`, { text: "내일 4시 스터디" });
+  assert.equal(fixed.body.memo.text, "내일 4시 스터디");
+  assert.equal((await call(env, me, "GET", "/api/memo")).body.memos.at(-1).text, "내일 4시 스터디");
   assert.equal((await call(env, me, "GET", "/api/memo/abc")).status, 404);
   assert.equal((await call(env, other, "GET", "/api/memo")).body.memos.length, 0);
 });

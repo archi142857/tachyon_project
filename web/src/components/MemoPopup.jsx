@@ -76,6 +76,15 @@ function dueText(p) {
 // 메모에 하기로 한 날·때를 썼으면(popup.plan = when, 11-15 사람 "월요일 오전에 … 추천 시간대가 오전이 아닌 것 같은데")
 // 그날의 일정을 비켜 그때(when.from~to)에서 먼저: '추천 내일 9:00–9:15'. 그날이 오늘이 아니면 열린 할 일은 앞에 두지 않는다
 export function planText(items, plan, when) {
+  const { slots, today, name } = planSlots(items, plan, when);
+  return items.map((t, i) => {
+    const time = t.minutes ? `예상 ${minutesLabel(t.minutes).replace('약 ', '')}` : '예상 시간 ?';
+    if (!plan || !t.minutes) return when ? `${time} · ${planLabel(when, plan?.now)}에` : time;
+    return `${time} · ${slots[i] ? `추천 ${name}${hm(slots[i][0])}~${hm(slots[i][1])}` : when ? `${planLabel(when, plan.now)}엔 빈 시간이 없어요` : today ? '오늘은 빈 시간이 없어요' : ''}`;
+  });
+}
+// 할 일마다 넣어 본 자리 [from, to](분) · 오늘인지 · 앞말('오늘 ' · '월요일 ')
+export function planSlots(items, plan, when) {
   const day = when ? dayStartKst(when.date) : plan?.today;
   const today = !when || (plan && daysUntil(day, plan.now) === 0);
   const { fixed = {}, plans = {} } = plan ?? {};
@@ -87,11 +96,7 @@ export function planText(items, plan, when) {
   const span = when && when.from != null ? [when.from, when.to] : undefined;
   const slots = plan ? daySlots([...shown, ...items.map((t) => ({ minutes: t.minutes, ready: 1, window: span }))], busy, today ? minuteOfDay(plan.now) : 0).slice(shown.length) : [];
   const name = today ? '오늘 ' : `${planLabel({ date: when.date }, plan?.now)} `; // 11-28 첫사용자: '추천 9:50~10:20'이 오늘인지 마감날인지 몰랐다
-  return items.map((t, i) => {
-    const time = t.minutes ? `예상 ${minutesLabel(t.minutes).replace('약 ', '')}` : '예상 시간 ?';
-    if (!plan || !t.minutes) return when ? `${time} · ${planLabel(when, plan?.now)}에` : time;
-    return `${time} · ${slots[i] ? `추천 ${name}${hm(slots[i][0])}~${hm(slots[i][1])}` : when ? `${planLabel(when, plan.now)}엔 빈 시간이 없어요` : '오늘은 빈 시간이 없어요'}`;
-  });
+  return { slots, today, name };
 }
 
 function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing, source }) {
@@ -106,6 +111,10 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing, sour
   const [remind, setRemind] = useState(null);
   const items = [{ title: popup.title, minutes: popup.minutes ?? null }, ...(popup.also ?? [])];
   const notes = planText(items, plan, popup.plan);
+  // 11-28 첫사용자 시험 2: '추천 오늘 9:10~9:40'을 보고 넣었는데 그 시간이 어디에도 없었다 → 하나짜리 할 일이고 오늘 빈 자리가 있으면 '이 시간에 하기'를 고르게
+  const first = items.length === 1 && !popup.plan && popup.minutes ? planSlots(items, plan, null) : null;
+  const at = first?.today ? first.slots[0] : null;
+  const [doAt, setDoAt] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const setTitle = (i) => (e) => setForm((f) => ({ ...f, titles: f.titles.map((t, j) => (j === i ? e.target.value : t)) }));
   // 고친 이름은 같은 자리의 예상 시간을 그대로 쓴다. 비운 줄은 넣지 않는다
@@ -153,6 +162,14 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing, sour
           </div>
         </dl>
       )}
+      {at && !editing && (
+        <label className="hint popup-move">
+          <input type="checkbox" checked={doAt} onChange={(e) => setDoAt(e.target.checked)} />
+          <span className="num">
+            오늘 {hm(at[0])}~{hm(at[1])}에 하기. 켜면 오늘 화면 맨 앞에 그 시간으로 넣어요.
+          </span>
+        </label>
+      )}
       <RemindRow value={remind} onChange={setRemind} task noDue={editing ? !form.date : !popup.date || popup.date === '?'} />
       {error && (
         <p className="error" role="alert" style={{ marginTop: 6 }}>
@@ -165,7 +182,7 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing, sour
           className="btn"
           autoFocus
           disabled={busy || (editing && !form.titles.some((t) => t.trim()))}
-          onClick={() => onSave(editing ? toFields(form) : { kind: 'task', title: popup.title, date: popup.date, time: popup.time, minutes: popup.minutes ?? null, also: popup.also ?? [], remind })}
+          onClick={() => onSave(editing ? toFields(form) : { kind: 'task', title: popup.title, date: popup.date, time: popup.time, minutes: popup.minutes ?? null, also: popup.also ?? [], remind }, undefined, undefined, doAt && !editing ? at : null)}
         >
           넣기
         </button>

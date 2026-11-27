@@ -52,7 +52,7 @@ html .cal.wk .cal-grid .ev.past:hover { opacity: 0.9; }
 
 /* ── 맨 위: 종일 막대(여러 날은 이어진 하나) · 마감 칩 ── */
 html .cal.wk .cal-top { row-gap: 3px; align-items: stretch; }
-html .cal.wk .cal-top .axis-label { grid-column: 1; align-self: center; }
+html .cal.wk .cal-top .axis-label { grid-column: 1; align-self: stretch; display: flex; align-items: center; } /* stretch: 붙은 이름표 바탕이 줄 높이를 다 덮어 앞날 칩이 '종일 · 마감' 위로 새지 않게(11-28 달력 비교 6) */
 html .cal.wk .cal-top .chip.allday { width: auto; min-width: 0; margin: 0 2px; overflow: clip; text-overflow: ellipsis; }
 html .cal.wk .cal-top .chip.allday .lane-t { position: sticky; left: calc(var(--axis) + 6px); } /* 여러 날 막대를 굴려도 이름은 보이는 첫 칸에 */
 html .cal.wk .cal-top .chip.allday.cat-mine { background: var(--ink-fill); color: var(--on-ink); box-shadow: none; }
@@ -176,3 +176,22 @@ html .month-grid .mcell:is(.sun, .hol) .mdn { color: var(--cal-sun); }
 html .month-grid .mcell.sat .mdn { color: var(--cal-sat); }
 html .month-grid .mcell .mhol { display: block; max-width: 100%; overflow: hidden; font-size: 10px; line-height: 1.25; color: var(--cal-sun); text-overflow: ellipsis; white-space: nowrap; }
 .ag-date-btn .ag-hol { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--cal-sun, var(--text2)); }
+
+/* 알림 띠 단추가 '되돌리 / 기'로 쪼개지지 않게(11-28 달력 비교 16) */
+.snackbar button { white-space: nowrap; flex-shrink: 0; }
+.task .meta .task-dd .dd { vertical-align: 1px; } /* 할 일 줄의 D-day 알약(TasksCard TaskRow, 11-28) */
+/* 메모 하나 고치기 · 지우기(MemoCard MemoSheet, 11-28 달력 비교 3): 말풍선은 누르는 단추, '달력에 넣었어요 ›'는 그 일정으로 */
+.memo-log .bubble[role='button'] { cursor: pointer; }
+.memo-saved.link { border: 0; background: none; padding: 2px 0; font: inherit; font-size: 12px; line-height: 16px; color: var(--accent-text); cursor: pointer; }
+.memo-edit { width: 100%; box-sizing: border-box; min-height: 84px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-input, 10px); background: var(--card); color: var(--text); font: inherit; font-size: 16px; line-height: 22px; resize: vertical; }
+.menu-list button .menu-name { flex: 1 1 auto; min-width: 0; text-align: start; } /* 메뉴 연결 줄: 서비스 이름 + 밑에 하는 일(MenuSheet Row, 11-28) */
+/* 찾기(SearchSheet, 11-28 달력 비교 2): 칸 하나 · 종류별 묶음 · 줄 = 언제 + 이름 */
+.search-input { width: 100%; box-sizing: border-box; font-size: 16px; }
+.search-sheet .hint[role='status'] { margin: 8px 0 0; }
+.search-group { margin-top: 12px; display: grid; gap: 2px; }
+.search-group .group-title { margin: 0 0 4px; }
+.search-row { display: grid; grid-template-columns: minmax(84px, auto) 1fr; align-items: baseline; gap: 10px; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 15px; line-height: 20px; text-align: start; cursor: pointer; }
+.search-row:hover { background: var(--fill); }
+.search-when { font-size: 12px; color: var(--text3); white-space: nowrap; }
+.search-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.search-text small { color: var(--text3); font-size: 13px; }

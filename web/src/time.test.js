@@ -99,7 +99,8 @@ describe('마감 글', () => {
     expect(deadlineLabel(at(14, 18, 0), now)).toBe('마감 11/14(토) 18:00 · D-3');
     expect(deadlineLabel(at(9, 23, 59), now)).toBe('마감 지남 · 11/9(월) 23:59');
     expect(deadlineShort(at(11, 23, 59), now)).toBe('23:59');
-    expect(deadlineShort(at(13, 9, 0), now)).toBe('금 9:00');
+    expect(deadlineShort(at(13, 9, 0), now)).toBe('금요일 9:00');
+    expect(deadlineShort(at(12, 9, 0), now)).toBe('내일 9:00');
     expect(deadlineShort(at(25, 23, 59), now)).toBe('11/25 23:59');
     expect(deadlineShort(at(10, 9, 0), now)).toBe('지남');
     // 날짜만 마감은 그날 23:59(예전엔 한국 9:00으로 읽혀 오전 중에 '지남')
