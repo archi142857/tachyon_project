@@ -56,3 +56,7 @@ html[data-theme^='입자'] .login .btn-line { color: var(--ink); font-weight: 50
   :is(html, html[data-theme]) .shell .topbar { gap: 4px; padding-right: 8px; }
   :is(html, html[data-theme]) .shell .topbar > .btn-text { padding-inline: 8px; min-width: 40px; }
 }
+
+/* 사용법 '이전'(11-28): 건너뛰기는 왼쪽, 이전 · 다음은 오른쪽에 붙여 */
+.guide-actions .guide-prev { margin-left: auto; }
+.guide-actions .guide-prev + .btn { min-width: 112px; }

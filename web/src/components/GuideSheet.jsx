@@ -119,6 +119,12 @@ export default function GuideSheet({ onClose }) {
         <button type="button" className="btn-text quiet" onClick={close}>
           건너뛰기
         </button>
+        {/* 앞 장으로 돌아가는 단추(11-28): 밀기 · 점만으로는 키보드 · 화면 읽기로 돌아가기 어렵다 */}
+        {i > 0 && (
+          <button type="button" className="btn-line guide-prev" onClick={() => go(-1)}>
+            이전
+          </button>
+        )}
         {/* 열면 초점이 여기로(닫기가 아니라): Enter는 다음 장, ←/→도 바로 듣는다 */}
         <button type="button" className="btn" onClick={last ? close : () => go(1)} data-autofocus>
           {last ? '시작하기' : '다음'}
