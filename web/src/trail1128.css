@@ -1,21 +1,32 @@
-/* 11-28 월 달력 칸 밑 한 줄을 로고 모양으로(사람 "저 재생바처럼 생긴 거 타키온 로고 모양으로 바꿔주고, 지나온 날짜들 전체에 궤적을 그려줘.
-   앞으로 남은 날들에는 전부 남겨두고. 하루 단위로 궤적, 진행 중, 남은 거 나눠놓고, 진행 중인 것만 시간에 따라 변하게").
+/* 11-28 월 달력의 로고 궤적(사람 02:00 "저 재생바처럼 생긴 거 타키온 로고 모양으로 바꿔주고, 지나온 날짜들 전체에 궤적을 그려줘. 앞으로 남은 날들에는
+   전부 남겨두고. 하루 단위로 궤적, 진행 중, 남은 거 나눠놓고, 진행 중인 것만 시간에 따라 변하게", 02:12 "아 이게 아니지 다 이어져야지 저게").
    로고(Logo.jsx): 점이 왼쪽 벽에서 나와 오른쪽으로 가며 점 지름만큼 굵은 띠를 남기고, 띠는 벽 쪽으로 옅어진다(--text 14% → 41% → 75%).
-   하루에 로고 하나: 오늘 .dp = 0시부터 지금(--p)까지 띠 + 빨간 점(--now), 지난날 .dp.done = 띠만 칸 끝까지(점은 지나가서 없음, 조금 옅게),
-   남은 날 = 그리지 않는다. 회색 길(재생바의 남은 칸)은 뺐다. 모든 테마 같은 모양 — unify1115.css · nine.css의 .dp를 덮는다(그 뒤에 읽는다).
-   :is(html, html[data-theme])는 바우하우스(속성 없음)와 다른 테마 모두에 맞고 세기는 html[data-theme]만큼이라 nine.css와 같은 세기에서 뒤가 이긴다 */
-:is(html, html[data-theme]) .mcell .dp { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 5px; background: none; pointer-events: none; }
-/* 꽉 찬 칸(줄 셋 + '+N')에서도 '+N' 글이 띠에 얹히지 않게: 칸 밑에 붙이고(bottom 2px), 넓은 화면의 '+N' 줄은 2px 낮춘다(폰은 shape.css 값 그대로) */
-@media (min-width: 600px) { .month-grid .mmore { line-height: 12px; } }
-:is(html, html[data-theme]) .mcell .dp::before {
-  content: '';
+   달력: 주(줄)마다 띠 하나(MonthCalendar.jsx trailRows → .mtrail)를 판 위에 덧그려 칸 사이 틈까지 잇는다. 다 지난 주 = 줄 끝까지,
+   오늘이 든 주 = 지금까지 + 빨간 점(--now, 1분마다 늘어남), 남은 날 = 없음. 진하기 --a → --b는 시간을 따라 이어진다(지금 75%, 4주 전부터 14%).
+   예전 칸 안 줄(.dp, unify1115.css · nine.css)은 더 그리지 않는다. 테마 값만 쓴다 */
+.month-grid { position: relative; --mgap: 1px; }
+/* 칸 사이 틈 = 판의 gap과 같은 값(shell.css 1px, nine.css · polish1121.css 6px). 오늘 줄의 점 자리를 셈하는 데 쓴다 — gap을 바꾸면 여기도 */
+html[data-theme^='입자'] .month-grid,
+html[data-theme='뉴모피즘'] .month-grid { --mgap: 6px; }
+
+/* 판의 덧그림: position: absolute라 칸 자리를 차지하지 않고, grid-row(줄) × 1 / -1(일곱 칸 + 틈)이 그릴 자리다 */
+.month-grid > .mtrail {
   position: absolute;
+  grid-column: 1 / -1;
   left: 0;
-  top: 0;
-  width: var(--p, 100%);
-  height: 100%;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--text) 14%, transparent), color-mix(in srgb, var(--text) 41%, transparent) 60%, color-mix(in srgb, var(--text) 75%, transparent));
+  bottom: 2px;
+  width: 100%;
+  height: 5px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--text) var(--a), transparent), color-mix(in srgb, var(--text) var(--b), transparent));
 }
-:is(html, html[data-theme]) .mcell .dp::after { content: ''; position: absolute; left: var(--p); top: 0; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--now); box-shadow: none; }
-:is(html, html[data-theme]) .mcell .dp.done::before { opacity: 0.5; }
-:is(html, html[data-theme]) .mcell .dp.done::after { content: none; }
+/* 오늘 줄: 오늘 칸(--c, 0 = 월)의 하루 중 지난 몫(--p)까지. 칸 너비 = (줄 너비 − 틈 여섯) ÷ 7 */
+.month-grid > .mtrail.now { width: calc((var(--c) + var(--p)) * (100% - 6 * var(--mgap)) / 7 + var(--c) * var(--mgap)); }
+.month-grid > .mtrail.now::after { content: ''; position: absolute; right: -2.5px; top: 0; width: 5px; height: 5px; border-radius: 50%; background: var(--now); }
+/* 칸이 떨어진 테마(입자 · 뉴모피즘)는 칸 밑 여백 안쪽에 */
+html[data-theme^='입자'] .month-grid > .mtrail,
+html[data-theme='뉴모피즘'] .month-grid > .mtrail { bottom: 4px; }
+
+/* 꽉 찬 칸(줄 셋 + '+N')에서도 '+N' 글이 띠에 얹히지 않게 넓은 화면의 '+N' 줄을 2px 낮춘다(폰은 shape.css 값 그대로) */
+@media (min-width: 600px) { .month-grid .mmore { line-height: 12px; } }
