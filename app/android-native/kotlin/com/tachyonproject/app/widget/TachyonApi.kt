@@ -4,7 +4,7 @@
 // 쿠키 = WebView가 로그인 때 받은 tachyon_session(HttpOnly라 화면 JS는 못 읽지만 CookieManager는 읽는다).
 // 401이거나 쿠키가 없으면 NotLoggedIn, 그 밖의 실패(인터넷·5xx)는 IOException.
 // 쓰기 요청의 Origin 검사(worker/index.js sameOrigin)는 Origin 머리가 없으면 통과라 따로 보내지 않는다.
-// 메인 스레드에서 부르지 않는다(WidgetRefresh의 일꾼 스레드에서만).
+// 메인 스레드에서 부르지 않는다(WidgetRefresh · QuickMemoActivity의 일꾼 스레드에서만).
 package com.tachyonproject.app.widget
 
 import android.content.Context
@@ -30,6 +30,8 @@ object TachyonApi {
     fun get(c: Context, path: String): JSONObject = request(c, "GET", path, null)
 
     fun patch(c: Context, path: String, body: JSONObject): JSONObject = request(c, "PATCH", path, body)
+
+    fun post(c: Context, path: String, body: JSONObject): JSONObject = request(c, "POST", path, body)
 
     private fun request(c: Context, method: String, path: String, body: JSONObject?): JSONObject {
         val root = base(c)

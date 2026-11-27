@@ -13,5 +13,19 @@
 
     <string name="widget_memo_title">메모</string>
     <string name="widget_memo_hint">적기만 하세요(예: 내일 3시 팀플)</string>
-    <string name="widget_memo_desc">Tachyon 메모 칸을 바로 열어요</string>
+    <string name="widget_memo_desc">앱을 열지 않고 바로 메모해요</string>
+    <!-- 빠른 메모 창(QuickMemoActivity, 11-28) -->
+    <string name="quick_memo_title">빠른 메모</string>
+    <string name="quick_memo_send">보내기</string>
+    <string name="quick_memo_sending">보내는 중</string>
+    <string name="quick_memo_close">닫기</string>
+    <string name="quick_memo_saved">메모했어요</string>
+    <string name="quick_memo_failed">보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요</string>
+    <string name="quick_memo_ask_event">일정에 넣을까요?</string>
+    <string name="quick_memo_ask_task">할 일에 넣을까요?</string>
+    <string name="quick_memo_put">넣기</string>
+    <string name="quick_memo_only">메모로만</string>
+    <string name="quick_memo_event_saved">일정에 넣었어요</string>
+    <string name="quick_memo_task_saved">할 일에 넣었어요</string>
+    <string name="quick_memo_saved_only">메모는 남았어요. 넣기는 앱에서 다시 해 주세요</string>
 </resources>

@@ -10,7 +10,7 @@ import BookmarkletDemo, { useDemoStep } from './BookmarkletDemo.jsx';
 import TokenDemo, { TOKEN_STEPS } from './TokenDemo.jsx';
 import * as api from '../api.js';
 import { ETL_ORIGIN, bookmarklet, giftFrom, maskToken, onEtlLinked, tokenFrom } from '../etlToken.js';
-import { appBrowser, canEtlLogin, etlLogin, inApp, openOutside } from '../native.js';
+import { appBrowser, canEtlLogin, etlLogin, inApp, inDesktop, openOutside } from '../native.js';
 import { canSave, saveFiles } from '../saveFiles.js';
 import { hhmm, kst } from '../time.js';
 import Sheet from './Sheet.jsx';
@@ -44,6 +44,7 @@ async function readCopied() {
 // 원터치 칸: 앱이면 로그인 창, PC면 북마크. 폰 웹은 null(아래 직접 넣기). → { token, ics }를 onGift로
 export function oneTouchKind() {
   if (inApp()) return canEtlLogin() ? 'app' : 'old-app';
+  if (inDesktop()) return 'app'; // 데스크톱 앱(desktop/): 로그인 창이 eTL에서 토큰을 만들어 온다
   return window.matchMedia?.('(pointer: fine)').matches ? 'pc' : null;
 }
 

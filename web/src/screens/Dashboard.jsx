@@ -1708,7 +1708,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
                 onToday={() => setWeekFrom(today)}
                 onJump={showWeekOf}
                 onEvent={(event) => setSheet({ event })}
-                onTask={(task) => setSheet({ task })}
+                onTask={(task) => setSheet({ act: task })}
                 onDay={(day) => seedDay(day, '')}
                 onAdd={newEventAt}
                 onDrop={dropEvent}
@@ -1734,7 +1734,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             ))}
           {page === 'tasks' && (
             <div className="tasks-grid">
-              <TaskList tasks={openTasks} loading={!got.rank} failed={got.rank === null} onRetry={() => reloadRef.current()} now={now} plan={plan} subjects={subjects} onDone={doneTask} onEdit={(task) => setSheet({ task })} onLater={laterTask} onDoneList={() => setSheet('done')} />
+              <TaskList tasks={openTasks} loading={!got.rank} failed={got.rank === null} onRetry={() => reloadRef.current()} now={now} plan={plan} subjects={subjects} onDone={doneTask} onEdit={(task) => setSheet({ act: task })} onLater={laterTask} onDoneList={() => setSheet('done')} />
             </div>
           )}
           {page === 'memo' && <div className="memo-page">{memoCardOf()}</div>}

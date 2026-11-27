@@ -1,0 +1,27 @@
+{
+  "name": "tachyon-desktop",
+  "productName": "Tachyon",
+  "version": "0.1.0",
+  "description": "Tachyon 데스크톱 앱: 배포 사이트를 창 하나에 띄우고 빠른 메모 · eTL 원터치 · 브라우저 로그인을 붙인다",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.2.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.tachyonproject.desktop",
+    "productName": "Tachyon",
+    "files": ["main.js", "preload.js", "etl-preload.js", "memo.html", "memo-preload.js", "build/icon.png"],
+    "protocols": [{ "name": "Tachyon", "schemes": ["tachyon"] }],
+    "artifactName": "Tachyon-${os}-${arch}.${ext}",
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": true, "perMachine": false },
+    "mac": { "target": "dmg", "category": "public.app-category.productivity" },
+    "linux": { "target": ["AppImage", "deb"], "category": "Office", "maintainer": "Tachyon Project" }
+  }
+}

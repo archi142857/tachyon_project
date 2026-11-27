@@ -53,7 +53,7 @@
             android:name="com.tachyonproject.app.news.NewsJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
-        <!-- 위젯 둘 더(11-27): 지금 · 다음(NextWidget — 오늘 일정과 같은 저장분, 시작 · 끝 때 다시 그리는 알람) · 빠른 메모(MemoWidget — tachyon://memo로 앱 열기) -->
+        <!-- 위젯 둘 더(11-27): 지금 · 다음(NextWidget — 오늘 일정과 같은 저장분, 시작 · 끝 때 다시 그리는 알람) · 빠른 메모(MemoWidget — 작은 메모 창 QuickMemoActivity) -->
         <receiver
             android:name="com.tachyonproject.app.widget.NextWidget"
             android:exported="false"
@@ -65,6 +65,21 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_next_info" />
         </receiver>
+        <!-- 빠른 메모 창(11-28): 메모 위젯을 누르거나 다른 앱에서 글을 'Tachyon'으로 공유하면 뜨는 작은 창 -->
+        <activity
+            android:name="com.tachyonproject.app.widget.QuickMemoActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/quick_memo_title"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
         <receiver
             android:name="com.tachyonproject.app.widget.MemoWidget"
             android:exported="false"

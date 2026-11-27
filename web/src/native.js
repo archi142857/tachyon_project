@@ -60,14 +60,26 @@ export async function appLogin() {
   await plugins().Browser.open({ url: `${window.location.origin}/api/login?app=${check}` });
 }
 
-/** eTL 원터치를 이 앱이 할 수 있나(EtlPlugin이 든 APK) */
-export const canEtlLogin = () => Boolean(plugins()?.TachyonEtl);
+// 데스크톱 앱(desktop/, 11-28): preload.js가 넣는 다리. 구글 로그인 · 캘린더 연결은 desktop/main.js가 기본 브라우저로 돌린다(화면은 그대로)
+const desk = () => window.TachyonDesktop;
+export const inDesktop = () => Boolean(desk());
+
+/** eTL 원터치를 이 앱이 할 수 있나(EtlPlugin이 든 APK · 데스크톱 앱) */
+export const canEtlLogin = () => Boolean(plugins()?.TachyonEtl || desk()?.etlLogin);
 
 /** 로그아웃 · 계정 지우기 뒤: 앱 쿠키(eTL 창이 받은 서울대 로그인 포함)를 지운다 — 같은 폰의 다음 계정이 앞사람 eTL로 연결되지 않게. 옛 APK(clear 없음)는 건너뜀 */
-export const clearEtlLogin = () => plugins()?.TachyonEtl?.clear?.().catch(() => null);
+export const clearEtlLogin = () => (desk() ? desk().etlClear() : plugins()?.TachyonEtl?.clear?.())?.catch(() => null);
 
 /** 앱 안 창에서 eTL 로그인 → { token, ics } | { error }. 창을 닫으면 reject(code 'closed') */
-export const etlLogin = () => plugins().TachyonEtl.open({ url: `${ETL_ORIGIN}/`, script: nativeScript() });
+export const etlLogin = () =>
+  desk()
+    ? desk()
+        .etlLogin(`${ETL_ORIGIN}/`, nativeScript())
+        .then((r) => {
+          if (r?.closed) throw Object.assign(new Error('closed'), { code: 'closed' }); // 다리 너머로는 오류의 code가 안 넘어와서 { closed }로 받는다
+          return r;
+        })
+    : plugins().TachyonEtl.open({ url: `${ETL_ORIGIN}/`, script: nativeScript() });
 
 /** 구글 캘린더 연결을 폰 브라우저에서(앱 안 화면은 구글이 막음). 끝나면 tachyon://gcal로 돌아와 /?gcal=… 로 간다 */
 export async function gcalInApp() {

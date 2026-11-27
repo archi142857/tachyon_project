@@ -1,0 +1,127 @@
+<!doctype html>
+<!-- 빠른 메모 창(main.js quickMemo): 적고 Enter → POST /api/memo. 서버 AI가 일정 · 할 일 같다고 하면 '넣을까요?'를 한 번 묻는다(폰 위젯 QuickMemoActivity.kt와 같은 흐름) -->
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>빠른 메모</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f1ea;
+        --card: #ffffff;
+        --text: #141414;
+        --text3: #625e57;
+        --line: #d9d4ca;
+        --accent: #141414;
+        --on-accent: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #161513;
+          --card: #22201d;
+          --text: #f2efe8;
+          --text3: #a8a399;
+          --line: #3a3732;
+          --accent: #f2efe8;
+          --on-accent: #141414;
+        }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+      textarea { width: 100%; height: 132px; resize: none; padding: 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; }
+      textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+      .row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+      .hint { flex: 1; color: var(--text3); font-size: 13px; }
+      button { min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1.5px solid var(--accent); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+      .main { background: var(--accent); color: var(--on-accent); }
+      .line { background: transparent; color: var(--text); }
+      button:disabled { opacity: 0.5; cursor: default; }
+      #ask { display: none; }
+      #ask h1 { margin: 4px 0 8px; font-size: 17px; }
+      #what { margin: 0; padding: 12px; border-radius: 10px; background: var(--card); border: 1.5px solid var(--line); white-space: pre-line; }
+      #say { min-height: 20px; margin: 8px 0 0; font-size: 13px; color: var(--text3); }
+    </style>
+  </head>
+  <body>
+    <section id="write">
+      <textarea id="box" maxlength="1000" placeholder="적기만 하세요(예: 내일 3시 팀플)" aria-label="메모" autofocus></textarea>
+      <div class="row">
+        <span class="hint">Enter로 보내기, Shift+Enter로 줄 바꿈</span>
+        <button type="button" class="main" id="send">보내기</button>
+      </div>
+    </section>
+    <section id="ask" aria-live="polite">
+      <h1 id="q"></h1>
+      <p id="what"></p>
+      <div class="row">
+        <span class="hint"></span>
+        <button type="button" class="line" id="only">메모로만</button>
+        <button type="button" class="main" id="put">넣기</button>
+      </div>
+    </section>
+    <p id="say" role="status"></p>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const say = (t) => ($('say').textContent = t);
+      const bye = (t) => {
+        say(t);
+        setTimeout(() => window.memo.close(), 900);
+      };
+      const DAYS = '일월화수목금토';
+      const day = (iso) => {
+        const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || '');
+        if (!m) return null;
+        const w = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay();
+        return `${+m[2]}월 ${+m[3]}일(${DAYS[w]})`;
+      };
+      const clean = (v) => (v && v !== '?' ? v : null);
+      let busy = false;
+
+      async function send() {
+        const text = $('box').value.trim();
+        if (!text || busy) return;
+        busy = true;
+        $('send').disabled = true;
+        $('send').textContent = '보내는 중';
+        say('');
+        const r = await window.memo.post('/api/memo', { text });
+        busy = false;
+        $('send').disabled = false;
+        $('send').textContent = '보내기';
+        if (r.status === 401) return say('로그인이 필요해요. Tachyon 창에서 로그인해 주세요');
+        if (r.status < 200 || r.status >= 300) return say(r.data?.error || '보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요');
+        const popup = r.data?.popup;
+        const id = r.data?.memo?.id;
+        if (!popup?.title || !id) return bye('메모했어요');
+        ask(id, popup);
+      }
+
+      function ask(id, popup) {
+        const task = popup.kind === 'task';
+        $('write').hidden = true;
+        $('ask').style.display = 'block';
+        $('q').textContent = task ? '할 일에 넣을까요?' : '일정에 넣을까요?';
+        const when = [day(popup.date), clean(popup.time)].filter(Boolean).join(' ');
+        $('what').textContent = [popup.title, when, clean(popup.place)].filter(Boolean).join('\n');
+        $('put').focus();
+        const answer = async (path, body, ok) => {
+          $('put').disabled = $('only').disabled = true;
+          const r = await window.memo.post(path, body);
+          bye(r.status >= 200 && r.status < 300 ? ok : '메모는 남았어요. 넣기는 Tachyon에서 다시 해 주세요');
+        };
+        $('put').onclick = () => answer(`/api/memo/${id}/save`, { ...popup, suggested: popup }, task ? '할 일에 넣었어요' : '일정에 넣었어요');
+        // 할 일 팝업을 '메모로만'이면 밤 정리가 다시 만들지 않게 취소를 알린다. 일정 팝업은 그냥 둔다(화면과 같게)
+        $('only').onclick = () => (task ? answer(`/api/memo/${id}/cancel`, { kind: 'task' }, '메모했어요') : bye('메모했어요'));
+      }
+
+      $('send').onclick = send;
+      $('box').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          send();
+        }
+      });
+      document.addEventListener('keydown', (e) => e.key === 'Escape' && window.memo.close());
+    </script>
+  </body>

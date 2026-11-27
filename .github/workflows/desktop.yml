@@ -1,0 +1,52 @@
+# 데스크톱 앱(윈도 · 맥 · 리눅스) 만들기. 흐름과 설치법: desktop/README.md
+name: 데스크톱 앱
+
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '!desktop/**/*.md', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write # Releases에 설치 파일 올리기
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 1. 설치 파일 만들기
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false' # 맥 서명 없이
+        run: |
+          npm install
+          npx electron-builder --publish never
+          ls dist
+
+      - name: 2. Releases '데스크톱-시험판'에 올리기
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes='Tachyon 데스크톱 앱(시험판). 윈도는 .exe, 맥은 .dmg, 리눅스는 .deb 또는 .AppImage를 받아 설치해 주세요. 서명이 없어 처음 한 번 경고가 뜰 수 있어요. 자세히: desktop/README.md'
+          gh release view 데스크톱-시험판 >/dev/null 2>&1 || gh release create 데스크톱-시험판 --prerelease --title "데스크톱 앱 (시험판)" --notes "$notes" || true
+          shopt -s nullglob
+          gh release upload 데스크톱-시험판 dist/*.exe dist/*.dmg dist/*.AppImage dist/*.deb --clobber
