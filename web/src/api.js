@@ -1,6 +1,7 @@
 // 화면이 서버와 주고받는 것은 모두 이 파일을 거친다. 주소와 JSON 모양은 web/API.md에 있다.
 // '예시로 둘러보기'(또는 주소 끝 ?example)일 때는 서버 대신 example.js의 지어낸 자료를 쓴다.
 // 시각은 schema.sql 머리말대로 '…T15:00:00+09:00', 종일 일정은 날짜만('2026-11-13').
+import { exampleAdmin } from './adminExample.js';
 import { applyExampleTidy, examplePopup, exampleTidy, makeExample } from './example.js';
 import { ME, groupDetail, groupFree, makeTogether, meetView, summary } from './togetherExample.js';
 import { CROWDED, dueThisWeek, topThree } from './tasks.js';
@@ -188,6 +189,7 @@ export async function logout() {
     if (err.status !== 401) throw err;
   }
   clearTaskLocal();
+  forgetAdmin();
 }
 
 // 계정 지우기(서버 1_login.js): { confirm: true }가 있어야 지운다. 내 자료를 모두 지우고 로그인 쿠키도 지운다.
@@ -200,7 +202,44 @@ export async function deleteAccount() {
   }
   const res = await call('DELETE', '/api/login/me', { confirm: true }, LONG_WAIT_MS); // 구글 캘린더 정리(12_gcal.js 끊기)까지 한다
   clearTaskLocal();
+  forgetAdmin();
   return res;
+}
+
+/* ── 11_admin (서버 세션, worker/11_admin.js · 11-13): 개발자 보기 — 사람을 알 수 없는 합계만, 개발자가 아니면 404 ── */
+
+// 개발자 계정으로 합계를 한 번 받은 기기에만 메뉴 '개발자 보기'를 둔다(이 표시). 처음은 숨은 주소 /?admin으로 연다.
+// 메뉴를 열 때마다 물어보지 않는 것은 개발자에게는 한 번 받는 데 D1 읽기가 몇천 줄이라서(서버 쪽지 261113-0123 '누를 때만')
+const ADMIN_KEY = 'tachyon_admin';
+export function adminSeen() {
+  try {
+    return localStorage.getItem(ADMIN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function forgetAdmin() {
+  try {
+    localStorage.removeItem(ADMIN_KEY);
+  } catch {
+    /* 저장소가 막힌 브라우저면 그대로 */
+  }
+}
+// → { from, to, days, activeUsers, daily, actions, popup, ai, collect, errors, tables, rowsRead }(web/API.md '11_admin'). 404 = 개발자가 아님
+export async function getAdminSummary(days = 14) {
+  if (ex) return reply(exampleAdmin(days), 300); // 예시는 이 기기에 표시를 남기지 않는다
+  try {
+    const r = await call('GET', `/api/admin/summary?days=${days}`);
+    try {
+      localStorage.setItem(ADMIN_KEY, '1');
+    } catch {
+      /* 표시만 못 남김 */
+    }
+    return r;
+  } catch (err) {
+    if (err.status === 404) forgetAdmin();
+    throw err;
+  }
 }
 
 // 학과·학년 저장(빠진 칸은 서버가 지금 값으로 채운다. 합친 결과에 학과 · 학년 1~8이 있어야 받는다)

@@ -82,6 +82,7 @@ function later(load) {
 }
 const CalendarSheet = later(() => import('../components/CalendarSheet.jsx'));
 const AiSheet = later(() => import('../components/AiSheet.jsx'));
+const AdminSheet = later(() => import('../components/AdminSheet.jsx'));
 const DeleteAccount = later(() => import('../components/DeleteAccount.jsx'));
 const DoneSheet = later(() => import('../components/DoneSheet.jsx'));
 const EtlSheet = later(() => import('../components/EtlSheet.jsx'));
@@ -624,6 +625,14 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     if (!text) return;
     setSnack(code === 'ok' || code === 'db_limit' ? { text } : { text, actionLabel: '다시 연결', onAction: () => setSheet('calendar') });
     params.delete('gcal');
+    window.history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
+  }, []);
+  // 개발자 보기 숨은 주소(/?admin, 쪽지 컨셉 261113-0104): 창을 열고 주소에서 뺀다. 개발자가 아니면 창이 한 줄로 알린다
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('admin')) return;
+    setSheet('admin');
+    params.delete('admin');
     window.history.replaceState(null, '', `${window.location.pathname}${params.size ? `?${params}` : ''}${window.location.hash}`);
   }, []);
   // 홈 화면 바로가기(/?page=…)로 왔으면 그 쪽을 이 탭에 적고 주소에서 뺀다 — 다른 쪽으로 옮긴 뒤 새로 고쳐도 보던 쪽 그대로
@@ -1843,6 +1852,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           example={example}
           email={user?.email}
           state={menuState}
+          admin={api.adminSeen()}
           canInstall={!standalone() && !installed}
           onInstall={() => {
             // 받아 둔 설치 창이 있으면(안드로이드 · PC 크롬) 메뉴를 닫고 바로 띄운다. 없으면(아이폰 · 이미 씀) 하는 법 안내 창. 이 탭에서 방금 설치했으면 숨긴다
@@ -1887,6 +1897,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       {/* 닫으면 일정도 다시 받는다 — '연결 끊기'는 구글에서 온 일정을 지우고 '지금 동기화'는 새 일정을 받는다(TT Wizard · eTL 창처럼) */}
       {sheet === 'calendar' && <CalendarSheet onClose={() => (setSheet(null), loadEvents())} />}
       {sheet === 'ai' && <AiSheet onClose={() => setSheet(null)} />}
+      {sheet === 'admin' && <AdminSheet onClose={() => setSheet(null)} />}
       {sheet === 'ttw' && (
         <TtwSheet
           initialLink={ttwFrom}

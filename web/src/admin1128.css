@@ -1,0 +1,16 @@
+/* 11-28 개발자 보기(AdminSheet.jsx, 쪽지 컨셉 261113-0104 · 서버 0123): 작은 표와 막대만. 테마 값만 쓴다 */
+.admin { display: grid; gap: 8px; }
+.admin h3 { margin: 10px 0 0; font-size: 15px; line-height: 22px; color: var(--text); }
+.admin-scroll { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; color: var(--text); }
+.admin-table th,
+.admin-table td { padding: 4px 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.admin-table th:first-child,
+.admin-table td:first-child { text-align: left; }
+.admin-table thead th { color: var(--text2); font-weight: 600; }
+.admin-table .admin-bar-cell { width: 40%; text-align: left; }
+.admin-bar { display: block; height: 8px; border-radius: 4px; background: var(--accent); }
+.admin-code { font: 13px/20px ui-monospace, Menlo, Consolas, monospace; }
+.admin-line { margin: 0; font-size: 14px; line-height: 22px; color: var(--text); }
+.admin-list { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 14px; line-height: 22px; color: var(--text); }
+.admin-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
