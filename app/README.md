@@ -12,7 +12,7 @@
 | 구글 캘린더 연동(11-20, 폰 브라우저로 나갔다가 `tachyon://gcal`로 돌아옴) | `web/src/native.js` `gcalInApp` | `worker/12_gcal.js` `POST /api/gcal/app` |
 | 알림(아침 브리핑 · 리마인드 · 마감 임박, 서버 푸시 없이 폰이 띄움) | `web/src/native.js` `planReminders` | `GET /api/reminders` |
 | 강의자료 폰 저장(11-19, `Download/Tachyon 강의자료/<과목>/`) | `web/src/saveFiles.js` → `TachyonWidget.download()` | `GET /api/etl/files/:id` |
-| 홈 화면 위젯(할 일 · 오늘 일정, 아래 칸) | `web/src/api.js` `widgetsChanged` | 있던 `/api/tasks` · `/api/events` 그대로 |
+| 홈 화면 위젯(할 일 · 오늘 일정 · 11-27 지금 · 다음 · 빠른 메모, 아래 칸) | `web/src/api.js` `widgetsChanged` | 있던 `/api/tasks` · `/api/events` 그대로 |
 | eTL 새 소식 폰 알림(11-27, 아래 칸): 새 과제 · 마감 바뀜 · 제출 확인 · 안 낸 과제 · 성적 · 새 공지 · 새 강의자료 중 내 설정에서 고른 것을 30분쯤마다 확인해 폰 알림 | `web/src/news.js` · 내 설정 `NewsRow.jsx` | `GET /api/news`(`worker/17_news.js`, 9_etl.js가 받을 때 적음) |
 | 메신저에서 일정 찾기(11-26, 아래 칸): 사람이 켜고 폰 '알림 접근'을 허용하면 카톡 · 문자 등 고른 앱 알림에서 날짜 · 시각 · 마감 말이 있는 메시지만 폰 안에 담음 | `web/src/chatFind.js` · 내 설정 `ChatFindRow.jsx` | `POST /api/chat/find`(`worker/16_chat.js`, 저장 안 함) |
 
@@ -45,7 +45,9 @@ APK는 그 실행의 Artifacts에 올라가고, main에서 돈 것만 Releases�
 | `widget/TachyonApi.kt` · `WidgetStore.kt` · `WidgetRefresh.kt` | 서버에서 받기 · 마지막 결과 저장 · 받아서 두 위젯 다시 그리기 |
 | `widget/TasksWidget*.kt` · `TodayWidget*.kt` | 위젯 두 개(틀 + 목록 줄) |
 | `widget/WidgetTapActivity.kt` | 줄·체크 누름을 받는 보이지 않는 창(안드로이드 14부터 뒤에서 앱 열기가 막혀서) |
-| `widget/WidgetPlugin.kt` | 화면 → 앱 다리: 위젯 새로 받기(`TachyonWidget.refresh()`) · 강의자료 폰 저장(`download({ api, to })` → `Download/<to>`) |
+| `widget/WidgetPlugin.kt` | 화면 → 앱 다리: 위젯 새로 받기(`TachyonWidget.refresh()`) · 강의자료 폰 저장(`download({ api, to })` → `Download/<to>`) · 글자판 띄우기(`keyboard()`, 11-27 빠른 메모) |
+| `widget/NextWidget.kt` | (11-27) 지금 · 다음 위젯 2×2: 지금 하는 일정(끝 시각까지) 또는 다음 일정을 크게 + 그다음 하나. 오늘 일정과 같은 저장분, 종일은 뺌, 시작 · 끝 · 자정에 다시 그리는 알람(정확하지 않은 알람) |
+| `widget/MemoWidget.kt` | (11-27) 빠른 메모 위젯 2×1: 누르면 `tachyon://memo`로 앱을 열고 화면이 메모 칸에 초점 + 글자판(`web/src/native.js` `focusMemo`) |
 | `EtlPlugin.kt` | eTL 원터치 창(`TachyonEtl.open({ url, script })`): 앱 안 WebView에 eTL → 로그인하면 eTL 쪽에서 script를 돌려 `TachyonEtl.done(JSON)`으로 받고 닫힘. 로그아웃 · 계정 지우기 뒤 `TachyonEtl.clear()` = 쿠키(서울대 로그인 포함)를 모두 지움 |
 | `res/` · `AndroidManifest-application.xml` | 위젯 모양(밝은·어두운 카드) · 등록 |
 

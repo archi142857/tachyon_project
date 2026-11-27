@@ -22,7 +22,7 @@ import MemoCard from '../components/MemoCard.jsx';
 import MeSheet from '../components/MeSheet.jsx';
 import MemoPopup from '../components/MemoPopup.jsx';
 import TaskActSheet from '../components/TaskActSheet.jsx';
-import { BACK, GCAL_BACK, NOTIFY_ASKED_KEY, NOTIFY_TAP, cancelSnooze, dueSoonOn, gcalInApp, inApp, notifyState, planReminders, snoozeNotify, syncDevice, takeNotify, tick, turnDueSoon } from '../native.js';
+import { BACK, cancelSnooze, dueSoonOn, focusMemo, GCAL_BACK, gcalInApp, inApp, launchedForMemo, MEMO_OPEN, NOTIFY_ASKED_KEY, NOTIFY_TAP, notifyState, planReminders, snoozeNotify, syncDevice, takeNotify, tick, turnDueSoon } from '../native.js';
 import { askedPrefs, readPrefs } from '../prefs.js';
 import { addFocus, arrange, fixTask, fixedOn, pinTask, planTask, plansFrom, snoozeTask, unpinTask, unsnoozeTask } from '../taskLocal.js';
 import { planLabel } from '../tasks.js';
@@ -546,6 +546,13 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       stop();
     };
   }, [example]);
+  // 빠른 메모 위젯(11-27): tachyon://memo로 열렸으면 메모 칸에 바로(떠 있는 창이 있으면 그 창이 먼저 — 초점을 뺏지 않는다)
+  useEffect(() => {
+    const go = () => !popupNow.current && setTimeout(focusMemo, 150); // 화면이 다 그려진 뒤
+    window.addEventListener(MEMO_OPEN, go);
+    launchedForMemo().then((yes) => yes && go(), () => null);
+    return () => window.removeEventListener(MEMO_OPEN, go);
+  }, []);
   // eTL 새 소식(11-27, news.js): 화면을 열 때 · 돌아올 때 켠 종류의 안 본 소식이 있으면 한 줄로 알리고 '보기' = 소식 창. 떠 있는 알림 줄은 덮지 않는다
   useEffect(() => {
     if (example) return;

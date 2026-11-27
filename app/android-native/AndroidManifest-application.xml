@@ -53,3 +53,26 @@
             android:name="com.tachyonproject.app.news.NewsJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- 위젯 둘 더(11-27): 지금 · 다음(NextWidget — 오늘 일정과 같은 저장분, 시작 · 끝 때 다시 그리는 알람) · 빠른 메모(MemoWidget — tachyon://memo로 앱 열기) -->
+        <receiver
+            android:name="com.tachyonproject.app.widget.NextWidget"
+            android:exported="false"
+            android:label="@string/widget_next_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_next_info" />
+        </receiver>
+        <receiver
+            android:name="com.tachyonproject.app.widget.MemoWidget"
+            android:exported="false"
+            android:label="@string/widget_memo_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_memo_info" />
+        </receiver>

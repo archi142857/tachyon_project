@@ -33,6 +33,9 @@ export function openOutside(url) {
 }
 
 export const GCAL_BACK = 'tachyon:gcal';
+// 빠른 메모 위젯(11-27, app/android-native/.../widget/MemoWidget.kt)이 tachyon://memo로 앱을 열었다 → 대시보드가 메모 칸에 초점 + 글자판
+export const MEMO_OPEN = 'tachyon:memo';
+export const MEMO_URL = 'tachyon://memo';
 const V_KEY = 'tachyon_app_v';
 const ASKED_KEY = 'tachyon_calendar_asked';
 const OWNER_KEY = 'tachyon_calendar_owner'; // 이 폰 캘린더를 올리기로 한 계정 id(폰 권한은 계정이 아니라 앱 것이라)
@@ -87,6 +90,7 @@ export function listenAppLogin() {
       if (window.dispatchEvent(new CustomEvent(GCAL_BACK, { detail: r, cancelable: true }))) window.location.href = `/?gcal=${encodeURIComponent(r)}`;
       return;
     }
+    if (to.host === 'memo') return void window.dispatchEvent(new CustomEvent(MEMO_OPEN)); // 빠른 메모 위젯(11-27)
     // 서버가 보내는 것은 login · gcal뿐 — 다른 쪽이 연 tachyon://…로 쓰던 화면 · 하던 로그인을 깨지 않게(host를 못 읽는 옛 WebView는 지금처럼)
     if (to.host && to.host !== 'login') return;
     const back = to.searchParams;
@@ -490,3 +494,21 @@ export const tick = () => {
     /* 막힌 브라우저 */
   }
 };
+
+/** 빠른 메모 위젯으로 앱이 처음 켜졌나(그때는 appUrlOpen 대신 처음 주소로 온다) — 한 번만 참 */
+let launchTaken = false;
+export async function launchedForMemo() {
+  if (launchTaken) return false;
+  launchTaken = true;
+  const r = await plugins()?.App?.getLaunchUrl?.().catch(() => null);
+  return Boolean(r?.url?.startsWith(MEMO_URL));
+}
+
+/** 메모 칸에 초점을 주고 글자판을 띄운다(앱: TachyonWidget.keyboard — 새 APK부터, 웹뷰는 손 누름 없는 초점에 글자판을 안 띄움) */
+export function focusMemo() {
+  const field = document.getElementById('memo-input');
+  if (!field) return false;
+  field.focus();
+  plugins()?.TachyonWidget?.keyboard?.().catch?.(() => null);
+  return true;
+}

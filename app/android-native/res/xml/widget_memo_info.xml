@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 빠른 메모 위젯 정보: 기본 2×1칸, 가로로 늘리기. 받을 것이 없어 저절로 다시 그리지 않는다(updatePeriodMillis 0) -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_memo_desc"
+    android:initialLayout="@layout/widget_memo"
+    android:previewLayout="@layout/widget_memo"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:resizeMode="horizontal"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

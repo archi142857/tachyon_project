@@ -137,13 +137,14 @@ object WidgetRefresh {
         }
     }
 
-    /** 홈 화면에 이 종류의 위젯이 하나라도 놓였나 */
+    /** 홈 화면에 이 종류의 위젯이 하나라도 놓였나(일정은 오늘 일정 · 지금 · 다음(11-27) 두 위젯이 같이 쓴다) */
     private fun placed(c: Context, kind: String): Boolean {
-        val provider = if (kind == WidgetStore.TASKS) TasksWidget::class.java else TodayWidget::class.java
-        return AppWidgetManager.getInstance(c)?.getAppWidgetIds(ComponentName(c, provider))?.isNotEmpty() == true
+        val m = AppWidgetManager.getInstance(c) ?: return false
+        val providers = if (kind == WidgetStore.TASKS) listOf(TasksWidget::class.java) else listOf(TodayWidget::class.java, NextWidget::class.java)
+        return providers.any { m.getAppWidgetIds(ComponentName(c, it))?.isNotEmpty() == true }
     }
 
-    /** 홈 화면에 놓인 두 위젯을 모두 다시 그린다 */
+    /** 홈 화면에 놓인 위젯(할 일 · 오늘 일정 · 지금 · 다음)을 모두 다시 그린다 */
     fun redraw(c: Context) {
         val m = AppWidgetManager.getInstance(c) ?: return // 위젯 기능이 없는 기기
         val tasks = m.getAppWidgetIds(ComponentName(c, TasksWidget::class.java))
@@ -152,6 +153,7 @@ object WidgetRefresh {
         val today = m.getAppWidgetIds(ComponentName(c, TodayWidget::class.java))
         TodayWidget.draw(c, m, today)
         m.notifyAppWidgetViewDataChanged(today, R.id.widget_list)
+        NextWidget.draw(c, m, m.getAppWidgetIds(ComponentName(c, NextWidget::class.java))) // 지금 · 다음(11-27): 목록 공장 없이 바로 그림
     }
 
     /** 두 위젯 공통 겉모양: 머리(제목 · 'HH:MM에 받음' · 새로고침) + 목록(비면 안내 글). 줄 누름 틀은 각 위젯이 붙인다 */

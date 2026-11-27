@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 지금 · 다음 위젯 · 빠른 메모 위젯 글자(11-27). 쓰는 곳: kotlin/…/widget/NextWidget.kt · MemoWidget.kt, layout/widget_next.xml · widget_memo.xml -->
+<resources>
+    <string name="widget_next_label">지금 · 다음</string>
+    <string name="widget_next_desc">지금 하는 일정이나 다음 일정을 크게, 그다음 일정까지 봐요</string>
+    <string name="widget_next_now">지금 · %1$s까지</string>
+    <string name="widget_next_next">다음 · %1$s</string>
+    <string name="widget_next_tomorrow">내일 · %1$s</string>
+    <string name="widget_next_then">그다음 %1$s %2$s</string>
+    <string name="widget_next_empty">오늘 · 내일 남은 일정이 없어요</string>
+    <string name="widget_next_sample_title">수업 이름</string>
+    <string name="widget_next_sample_meta">14:00–15:15 · 강의실</string>
+
+    <string name="widget_memo_title">메모</string>
+    <string name="widget_memo_hint">적기만 하세요 · 내일 3시 팀플</string>
+    <string name="widget_memo_desc">누르면 Tachyon 메모 칸에 바로 적어요</string>
+</resources>

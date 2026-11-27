@@ -4,6 +4,7 @@
 // download(11-19 강의자료 과목 폴더 저장, web/src/saveFiles.js): { api: '/api/etl/files/12', to: 'Tachyon 강의자료/<과목>/<파일>' }
 //   → 안드로이드 내려받기 관리자가 로그인 쿠키를 붙여 Tachyon 서버에서 받아 Download/<to>에 넣는다(진행은 알림, 파일 앱에서 과목 폴더로 보임).
 //   주소는 앱의 서버(TachyonApi.base)에만 — 화면이 다른 곳을 주어도 쿠키가 밖으로 나가지 않게.
+// keyboard(11-27 빠른 메모 위젯): 화면이 메모 칸에 초점을 준 뒤 부르면 글자판을 띄운다(웹뷰는 손 누름 없이 준 초점에는 글자판을 안 띄워서).
 // 등록은 MainActivity.onCreate에서 super 전에 registerPlugin.
 package com.tachyonproject.app.widget
 
@@ -11,6 +12,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -24,6 +26,16 @@ class WidgetPlugin : Plugin() {
         CookieManager.getInstance().flush()
         WidgetRefresh.start(context)
         call.resolve()
+    }
+
+    @PluginMethod
+    fun keyboard(call: PluginCall) {
+        activity.runOnUiThread {
+            val web = bridge.webView
+            web.requestFocus()
+            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(web, InputMethodManager.SHOW_IMPLICIT)
+            call.resolve()
+        }
     }
 
     @PluginMethod
