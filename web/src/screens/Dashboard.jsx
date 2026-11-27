@@ -38,7 +38,7 @@ import WidgetGrid from '../components/WidgetGrid.jsx';
 import { DEFAULT_ORDER, FIRST, LAYOUTS, readLayout, swapOrder, writeLayout } from '../todayLayout.js';
 import WeekCalendar, { calPad } from '../components/WeekCalendar.jsx';
 import AgendaList from '../components/AgendaList.jsx';
-import { dropDeadlineTwins } from '../layout.js';
+import { dropDeadlineTwins, isAllDay } from '../layout.js';
 import { setCourses, useThemeName } from '../themeName.js';
 import { PARTICLE, applyTheme } from '../themes.js';
 import { PLAN_DAYS, dateKey, eventOnlyDay, fromServerPlan, planDensity } from '../density.js';
@@ -136,6 +136,27 @@ const spanOf = (ev) => {
 };
 
 // 이미 홈 화면 앱이거나 Capacitor 앱이면 '홈 화면에 추가'를 숨긴다
+// 그냥 메모 뒤의 '할 일로 넣기' 제안은 잇달아 3번 안 누르면 그날은 더 묻지 않는다(11-28 친절 점검 10: 생각을 자주 적는 사람에게는 매번 묻는 셈이었다).
+// 이 기기에만 'YYYY-MM-DD:안 누른 수'로 적는다. 누르면 0부터
+const OFFER_KEY = 'tachyon_todo_offer';
+const offerSeen = (now) => {
+  try {
+    const [d, n] = (localStorage.getItem(OFFER_KEY) || '').split(':');
+    return d === dateInput(now) ? Number(n) || 0 : 0;
+  } catch {
+    return 0;
+  }
+};
+const offerLeft = (now) => offerSeen(now) < 3;
+const countOffer = (now, used) => {
+  try {
+    localStorage.setItem(OFFER_KEY, `${dateInput(now)}:${used ? 0 : offerSeen(now) + 1}`);
+  } catch {
+    /* 저장이 막힌 창(사생활 보호)은 늘 묻는다 */
+  }
+};
+// 알림 한 줄의 '언제': 오늘이면 '15:00에' · '오늘 종일로', 다른 날이면 '12/3(목) 15:00에' · '12/3(목) 종일로'
+const whenText = (ev, allDay, now) => (sameDay(ev.start, now) ? (allDay ? '오늘 종일로' : `${hhmm(ev.start)}에`) : `${shortDate(ev.start)}${allDay ? ' 종일로' : ` ${hhmm(ev.start)}에`}`);
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || !!window.Capacitor?.isNativePlatform?.();
 
 // 겹쳐 보기 고른 그룹 · 켜짐(이 기기, 11-13). 계정에 두려면 표를 바꿔야 해서 나중에.
@@ -350,6 +371,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const [popWin, setPopWin] = useState(null); // 가운데 새 창(11-20 사람 "새로운 창으로 가운데에 띄워줘")
   const [busy, setBusy] = useState(false);
   const [popupError, setPopupError] = useState(null); // 팝업 저장 실패 { memoId, text } — 팝업 안에 보인다(작은 창 · 가운데 창엔 스낵바가 없다)
+  const [memoJump, setMemoJump] = useState(null); // 찾기에서 누른 메모 id(MemoCard가 그 말풍선으로 굴려 잠깐 칠한다)
   const [sheet, setSheet] = useState(null); // 'menu' | 'inbox' | 'me' | 'done' | 'feedback' | 'install' | 'calendar' | 'etl' | 'ttw' | 'ai' | 'theme' | 'tidy' | 'delete' | 'news' | { event, edit? } | { newEvent } | { task } | { act, slot? }
   const [snack, setSnack] = useState(null);
   const [focus, setFocus] = useState(null); // 집중 타이머 { task, min, end }
@@ -847,23 +869,29 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       // 떠 있는 창 때문에 못 띄운 것(found): 할 일이면 AI가 읽은 이름 · 마감 그대로(suggested = 읽은 것), 일정이면 할 일로 바꾸지 않고 까닭만
       if (!show && page !== 'memo') {
         const read = found?.kind === 'task' && found.title !== '?';
+        const offer = found || offerLeft(now);
+        if (!found && offer) countOffer(now, false);
         setSnack(
           found && found.kind !== 'task'
             ? { text: '떠 있는 창이 있어 메모로 남겼어요. 그 창을 닫고 다시 보내 주세요' }
-            : {
-                text: found ? '떠 있는 창이 있어 메모로 남겼어요' : '메모로 남겼어요',
-                actionLabel: '할 일로 넣기',
-                onAction: () =>
-                  api.savePopup(memo.id, read ? { ...found, kind: 'task' } : { kind: 'task', title: text.slice(0, 200), edited: true }, read ? found : null).then(
-                    ({ task, tasks = [task] }) => (
-                      setMemos((m) => m.map((x) => (x.id === memo.id ? { ...x, handled: 1, task_id: task.id } : x))),
-                      loadRank(),
-                      tick(),
-                      setSnack({ text: tasks.length > 1 ? `할 일 ${tasks.length}개를 넣었어요` : `‘${task.title}’ 할 일에 넣었어요`, actionLabel: '되돌리기', onAction: undoTasks(tasks, memo.id) })
-                    ),
-                    (err) => setSnack({ text: why(err, '할 일에 넣지 못했어요. 잠시 후 다시 시도해 주세요') }),
-                  ),
-              },
+            : !offer
+              ? { text: '메모로 남겼어요' }
+              : {
+                  text: found ? '떠 있는 창이 있어 메모로 남겼어요' : '메모로 남겼어요',
+                  actionLabel: '할 일로 넣기',
+                  onAction: () => {
+                    countOffer(now, true);
+                    return api.savePopup(memo.id, read ? { ...found, kind: 'task' } : { kind: 'task', title: text.slice(0, 200), edited: true }, read ? found : null).then(
+                      ({ task, tasks = [task] }) => (
+                        setMemos((m) => m.map((x) => (x.id === memo.id ? { ...x, handled: 1, task_id: task.id } : x))),
+                        loadRank(),
+                        tick(),
+                        setSnack({ text: tasks.length > 1 ? `할 일 ${tasks.length}개를 넣었어요` : `‘${task.title}’ 할 일에 넣었어요`, actionLabel: '되돌리기', onAction: undoTasks(tasks, memo.id) })
+                      ),
+                      (err) => setSnack({ text: why(err, '할 일에 넣지 못했어요. 잠시 후 다시 시도해 주세요') }),
+                    );
+                  },
+                },
         );
       }
     } catch (err) {
@@ -1017,7 +1045,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       // 넣은 날 · 시각을 말해 주고 한 번에 되돌린다(11-21 오늘 일정 → 11-28 친절 시험 1: 다른 날 · 매주 넣은 것도. 함께 넣은 '그 전에 할 일'도).
       // 옮긴 일정(changeId)은 되돌릴 옛 일정이 가려져 있어 되돌리기 대신, 다른 날이면 '달력에서 보기'
       const today = sameDay(shown.start, now);
-      const when = repeat ? `매주 ${repeat}번` : today ? (shown.all_day ? '오늘 종일로' : `${hhmm(shown.start)}에`) : `${shortDate(shown.start)}${shown.all_day ? ' 종일로' : ` ${hhmm(shown.start)}에`}`;
+      const when = repeat ? `매주 ${repeat}번` : whenText(shown, shown.all_day, now);
       setSnack({
         text: `‘${shown.title}’ ${when} 넣었어요${prepText}`,
         ...(changeId
@@ -1061,9 +1089,12 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     }
     const app = 'suggested' in popup; // 앱이 쓴 메모의 팝업 — AI가 고른 게 아니라 팝업 정확도(취소 기록)에 넣지 않는다
     const kind = popup.popup.kind === 'task' || app ? 'task' : undefined;
+    const last = popup;
     api.cancelPopup(popup.memoId, kind, app).catch((err) => kind && setSnack({ text: why(err, '메모로만 두지 못했어요. 밤 정리 뒤에 할 일로 생기면 삭제해 주세요') }));
     if (kind) setMemos((m) => m.map((x) => (x.id === popup.memoId ? { ...x, handled: 1 } : x)));
     setPopup(null);
+    // 11-28 친절 점검 2: 폰에서 막을 스쳐 닫아도 말없이 끝나 다시 넣을 길이 없었다 → 한 줄 알림 + 다시 보기(서버는 취소 뒤에도 같은 메모의 저장을 받는다)
+    setSnack({ text: '메모로만 남겼어요', actionLabel: '다시 보기', onAction: () => setPopup(last) });
   }
 
   // 글자판 · 뒤로 단추(11-21 "거의 모든게 원터치"):
@@ -1220,8 +1251,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     setSheet(null);
     loadEvents();
     tick();
-    // 매주 반복이면 넣은 줄을 다 되돌린다
-    setSnack({ text: repeat ? `‘${event.title}’ 매주 ${repeat}번 넣었어요` : `‘${event.title}’ 넣었어요`, actionLabel: '되돌리기', onAction: () => Promise.all(ids.map((id) => api.deleteEvent(id))).then(() => ids.forEach(forgetEvent), undoFailed(loadEvents)) });
+    // 매주 반복이면 넣은 줄을 다 되돌린다. 언제 넣었는지도 말한다(11-28 친절 점검 9: 빈 칸을 눌러 넣으면 시각이 누른 자리로 정해지는데 확인할 길이 없었다)
+    setSnack({ text: `‘${event.title}’ ${repeat ? `매주 ${repeat}번` : whenText(event, isAllDay(event), now)} 넣었어요`, actionLabel: '되돌리기', onAction: () => Promise.all(ids.map((id) => api.deleteEvent(id))).then(() => ids.forEach(forgetEvent), undoFailed(loadEvents)) });
   }
 
   // 일정 끌어 옮기기 · 길이 바꾸기(11-14): 바로 옮겨 보이고, 실패하면 되돌린다. '되돌리기'는 옛 시각으로 다시 보낸다
@@ -1458,6 +1489,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       memos={memos}
       now={now}
       activeId={popup?.memoId}
+      jump={memoJump}
       waiting={waiting}
       loading={!got.memo}
       failed={got.memo === null}
@@ -1467,6 +1499,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       onClear={clearMemos}
       onEdit={editMemo}
       onDelete={deleteMemo}
+      onCopied={() => setSnack({ text: '복사했어요' })}
       onOpenEvent={openMemoEvent}
       onOpenTask={openMemoTask}
     />
@@ -2080,13 +2113,13 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       {sheet?.newEvent && <EventEditSheet event={sheet.newEvent} events={allEvents} onClose={() => setSheet(null)} onSave={addEvent} />}
       {sheet === 'search' && (
         <SearchSheet
-          events={allEvents}
+          events={dropDeadlineTwins(allEvents, openTasks)}
           tasks={rank.tasks}
           memos={memos}
           now={now}
           onEvent={(event) => setSheet({ event })}
           onTask={(task) => setSheet(task.done ? { task } : { act: task })}
-          onMemo={() => (setSheet(null), setPage('memo'))}
+          onMemo={(m) => (setSheet(null), setPage('memo'), setMemoJump(m.id), setTimeout(() => setMemoJump((j) => (j === m.id ? null : j)), 2500))}
           onClose={() => setSheet(null)}
         />
       )}

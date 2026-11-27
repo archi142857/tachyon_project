@@ -12,14 +12,16 @@ import { dDay } from '../layout.js';
 // note = 그 밑 한 줄 끝에 붙일 말(할 일 쪽: 오늘 화면에서 빠진 '내일로 미룸')
 export function TaskRow({ task, now, onDone, onEdit, onLater, track = false, note = '' }) {
   const ready = readyLabel(task);
-  const minutes = minutesLabel(task.minutes);
+  const minutes = task.minutes != null && minutesLabel(task.minutes); // 모르면 빼고(' · 시간 ?'는 고장처럼 보였다, 11-28 친절 점검 12) 할 일 창에서 정한다
   const slack = slackLabel(task.slack_days);
   // 마감은 날짜·시각을 늘 함께(11-11 사람 "마감 시간 같은 게 안 보이니까 불편함"). 지났으면 붉게, 오늘이면 진하게
   const late = task.due && dueAt(task.due) < new Date(now); // 날짜만 마감은 그날 23:59(dueAt)
   const soon = !late && task.due && daysUntil(task.due, now) === 0;
-  const due = <span className={late ? 'due late-due' : soon ? 'due soon' : 'due'}>{deadlineLabel(task.due, now)}</span>;
   // 사흘 안 마감은 달력과 같은 D-day 알약(오늘 · D-1 빨강, D-2 · D-3 주황). 11-28 첫사용자 시험 2: 오늘 화면의 '내일 마감'이 회색 12 px라 덜 급해 보였다
   const dd = task.due && !task.done && !late ? dDay(dueAt(task.due).getTime(), now) : null;
+  const pill = dd && dd.level !== 'calm';
+  // 알약이 있으면 글 끝의 ' · D-2'는 뺀다(11-28 친절 점검 11: 'D-2 마감 11/30(월) 18:00 · D-2')
+  const due = <span className={late ? 'due late-due' : soon ? 'due soon' : 'due'}>{deadlineLabel(task.due, now, { dday: !pill })}</span>;
   return (
     <div className={task.done ? 'task done' : 'task'} style={{ '--c': tint(task.title) }}>
       <input type="checkbox" aria-label={`${task.title} 끝내기`} title="끝내기" checked={!!task.done} onChange={() => onDone(task)} />
@@ -28,7 +30,7 @@ export function TaskRow({ task, now, onDone, onEdit, onLater, track = false, not
           {task.title}
         </button>
         <span className="meta num">
-          {dd && dd.level !== 'calm' && (
+          {pill && (
             <span className={`task-dd ${dd.level}`}>
               <span className="dd">{dd.text}</span>{' '}
             </span>

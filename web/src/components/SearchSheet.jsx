@@ -46,7 +46,7 @@ export default function SearchSheet({ events, tasks, memos, now, onEvent, onTask
       />
       {q.trim() && (
         <p className="hint" role="status">
-          {total ? `${total}개 찾았어요` : '찾지 못했어요'} · 일정은 받아 둔 기간(앞뒤 몇 주)에서만 찾아요
+          {total ? `${total}개 찾았어요` : '찾지 못했어요 · 일정은 받아 둔 기간(앞뒤 몇 주)에서만 찾아요'}{/* 단서는 못 찾았을 때만(11-28 친절 점검 14) */}
         </p>
       )}
       {found.events.length > 0 && (

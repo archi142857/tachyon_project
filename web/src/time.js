@@ -144,7 +144,7 @@ export function dayLabel(dateOrIso, now = new Date()) {
 
 // ── 마감 글(11-11 사람 "마감 시간 같은 게 안 보이니까 불편함") ──
 // 날짜·시각을 늘 함께 보인다: '마감 오늘 23:59 · 3시간 남음', '마감 내일 11/12(목) 23:59', '마감 11/14(토) 18:00 · D-3',
-// 지났으면 '마감 지남 · 11/9(월) 23:59', 모르면 '마감 ?'
+// 지났으면 '마감 지남 · 11/9(월) 23:59', 마감이 없으면 '마감 없음'(11-28 친절 점검 12: '?'는 고장처럼 보였다). dday = false면 끝의 ' · D-n'을 뺀다(D-day 알약이 따로 있을 때)
 export function daysUntil(dateOrIso, now = new Date()) {
   return Math.round((dayStart(dateOrIso) - dayStart(now)) / DAY);
 }
@@ -157,8 +157,8 @@ export function shortDate(dateOrIso) {
 // 마감 순간. 날짜만 마감('2026-11-30')은 그날 23:59(서버 4_night dueMs와 같게) — new Date로 바로 읽으면 UTC 0시 = 한국 9:00
 export const dueAt = (due) => new Date(isDateOnly(due) ? `${due}T23:59:00+09:00` : due);
 
-export function deadlineLabel(dueIso, now = new Date()) {
-  if (!dueIso) return '마감 ?';
+export function deadlineLabel(dueIso, now = new Date(), { dday = true } = {}) {
+  if (!dueIso) return '마감 없음';
   const due = dueAt(dueIso);
   const at = `${shortDate(due)} ${hhmm(due)}`;
   if (due < new Date(now)) return `마감 지남 · ${at}`;
@@ -170,7 +170,7 @@ export function deadlineLabel(dueIso, now = new Date()) {
     return `마감 오늘 ${hhmm(due)} · ${rest} 남음`;
   }
   if (d === 1) return `마감 내일 ${at}`;
-  return `마감 ${at} · D-${d}`;
+  return dday ? `마감 ${at} · D-${d}` : `마감 ${at}`;
 }
 
 // 좁은 칩에 넣는 짧은 마감 글: 오늘 '23:59', 내일 '내일 23:59', 일주일 안 '목요일 23:59', 더 멀면 '11/20 23:59', 지났으면 '지남'

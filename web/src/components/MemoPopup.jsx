@@ -154,7 +154,7 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing, sour
               <dt>{items.length > 1 ? `할 일 ${i + 1}` : '이름'}</dt>
               <dd>
                 {show(t.title)}
-                <small className="popup-plan num">{notes[i]}</small>
+                <small className="popup-plan num">{at && i === 0 ? notes[0].split(' · ')[0] : notes[i]}</small>{/* 추천 시각은 아래 '…에 하기' 줄이 말한다(11-28 친절 점검 13: 같은 시각이 두 번) */}
               </dd>
             </div>
           ))}
@@ -168,7 +168,7 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing, sour
         <label className="hint popup-move">
           <input type="checkbox" checked={doAt} onChange={(e) => setDoAt(e.target.checked)} />
           <span className="num">
-            오늘 {hm(at[0])}~{hm(at[1])}에 하기. 켜면 오늘 화면 맨 앞에 그 시간으로 넣어요.
+            추천: 오늘 {hm(at[0])}~{hm(at[1])}에 하기 · 켜면 오늘 화면 맨 앞에 넣어요
           </span>
         </label>
       )}

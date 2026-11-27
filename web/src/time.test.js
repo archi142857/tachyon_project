@@ -91,7 +91,7 @@ describe('마감 글', () => {
   const now = fromKst(2026, 11, 11, 8, 0); // 수요일 08:00
   const at = (d, h, m = 0) => toKstIso(fromKst(2026, 11, d, h, m));
   it('날짜와 시각을 늘 함께', () => {
-    expect(deadlineLabel(null, now)).toBe('마감 ?');
+    expect(deadlineLabel(null, now)).toBe('마감 없음');
     expect(deadlineLabel(at(11, 23, 59), now)).toBe('마감 오늘 23:59 · 15시간 59분 남음');
     expect(deadlineLabel(at(11, 23, 59), fromKst(2026, 11, 11, 23, 14))).toBe('마감 오늘 23:59 · 45분 남음'); // 한 시간 안은 분만
     expect(deadlineLabel(at(11, 23, 59), fromKst(2026, 11, 11, 20, 59))).toBe('마감 오늘 23:59 · 3시간 남음'); // 딱 떨어지면 분 없이

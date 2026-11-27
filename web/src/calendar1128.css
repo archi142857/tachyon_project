@@ -240,3 +240,4 @@ html .month-grid .mcell > :is(.mline, .mmore, .mhol, .mtop) { flex-shrink: 0; }
 @media (max-width: 599.98px) {
   html:not([data-theme^='입자']) .month-grid .mcell.roomy > .mline:not(.mbar, .mgap) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 13px; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 }
+.btn-text.nowrap { white-space: nowrap; } /* '한 번 더 누르면 모두 삭제'가 두 줄로 쪼개지지 않게(메모 머리 줄) */

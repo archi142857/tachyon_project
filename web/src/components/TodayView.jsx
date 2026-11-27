@@ -90,6 +90,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
     ...placed.map(({ task, slot, key }) => ({ key, from: slot[0], to: slot[1], kind: 'slot', title: task.title, sub: `추천 시간 · 마감 ${deadlineShort(task.due, now)}`, edit: () => onTask(task, slot) })),
   ];
   const picked = items.find((x) => x.key === sel);
+  const firstAsk = tasks.findIndex((t, i) => slots[i] && !fixed[t.id] && !later(t));
   const pick = (key) => setSel((s) => (s === key ? null : key));
 
   // 타임라인 눈금: 모든 테마가 1시간마다, 9시(또는 더 이른 일정 · 지금)부터 20시(또는 더 늦은 일정 · 지금)까지
@@ -186,7 +187,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
             </>
           ) : head ? (
             <>
-              <span className="mid-sub">{going ? `지금 · ${span(going.to - nowMin)} 남음` : `다음 일정 · ${span(coming.from - nowMin)} 뒤`}</span>
+              <span className="mid-sub">{going ? `지금 · ${span(going.to - nowMin)} 남음` : `${span(coming.from - nowMin)} 뒤`}</span>{/* 11-28 테마 점검: '다음 일정 · 5시간 52분 / 뒤'로 쪼개져 고리 위(원 윗부분은 좁다)에 겹쳤다 */}
               <strong className="mid-title next">{head.ev.title}</strong>
               <span className="mid-sub num">
                 {hm(head.from)}–{hm(head.to)}
@@ -272,6 +273,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
         )}
         {tasks.map((task, i) => {
           const key = `t${task.id}`;
+          const ask = i === firstAsk; // '어때요?'는 첫 추천 줄에만 — 줄마다 물으면 잔소리로 읽힌다(11-28 친절 점검 7)
           return (
             // 11-28 첫사용자 시험 2: 줄을 누르면 할 일 창과 함께 고리 가운데까지 그 할 일로 바뀐 채 남아 '다음 일정'이 사라졌다 → 줄은 창만 연다(고리 고르기는 고리 · 타임라인에서)
             <div key={key} className={picked?.key === key ? 'pick on' : 'pick'}>
@@ -283,7 +285,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
               ) : slots[i] ? (
                 // 추천(점선 · '추천' 꼬리표, 디자인 ⑦) — 누르면 '이 시간에 넣기'
                 <button type="button" className="slot-note suggest num" onClick={() => onTask(task, slots[i])}>
-                  <span className="tag suggest">추천</span> {hm(slots[i][0])}–{hm(slots[i][1])} 어때요?
+                  <span className="tag suggest">추천</span> {hm(slots[i][0])}–{hm(slots[i][1])}{ask ? ' 어때요?' : ''}
                 </button>
               ) : (
                 <p className="slot-note num">{noSlot(task, dueBy(task) < 1440)}</p>
