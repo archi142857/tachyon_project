@@ -63,7 +63,7 @@ export default function MenuSheet({ example, email, state, canInstall, onInstall
           <ScreenRows />
           {canInstall && (
             <div className="menu-list">
-              <button type="button" onClick={onInstall}>
+              <button type="button" className="act" onClick={onInstall}>
                 홈 화면에 추가
               </button>
             </div>
@@ -80,7 +80,7 @@ export default function MenuSheet({ example, email, state, canInstall, onInstall
         {/* 어느 구글 계정으로 들어왔는지(학교 계정인지) 서랍 머리에서 보인다 */}
         <Drawer title="계정" sub={example ? '예시 자료로 보는 중' : email} group="menu">
           <div className="menu-list">
-            <button type="button" onClick={onLogout}>
+            <button type="button" className="act" onClick={onLogout}>
               {example ? '예시 끝내기' : '로그아웃'}
             </button>
             <button type="button" className="danger" onClick={() => onOpen('delete')}>
