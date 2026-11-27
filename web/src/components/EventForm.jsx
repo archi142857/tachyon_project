@@ -1,5 +1,5 @@
-// 일정 고치기 칸: 이름 · 시작(날짜·시각) · 끝(날짜·시각) · 장소. 팝업의 '고치기'와 달력 칸 누르기에서 같이 쓴다.
-// 시작 시각을 비우면 종일 일정, 끝 시각을 비우면 1시간(11-13 사람, 서버 규칙과 같다). 시작을 고르면 빈 끝 칸에 +1시간을 미리 채운다.
+// 일정 고치기 칸: 이름 · [하루 종일] · 시작(날짜·시각) · 끝(날짜·시각) · 장소. 팝업의 '고치기'와 달력 칸 누르기에서 같이 쓴다.
+// 시작 시각을 비우면(= 하루 종일) 종일 일정, 끝 시각을 비우면 1시간(11-13 사람, 서버 규칙과 같다). 시작을 고르면 빈 끝 칸에 +1시간을 미리 채운다.
 // 끝 날짜는 따로 있다(사람 11-15 16:55 "일정이 시작하고 끝나는 시간의 날짜가 다를 수도 있음"): 밤을 넘는 일정·여러 날 종일 일정.
 // 시작 날짜를 옮기면 끝 날짜도 같은 날 수만큼 따라가고, 같은 날인데 끝 시각이 시작보다 이르면 끝 날짜를 다음 날로 넘긴다
 // (저절로 넘긴 것은 끝이 다시 시작보다 늦어지면 되돌린다).
@@ -90,37 +90,68 @@ export default function EventForm({ form, onChange, idPrefix, autoFocus = false 
     autoNext.current = false;
     onChange({ ...form, endDate: e.target.value });
   };
+  // [하루 종일](11-28 달력 비교 11: 구글 캘린더 창에는 종일 스위치가 있는데 여기는 '시작 시각을 비우면 종일' 안내뿐이었고, 폰 시각 고르개에서 비우는 법을 찾기 어려웠다).
+  // 켜면 시각 칸을 숨기고(값은 기억), 끄면 기억한 시각(없으면 9–10시)으로 돌린다
+  const allDay = !form.start;
+  const kept = useRef(null);
+  const setAllDay = (on) => {
+    if (on) {
+      kept.current = { start: form.start, end: form.end };
+      autoNext.current = false;
+      return onChange({ ...form, start: '', end: '', endDate: endDate < form.date ? form.date : endDate });
+    }
+    const k = kept.current?.start ? kept.current : { start: '09:00', end: '10:00' };
+    onChange({ ...form, ...k });
+  };
   return (
     <div className="form-grid">
       <label className="field" htmlFor={`${idPrefix}-title`}>
         <span>이름</span>
         <input id={`${idPrefix}-title`} className="input" value={form.title} onChange={set('title')} autoComplete="off" data-autofocus={autoFocus || undefined} />
       </label>
-      <div className="form-row two">
+      <label className="field check-row">
+        <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} />
+        <span>하루 종일</span>
+      </label>
+      <div className={`form-row two${allDay ? ' dates' : ''}`}>
         <label className="field">
           <span>시작 날짜</span>
           <input type="date" className="input" value={form.date} onChange={setDate} />
         </label>
-        <label className="field">
-          <span>시작 시각</span>
-          <input type="time" className="input" value={form.start} onChange={setStart} aria-describedby={`${idPrefix}-hint`} />
-        </label>
+        {allDay ? (
+          <label className="field">
+            <span>끝 날짜</span>
+            <input type="date" className="input" value={endDate} min={form.date || undefined} onChange={setEndDate} />
+          </label>
+        ) : (
+          <label className="field">
+            <span>시작 시각</span>
+            <input type="time" className="input" value={form.start} onChange={setStart} />
+          </label>
+        )}
       </div>
-      <div className="form-row two">
-        <label className="field">
-          <span>끝 날짜</span>
-          <input type="date" className="input" value={endDate} min={form.date || undefined} onChange={setEndDate} />
-        </label>
-        <label className="field">
-          <span>끝 시각</span>
-          <input type="time" className="input" value={form.start ? form.end : ''} disabled={!form.start} onChange={setEnd} aria-describedby={`${idPrefix}-hint`} />{/* 시작이 비면 종일이라 끝 시각은 쓰지 않는다 */}
-        </label>
-      </div>
+      {!allDay && (
+        <div className="form-row two">
+          <label className="field">
+            <span>끝 날짜</span>
+            <input type="date" className="input" value={endDate} min={form.date || undefined} onChange={setEndDate} />
+          </label>
+          <label className="field">
+            <span>끝 시각</span>
+            <input type="time" className="input" value={form.end} onChange={setEnd} aria-describedby={`${idPrefix}-hint`} />
+          </label>
+        </div>
+      )}
       <label className="field">
         <span>장소</span>
         <input className="input" value={form.place} onChange={set('place')} autoComplete="off" />
       </label>
-      <p className="hint" id={`${idPrefix}-hint`}>시작 시각을 비우면 하루 종일, 끝 시각을 비우면 1시간으로 넣어요. 끝 시각이 시작보다 이르면 끝 날짜를 다음 날로 넘겨요.</p>
+      {/* 안내는 그럴 때만(늘 보이던 세 문장 안내를 뺐다 — 11-28 '친절하되 거슬리지 않게') */}
+      {!allDay && !sameDay && autoNext.current && (
+        <p className="hint" id={`${idPrefix}-hint`}>
+          끝 시각이 시작보다 일러서 끝 날짜를 다음 날로 넘겼어요.
+        </p>
+      )}
     </div>
   );
 }

@@ -78,6 +78,8 @@ export function EventEditSheet({ event, leg, campus, events, onSave, onDelete, o
       {feed && (event.source !== 'google' || gcalKnown()) && (/* 구글 연동 상태를 아직 모르면 안내를 빼고 지우기만 숨긴다 */
         <p className="hint">
           {FEED_NAME[event.source]}에서 온 일정이에요. 여기서 고치면 Tachyon에서만 바뀌어요. 삭제는 {FEED_NAME[event.source]}에서 해 주세요.
+          {/* 11-28 달력 비교 12: 주소로 붙인 구글은 고친 것이 구글에 안 간다 — 가게 하는 길을 같이 */}
+          {event.source === 'google' && ' 구글 계정을 연결하면(☰ 메뉴 → 연결 → 구글 캘린더) 여기서 고치고 지운 것이 구글에도 가요.'}
         </p>
       )}
       {linked && <p className="hint">구글 캘린더에서 온 일정이에요. 여기서 고치거나 삭제하면 구글 캘린더에서도 바뀌어요.</p>}
@@ -90,7 +92,7 @@ export function EventEditSheet({ event, leg, campus, events, onSave, onDelete, o
           {error}
         </p>
       )}
-      {!ready && <p className="hint">{form.title.trim() ? '시작 날짜를 골라 주세요' : '이름을 적어 주세요'}</p>}
+      {!ready && (event.id || form.title.trim()) && <p className="hint">{form.title.trim() ? '시작 날짜를 골라 주세요' : '이름을 적어 주세요'}</p>}{/* 새 일정은 처음부터 꾸짖지 않는다 — 저장 단추가 꺼져 있다 */}
       <div className="sheet-actions">
         {!feed && onDelete && (
           <DeleteButton busy={busy} once={event.source === 'memo' && !event.edited} confirm={linked ? '한 번 더 누르면 구글 캘린더에서도 삭제해요' : undefined} onDelete={() => run('delete', onDelete)} />
