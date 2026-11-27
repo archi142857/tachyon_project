@@ -151,12 +151,12 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
               );
             })}
             {placed.map(({ task, slot, key }) => (
-              <div key={key} className={`ev slot${sel === key ? ' sel' : ''}`} style={{ ...box(slot[0], slot[1]), left: '2px', width: 'calc(100% - 4px)', '--c': tint(task.title) }} {...open(() => onTask(task, slot))}>
+              <div key={key} className={`ev slot${slot[1] - slot[0] <= 30 ? ' short' : ''}${sel === key ? ' sel' : ''}`} style={{ ...box(slot[0], slot[1]), left: '2px', width: 'calc(100% - 4px)', '--c': tint(task.title) }} {...open(() => onTask(task, slot))}>
                 <span className="sr-only">
                   {hm(slot[0])}–{hm(slot[1])},{' '}
                 </span>
                 {task.title}
-                <span className="place">추천 시간 · 마감 {deadlineShort(task.due, now)}</span>
+                <span className="place">마감 {deadlineShort(task.due, now)}</span>{/* 앞의 '추천' 표와 같은 말을 두 번 쓰지 않는다 */}
               </div>
             ))}
             <div className="now-line" role="img" style={{ top: top(nowMin) }} aria-label={`지금 ${hm(nowMin)}`}>
