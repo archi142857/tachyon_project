@@ -21,10 +21,18 @@
 이 폴더에는 설정만 있고 `android/` 폴더는 없다. [.github/workflows/android.yml](../.github/workflows/android.yml)이 매번 새로 만든다.
 
 1. `npm install` → `npx cap add android` (안드로이드 프로젝트 생성 + 플러그인 연결)
-2. `AndroidManifest.xml`에 `tachyon://` 주소로 앱이 열리게 한 줄 넣기
+2. `AndroidManifest.xml`에 `tachyon://` 주소(로그인 돌아오기)와 초대 링크 `https://<서버>/j/<코드>`(앱 링크, 11-28)로 앱이 열리게 두 줄 넣기
 3. 앱 아이콘·첫 화면을 Tachyon 것으로: [`android-res/res/`](android-res/res)를 덮어쓴다(기본 `splash.png`는 지움). 그림은 웹 아이콘(`web/public/icons/icon.svg`)과 같고, 바꾸려면 `python3 app/android-res/make_icons.py`로 다시 만든다(Pillow).
 4. Kotlin 층 · 위젯 붙이기: `python3 android-native/apply.py android` (아래 칸)
-5. `./gradlew assembleDebug` → `app-debug.apk`
+5. 저장소 비밀값 `ANDROID_KEYSTORE_B64` · `ANDROID_KEYSTORE_PASSWORD`가 있으면 `assembleRelease bundleRelease`(고정 서명 APK + 플레이 콘솔용 AAB), 없으면 `assembleDebug`. versionCode = 1000 + 실행 번호(플레이는 올릴 때마다 더 큰 수를 원한다)
+
+### 서명 열쇠 · 앱 링크 (11-28)
+
+- 열쇠는 저장소에 넣지 않는다. 한 사람이 가진 `android-upload.jks`(별칭 `tachyon`)를 저장소 관리자가 비밀값 두 개로 넣는다: `gh secret set ANDROID_KEYSTORE_B64 < <(base64 -w0 android-upload.jks)` · `gh secret set ANDROID_KEYSTORE_PASSWORD`.
+- 그 열쇠의 SHA-256 지문(공개 값)은 [wrangler.toml](../wrangler.toml) `ANDROID_CERT_SHA256`에 있고, 서버가 `/.well-known/assetlinks.json`으로 내보낸다([worker/index.js](../worker/index.js)). 폰은 이 파일을 보고 `/j/` 링크를 묻지 않고 앱으로 연다.
+- 플레이 콘솔에 올리면 구글이 다른 열쇠로 다시 서명한다('앱 무결성 › 앱 서명'의 SHA-256). 그 지문도 쉼표로 `ANDROID_CERT_SHA256`에 더해야 플레이에서 받은 앱도 링크를 받는다.
+- 카톡 안에서 초대 링크를 열면(안드로이드) 로그인 화면 대신 `intent://…/j/<코드>`로 앱을 바로 연다. 앱이 없으면 그 화면에 `web=1`을 붙여 돌아온다([Login.jsx](../web/src/screens/Login.jsx)).
+- 앱 안의 eTL 링크(공지 · 강의자료)는 바깥 크롬 대신 eTL 원터치 창으로 연다(서울대 로그인이 그 창에 있다, `native.js` `openEtlLinksInApp`).
 
 `app/`이나 그 워크플로를 고쳐 main에 올리면 돌고, GitHub Actions 화면에서 손으로 돌릴 수도 있다.
 APK는 그 실행의 Artifacts에 올라가고, main에서 돈 것만 Releases의 `앱-시험판`에도 올라간다.
@@ -102,7 +110,7 @@ cd android && ./gradlew assembleDebug
 
 ## 아직 안 되는 것
 
-- 새 APK로 바꿀 때는 앱을 지우고 다시 깐다(시험용 서명 열쇠가 만들 때마다 달라서). 화면만 바뀐 것은 다시 깔 필요가 없다.
+- 서명 비밀값을 넣기 전까지는 새 APK로 바꿀 때 앱을 지우고 다시 깐다(시험용 서명 열쇠가 만들 때마다 달라서). 넣은 뒤에는 한 번만 지우고 깔면 다음부터 덮어 깔린다. 화면만 바뀐 것은 다시 깔 필요가 없다.
 - 위젯: 실제 폰·런처(삼성 등)별 확인은 아직. 자정을 넘긴 뒤 머리 날짜·흐리게는 다음 갱신(최대 30분)까지 늦을 수 있다.
 - 아이폰·아이패드: 같은 설정으로 `npx cap add ios`는 되지만, 기기에 깔려면 맥과 애플 개발자 서명이 필요하다. 그 전에는 사파리 '홈 화면에 추가' + 캘린더 주소 연결을 쓴다.
 - 캘린더 종류별(구글·삼성·iCloud) 실기기 확인은 아직 안 했다 → `docs/tachyon/계획.md`.

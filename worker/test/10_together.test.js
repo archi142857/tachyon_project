@@ -60,7 +60,7 @@ test('친구: 링크 만들기 → 미리 보기 → 친구 되기(둘 다에게
   const inv = await call(env, a, '/invite', { method: 'POST' });
   assert.equal(inv.status, 200);
   assert.match(inv.data.code, /^[\w-]{22}$/);
-  assert.equal(inv.data.url, `${ORIGIN}/?join=${inv.data.code}`);
+  assert.equal(inv.data.url, `${ORIGIN}/j/${inv.data.code}`);
   assert.equal(inv.data.expiresAt, '2026-11-19T12:00:00+09:00');
   assert.equal((await call(env, a, '/invite', { method: 'POST' })).data.code, inv.data.code); // 살아 있는 링크를 다시 준다(초대 한도에 막히지 않게)
 

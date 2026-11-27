@@ -135,7 +135,7 @@ async function makeInvite(env, user, url, kind, groupId) {
   const live = await env.DB.prepare('SELECT code, expires_at FROM invites WHERE user_id = ? AND kind = ? AND group_id IS ? AND expires_at > ? ORDER BY expires_at DESC LIMIT 1')
     .bind(user.id, kind, groupId, kstIso(now + DAY_MS))
     .first();
-  if (live) return json({ ok: true, code: live.code, url: `${url.origin}/?join=${live.code}`, expiresAt: live.expires_at });
+  if (live) return json({ ok: true, code: live.code, url: `${url.origin}/j/${live.code}`, expiresAt: live.expires_at });
   const active = await env.DB.prepare('SELECT count(*) AS n FROM invites WHERE user_id = ? AND expires_at > ?').bind(user.id, kstIso(now)).first();
   if (active.n >= LIMITS.invites) return fail(429, `초대 링크는 한 번에 ${LIMITS.invites}개까지예요. 며칠 뒤에 다시 만들어 주세요`);
   const code = newCode();
@@ -145,7 +145,7 @@ async function makeInvite(env, user, url, kind, groupId) {
     env.DB.prepare('INSERT INTO invites (code, kind, user_id, group_id, expires_at) VALUES (?, ?, ?, ?, ?)').bind(code, kind, user.id, groupId, expiresAt),
     logStatement(env, user.id, 'invite_create', { kind }),
   ]);
-  return json({ ok: true, code, url: `${url.origin}/?join=${code}`, expiresAt });
+  return json({ ok: true, code, url: `${url.origin}/j/${code}`, expiresAt });
 }
 
 async function groupInvite(env, user, url, groupId) {

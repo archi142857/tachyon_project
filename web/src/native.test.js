@@ -318,6 +318,50 @@ describe('앱 로그인 돌아오기(listenAppLogin)', () => {
   });
 });
 
+describe('초대 앱 링크(11-28, https://…/j/<코드>)', () => {
+  it('켜져 있으면 받기 화면으로, 꺼져 있다 켜졌으면 한 번만, 다른 https 주소는 무시', async () => {
+    expect(native.joinCodeOf('https://tachyon.tachyon-project.workers.dev/j/abcd_12')).toBe('abcd_12');
+    expect(native.joinCodeOf('https://x.dev/j/ab')).toBeNull(); // 너무 짧음
+    expect(native.joinCodeOf('tachyon://login?ticket=1')).toBeNull();
+    let opened;
+    const replace = vi.fn();
+    const launch = { url: 'https://tachyon.tachyon-project.workers.dev/j/abcd1234' };
+    vi.stubGlobal('window', { Capacitor: { Plugins: { App: { addListener: (_n, fn) => (opened = fn), getLaunchUrl: async () => launch } } }, location: { replace } });
+    native.listenAppLogin();
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/?join=abcd1234'));
+    native.listenAppLogin(); // 주소를 바꿔 다시 읽힌 화면: 같은 처음 주소로 또 가지 않는다
+    await Promise.resolve();
+    expect(replace).toHaveBeenCalledOnce();
+    opened({ url: 'https://tachyon.tachyon-project.workers.dev/j/zzzz9999' });
+    expect(window.location.href).toBe('/?join=zzzz9999');
+    window.location.href = undefined;
+    opened({ url: 'https://tachyon.tachyon-project.workers.dev/somewhere' });
+    expect(window.location.href).toBeUndefined();
+  });
+});
+
+describe('eTL 링크는 앱 안 eTL 창으로(openEtlLinksInApp)', () => {
+  it('myetl 링크만 가로채 eTL 창에 주소만 넘기고, 다른 링크 · 원터치 없는 앱은 그대로', () => {
+    const open = vi.fn(async () => ({}));
+    let onClick;
+    vi.stubGlobal('document', { addEventListener: (_n, fn) => (onClick = fn) });
+    vi.stubGlobal('window', { Capacitor: { Plugins: { TachyonEtl: { open } } } });
+    native.openEtlLinksInApp();
+    const click = (href) => {
+      const e = { target: { closest: () => ({ href }) }, defaultPrevented: false, preventDefault: vi.fn() };
+      onClick(e);
+      return e;
+    };
+    expect(click('https://myetl.snu.ac.kr/courses/1/announcements/2').preventDefault).toHaveBeenCalled();
+    expect(open).toHaveBeenCalledWith({ url: 'https://myetl.snu.ac.kr/courses/1/announcements/2', script: '' });
+    expect(click('https://www.snu.ac.kr/x').preventDefault).not.toHaveBeenCalled();
+    onClick = undefined;
+    vi.stubGlobal('window', {});
+    native.openEtlLinksInApp();
+    expect(onClick).toBeUndefined();
+  });
+});
+
 describe('로그아웃 알림 지우기(clearNotify)', () => {
   it('잡아 둔 알림과 알림 창에 이미 뜬 알림을 모두 지운다', async () => {
     const calls = [];

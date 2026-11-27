@@ -13,7 +13,7 @@ watch_dir = ["web/src", "web/public", "web/index.html"] # dist에 들어가는 �
 [assets]
 directory = "web/dist"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*", "/mcp", "/oauth/*", "/.well-known/*"] # 13_mcp.js: AI 앱 연결
+run_worker_first = ["/api/*", "/mcp", "/oauth/*", "/.well-known/*", "/j/*"] # 13_mcp.js: AI 앱 연결 · /j/ = 초대 링크(앱 링크)
 
 [[d1_databases]]
 binding = "DB"
@@ -35,6 +35,7 @@ POPUP_AI_LONG_MS = "8000" # 긴 메모일 때 팝업이 AI를 기다리는 시�
 DAILY_TASK_MIN = "180" # 하루에 할 일에 쓰는 시간(분), 밀도 계산 — AI 세션 요청
 ETL_REQUESTS_PER_RUN = "40" # eTL Cron 한 번에 eTL·AI 요청 수 (무료 요금제 한 번 50개)
 STUDY_READS_PER_DAY = "60" # 공부방 자료 읽기 하루 한도(한 번 = Claude API 한 번, 14_study.js)
+ANDROID_CERT_SHA256 = "88:4A:D7:93:E4:23:2B:D5:49:B0:92:5E:1E:36:C0:E1:06:7A:86:E2:ED:2F:1A:E2:FB:3B:59:52:DB:18:49:8F" # 앱 링크 확인용 공개 지문(비밀 아님): 앱 서명 열쇠. 플레이 콘솔 '앱 서명' 지문이 나오면 쉼표로 더한다
 GITHUB_REPO = "archi142857/tachyon_project" # 의견·오류 이슈가 쌓이는 저장소 (토큰은 비밀값 GITHUB_TOKEN)
 # MODEL_FAST · MODEL_SMART: worker/llm.js의 기본 모델을 바꿀 때만 여기에 둔다
 

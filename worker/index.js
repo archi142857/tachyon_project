@@ -98,6 +98,12 @@ export default {
         }
       }
 
+      // 안드로이드 앱 링크(11-28): 이 주소의 /j/… 링크를 폰이 앱으로 열게 하는 확인 파일. 지문은 wrangler.toml ANDROID_CERT_SHA256(서명 열쇠 · 플레이 서명 열쇠, 쉼표로)
+      if (url.pathname === "/.well-known/assetlinks.json") return Response.json(assetLinks(env));
+      // 초대 링크(11-28): 앱이 있으면 폰이 앱으로 열고(위 확인 파일), 없으면 웹 화면 /?join=… 으로
+      const join = /^\/j\/([A-Za-z0-9_-]{4,64})\/?$/.exec(url.pathname);
+      if (join) return Response.redirect(`${url.origin}/?join=${join[1]}`, 302);
+
       const name = routeFor(url.pathname);
       if (!name) return fail(404, "없는 주소예요");
       if (!READS.has(request.method) && !sameOrigin(request) && !CROSS_SITE_OK.has(url.pathname)) {
@@ -154,6 +160,11 @@ export default {
     }
   },
 };
+
+export function assetLinks(env) {
+  const prints = String(env.ANDROID_CERT_SHA256 || "").split(",").map((x) => x.trim()).filter(Boolean);
+  return [{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: "com.tachyonproject.app", sha256_cert_fingerprints: prints } }];
+}
 
 export function routeFor(pathname) {
   for (const [prefix, name] of ROUTES) {

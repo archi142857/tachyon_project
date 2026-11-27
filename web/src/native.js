@@ -36,6 +36,12 @@ export const GCAL_BACK = 'tachyon:gcal';
 // 빠른 메모 위젯(11-27, app/android-native/.../widget/MemoWidget.kt)이 tachyon://memo로 앱을 열었다 → 대시보드가 메모 칸에 초점 + 글자판
 export const MEMO_OPEN = 'tachyon:memo';
 export const MEMO_URL = 'tachyon://memo';
+const LAUNCH_KEY = 'tachyon.launchUsed';
+/** 초대 링크 주소(https://<Tachyon>/j/<코드>)면 코드, 아니면 null — 앱 링크(11-28)로 앱이 받은 주소를 읽는다 */
+export function joinCodeOf(url) {
+  const m = /^https:\/\/[^/]+\/j\/([A-Za-z0-9_-]{4,64})\/?(?:[?#].*)?$/.exec(url || '');
+  return m ? m[1] : null;
+}
 const V_KEY = 'tachyon_app_v';
 const ASKED_KEY = 'tachyon_calendar_asked';
 const OWNER_KEY = 'tachyon_calendar_owner'; // 이 폰 캘린더를 올리기로 한 계정 id(폰 권한은 계정이 아니라 앱 것이라)
@@ -87,6 +93,25 @@ export const etlLogin = () =>
         })
     : plugins().TachyonEtl.open({ url: `${ETL_ORIGIN}/`, script: nativeScript() });
 
+/** 앱 · 데스크톱(11-28): eTL 링크(공지 · 강의자료 · 과제)는 원터치 로그인이 든 앱 안 eTL 창으로 연다 — 바깥 브라우저엔 서울대 로그인이 없어 다시 로그인해야 해서. 한 번만 부른다 */
+export function openEtlLinksInApp() {
+  if (!canEtlLogin()) return;
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href]');
+    if (!a || e.defaultPrevented) return;
+    let u;
+    try {
+      u = new URL(a.href);
+    } catch {
+      return;
+    }
+    if (u.origin !== ETL_ORIGIN) return;
+    e.preventDefault();
+    const shown = desk() ? desk().etlLogin(u.href, '') : plugins().TachyonEtl.open({ url: u.href, script: '' });
+    shown?.catch?.(() => {}); // 창을 닫으면 'closed'
+  });
+}
+
 /** 구글 캘린더 연결을 폰 브라우저에서(앱 안 화면은 구글이 막음). 끝나면 tachyon://gcal로 돌아와 /?gcal=… 로 간다 */
 export async function gcalInApp() {
   await plugins().Browser.open({ url: await gcalAppUrl() });
@@ -94,6 +119,16 @@ export async function gcalInApp() {
 
 /** 브라우저에서 로그인하고 돌아오면(tachyon://login?…) 표를 쿠키로 바꾸러 간다. 구글 캘린더 연결(tachyon://gcal?r=…)도 여기로 온다. 앱이 켜질 때 한 번 부른다. */
 export function listenAppLogin() {
+  // 앱이 꺼져 있다가 초대 링크로 켜졌으면(그때는 appUrlOpen 대신 처음 주소로 온다) 받기 화면으로. 다시 읽혀도 한 번만(주소를 바꾸면 이 함수가 또 돈다)
+  plugins()
+    .App.getLaunchUrl?.()
+    ?.then((r) => {
+      const code = joinCodeOf(r?.url);
+      if (!code || sessionStorage.getItem(LAUNCH_KEY) === r.url) return;
+      sessionStorage.setItem(LAUNCH_KEY, r.url);
+      window.location.replace(`/?join=${code}`);
+    })
+    .catch(() => {});
   plugins().App.addListener('appUrlOpen', ({ url }) => {
     let to;
     try {
@@ -101,6 +136,9 @@ export function listenAppLogin() {
     } catch {
       return; // 다른 앱 · 웹이 연 읽을 수 없는 주소
     }
+    const code = joinCodeOf(url);
+    if (code) return void (window.location.href = `/?join=${code}`); // 초대 링크(https://…/j/<코드>, 11-28 앱 링크)
+    if (to.protocol === 'https:') return; // 그 밖의 웹 주소는 앱에 오지 않는다(매니페스트가 /j/만 받음)
     if (to.host === 'gcal') {
       plugins().Browser.close?.().catch(() => {}); // 안드로이드는 못 닫을 수 있다(앱이 앞으로 오면 됨)
       // 대시보드가 떠 있으면 화면을 새로 열지 않고 그 자리에서 알린다(11-21). 아니면(첫 설정 등) 지금처럼 /?gcal=…로

@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import * as api from './api.js';
 import Dashboard from './screens/Dashboard.jsx';
 import { catchHashGift } from './etlToken.js';
-import { BACK, clearEtlLogin, clearNotify, forgetNotify, inApp, listenAppLogin, listenAppResume, listenBack, listenNotify, morningOn, pushOn, pushToDevice, setDeviceUser, turnMorningOff, turnPushOff } from './native.js';
+import { BACK, clearEtlLogin, clearNotify, forgetNotify, inApp, listenAppLogin, listenAppResume, listenBack, listenNotify, morningOn, openEtlLinksInApp, pushOn, pushToDevice, setDeviceUser, turnMorningOff, turnPushOff } from './native.js';
 import { canChat, chatOff } from './chatFind.js';
 import { forgetNewsHere } from './news.js';
 import Logo from './components/Logo.jsx';
@@ -140,6 +140,7 @@ export default function App() {
       listenNotify(); // 알림을 누르면 그 일정 · 할 일로(11-21)
       listenAppResume(() => screenRef.current === 'dashboard' && !api.isExample());
     }
+    openEtlLinksInApp(); // 앱 · 데스크톱만: eTL 링크를 로그인이 든 eTL 창으로
     load();
     const onPrompt = (e) => {
       e.preventDefault();

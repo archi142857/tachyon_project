@@ -278,3 +278,17 @@ test('Cron: 번호 파일의 scheduled가 던지면 오류 보고(cron …)를 �
     console.error = realError;
   }
 });
+
+test('앱 링크(11-28): assetlinks.json은 wrangler 지문을 싣고, /j/<코드>는 웹 받기 화면으로', async () => {
+  const env = makeEnv({ ANDROID_CERT_SHA256: 'AA:BB, CC:DD' });
+  const links = await (await worker.fetch(req('/.well-known/assetlinks.json'), env, makeCtx())).json();
+  assert.equal(links[0].target.package_name, 'com.tachyonproject.app');
+  assert.deepEqual(links[0].target.sha256_cert_fingerprints, ['AA:BB', 'CC:DD']);
+  const toml = readFileSync(new URL('../../wrangler.toml', import.meta.url), 'utf8');
+  assert.match(toml, /ANDROID_CERT_SHA256 = "([0-9A-F]{2}:){31}[0-9A-F]{2}/); // 지문이 빠지면 폰이 링크를 앱에 안 준다
+  assert.match(toml, /"\/j\/\*"/); // 정적 파일보다 워커가 먼저 받게
+  const res = await worker.fetch(req('/j/abcd1234'), env, makeCtx());
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), 'https://tachyon.example.invalid/?join=abcd1234');
+  assert.equal((await worker.fetch(req('/j/x'), env, makeCtx())).status, 404); // 짧거나 이상한 코드는 그냥 없는 주소
+});

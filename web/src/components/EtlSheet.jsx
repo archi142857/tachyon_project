@@ -581,7 +581,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
               {cut && <p className="hint">최근 {list.length}개만 보여요. 나머지는 eTL에서 볼 수 있어요</p>}
             </>
           )}
-          <p className="hint">누르면 eTL에서 열려요. eTL에 로그인돼 있어야 해요. 공지에서 AI(Claude)가 찾은 시험, 휴강, 보강은 달력에 넣었어요. 틀리면 달력에서 고치거나 삭제해 주세요.</p>
+          <p className="hint">{canEtlLogin() ? '누르면 앱 안 eTL 창에서 바로 열려요.' : '누르면 eTL에서 열려요. eTL에 로그인돼 있어야 해요.'} 공지에서 AI(Claude)가 찾은 시험, 휴강, 보강은 달력에 넣었어요. 틀리면 달력에서 고치거나 삭제해 주세요.</p>
           {/* 끊기는 토큰 · 목록과 eTL로 넣은 수업 · 과목 일정(eTL 캘린더 주소가 없으면 과제도)을 지운다 — worker/9_etl.js disconnect */}
           {sure && (
             <p className="hint" role="status">
