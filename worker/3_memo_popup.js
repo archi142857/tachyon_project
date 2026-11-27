@@ -167,7 +167,9 @@ async function savePopup(request, env, ctx, user, memoId) {
   const detail = JSON.stringify({ memo_id: memoId, by: byOf(body.suggested), known: Boolean(body.suggested?.from), moved: Boolean(changeId) });
   background(ctx, writeLog(env, user.id, edited ? "popup_edit" : "popup_save", detail));
   const tasks = rest.slice(0, prep.length).map((r) => r.results[0]);
-  return json({ event: saved.results[0], ...(weeks.length ? { repeat: weeks.length + 1 } : {}), ...(tasks.length ? { tasks } : {}) }); // repeat = 넣은 횟수, tasks = 일정 전 할 일
+  // ids = 매주 넣은 줄 모두(첫 주 포함) — 화면 '되돌리기'가 한 번에 지운다(11-28 친절 시험 1)
+  const ids = [saved.results[0].id, ...rest.slice(prep.length, prep.length + weeks.length).map((r) => r.results[0]?.id)].filter(Boolean);
+  return json({ event: saved.results[0], ...(weeks.length ? { repeat: weeks.length + 1, ids } : {}), ...(tasks.length ? { tasks } : {}) }); // repeat = 넣은 횟수, tasks = 일정 전 할 일
 }
 
 /** 할 일 팝업 저장 → tasks(source 'memo', ext_id 'memo:<id>' — 밤 정리가 만드는 것과 같은 줄이라 두 번 생기지 않는다).

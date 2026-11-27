@@ -993,7 +993,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         setSnack({ text: added, actionLabel: '되돌리기', onAction: undoTasks(tasks, memoId) });
         return;
       }
-      const { event, repeat, tasks: prepTasks = [] } = await api.savePopup(memoId, fields, 'suggested' in popup ? popup.suggested : popup.popup, changeId, weekly);
+      const { event, repeat, ids = [event.id], tasks: prepTasks = [] } = await api.savePopup(memoId, fields, 'suggested' in popup ? popup.suggested : popup.popup, changeId, weekly);
       if (popup.chat) doneChat(popup.chat.key);
       if (prepTasks.length) loadRank(); // 일정 전에 할 일(prep)도 넣었으면 할 일 목록을 다시
       setMemos((m) => m.map((x) => (x.id === memoId ? { ...x, handled: 1, event_id: event.id } : x)));
@@ -1014,23 +1014,25 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       loadEvents();
       const prepText = prepTasks.length ? ` · 그 전에 할 일 ${prepTasks.length}개도` : '';
       tick();
-      if (repeat) setSnack({ text: `매주 같은 요일로 ${repeat}번 넣었어요${prepText}` });
-      else if (!sameDay(shown.start, now)) setSnack({ text: `‘${shown.title}’ ${shortDate(shown.start)}에 넣었어요${prepText}`, actionLabel: '달력에서 보기', onAction: () => showWeekOf(shown.start) });
-      // 오늘 일정: 넣은 시각을 말해 주고 한 번에 되돌린다(11-21, 함께 넣은 '그 전에 할 일'도). 옮긴 일정(changeId)은 되돌릴 옛 일정이 가려져 있어 뺀다
-      else
-        setSnack({
-          text: `‘${shown.title}’ ${shown.all_day ? '오늘 종일로' : `${hhmm(shown.start)}에`} 넣었어요${prepText}`,
-          ...(changeId
+      // 넣은 날 · 시각을 말해 주고 한 번에 되돌린다(11-21 오늘 일정 → 11-28 친절 시험 1: 다른 날 · 매주 넣은 것도. 함께 넣은 '그 전에 할 일'도).
+      // 옮긴 일정(changeId)은 되돌릴 옛 일정이 가려져 있어 되돌리기 대신, 다른 날이면 '달력에서 보기'
+      const today = sameDay(shown.start, now);
+      const when = repeat ? `매주 ${repeat}번` : today ? (shown.all_day ? '오늘 종일로' : `${hhmm(shown.start)}에`) : `${shortDate(shown.start)}${shown.all_day ? ' 종일로' : ` ${hhmm(shown.start)}에`}`;
+      setSnack({
+        text: `‘${shown.title}’ ${when} 넣었어요${prepText}`,
+        ...(changeId
+          ? today
             ? {}
-            : {
-                actionLabel: '되돌리기',
-                onAction: () =>
-                  Promise.all([api.deleteEvent(event.id), ...prepTasks.map((t) => api.deleteTask(t.id))]).then(
-                    () => (forgetEvent(event.id), prepTasks.length && loadRank()),
-                    undoFailed(() => (loadEvents(), loadRank())),
-                  ),
-              }),
-        });
+            : { actionLabel: '달력에서 보기', onAction: () => showWeekOf(shown.start) }
+          : {
+              actionLabel: '되돌리기',
+              onAction: () =>
+                Promise.all([...ids.map((id) => api.deleteEvent(id)), ...prepTasks.map((t) => api.deleteTask(t.id))]).then(
+                  () => (ids.forEach(forgetEvent), prepTasks.length && loadRank(), loadMemos()),
+                  undoFailed(() => (loadEvents(), loadRank())),
+                ),
+            }),
+      });
     } catch (err) {
       // 다른 기기에서 지운 메모(404)는 다시 눌러도 안 된다 — 팝업을 닫고 서버 글 그대로, 메모 목록은 다시. 다른 4xx도 서버가 까닭을 말한다
       if (err?.status === 404) {

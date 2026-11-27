@@ -851,6 +851,7 @@ test("매주 메모 → 팝업에 repeat, 저장하면 학기 끝까지 주마�
   const saved = await call(env, user, "POST", `/api/memo/${memo.id}/save`, { ...rule, suggested: rule, repeat: true });
   assert.equal(saved.status, 200);
   assert.equal(saved.body.repeat, 5);
+  assert.equal(saved.body.ids.length, 5); // 되돌리기가 다섯 줄을 다 지울 수 있게
   assert.equal(saved.body.event.start, "2026-11-12T19:00:00+09:00");
   const rows = DB.sqlite.prepare(`SELECT start, "end", ext_id FROM events WHERE source = 'memo' ORDER BY start`).all();
   assert.deepEqual(rows.map((r) => r.start.slice(0, 16)), ["2026-11-12T19:00", "2026-11-19T19:00", "2026-11-26T19:00", "2026-12-03T19:00", "2026-12-10T19:00"]);
