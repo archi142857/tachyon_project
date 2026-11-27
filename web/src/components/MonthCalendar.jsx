@@ -1,7 +1,10 @@
 // 월 달력(11-11 사람 "달력이 왜 3주만 보이는지.. 전체 다 보여야지"): 그 달 1일이 든 주 월요일부터 6주.
 // 칸마다 날짜 · 밀도 고리 · 마감(시각 먼저) · 일정 몇 개, 넘치면 '+N'. 칸을 누르면 그날부터 주간 달력으로.
 // 앞날부터 이어지는 일정은 시작 대신 '~끝 시각'(그날 끝나면), 더 이어지면 시각 없이.
-// 모든 테마가 같은 칸(사람 11-15 16:52, 기본 테마 기준): 날짜 · 밀도 고리 · 시각 붙은 줄, 오늘 칸 밑에 하루가 얼마나 지났는지 한 줄(예전 입자 9판 .dp).
+// 모든 테마가 같은 칸(사람 11-15 16:52, 기본 테마 기준): 날짜 · 밀도 고리 · 시각 붙은 줄, 칸 밑에 로고 모양 한 줄(.dp, trail1128.css).
+// 11-28 사람 "저 재생바처럼 생긴 거 타키온 로고 모양으로 바꿔주고, 지나온 날짜들 전체에 궤적을 그려줘. 앞으로 남은 날들에는 전부 남겨두고.
+//   하루 단위로 궤적, 진행 중, 남은 거 나눠놓고, 진행 중인 것만 시간에 따라 변하게": 하루에 로고 하나 — 점이 그날 0시(왼쪽 벽)에서 나와
+//   오른쪽으로 가며 띠를 남긴다. 지난날 = 띠만 끝까지(.dp.done, 점은 지나감), 오늘 = 지금(--p)까지 띠 + 빨간 점(1분마다 useNow), 남은 날 = 없음.
 import { useMemo } from 'react';
 import { hoursText } from '../density.js';
 import { endOf, isAllDay, kindOf } from '../layout.js';
@@ -87,13 +90,14 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
           const shown = lines.slice(0, MAX_LINES);
           const out = p.m !== anchor.m;
           const today = sameDay(day, now);
+          const past = !today && day < new Date(now);
           const d = density(day);
           const busy = d ? d.eventMin + d.taskMin + d.over : 0;
           return (
             <button
               key={day.toISOString()}
               type="button"
-              className={`mcell${out ? ' out' : ''}${today ? ' today' : ''}${!today && day < new Date(now) ? ' past' : ''}`}
+              className={`mcell${out ? ' out' : ''}${today ? ' today' : ''}${past ? ' past' : ''}`}
               onClick={() => onDay(day)}
             >
               {/* 이름 = 화면 읽기용 날짜 한 줄(오늘 · 밀도 고리 몫 포함) + 보이는 글자(보이는 글자가 이름 안에 있어야 한다). 누르면 그날부터 주간 달력 */}
@@ -111,7 +115,7 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
                 </span>
               ))}
               {lines.length > MAX_LINES && <span className="mmore num">+{lines.length - MAX_LINES}</span>}
-              {today && <i className="dp" style={{ '--p': `${((minuteOfDay(now) / 1440) * 100).toFixed(1)}%` }} aria-hidden="true" />}
+              {today ? <i className="dp" style={{ '--p': `${((minuteOfDay(now) / 1440) * 100).toFixed(1)}%` }} aria-hidden="true" /> : past && <i className="dp done" aria-hidden="true" />}
             </button>
           );
         })}

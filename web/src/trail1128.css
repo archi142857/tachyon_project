@@ -1,0 +1,21 @@
+/* 11-28 월 달력 칸 밑 한 줄을 로고 모양으로(사람 "저 재생바처럼 생긴 거 타키온 로고 모양으로 바꿔주고, 지나온 날짜들 전체에 궤적을 그려줘.
+   앞으로 남은 날들에는 전부 남겨두고. 하루 단위로 궤적, 진행 중, 남은 거 나눠놓고, 진행 중인 것만 시간에 따라 변하게").
+   로고(Logo.jsx): 점이 왼쪽 벽에서 나와 오른쪽으로 가며 점 지름만큼 굵은 띠를 남기고, 띠는 벽 쪽으로 옅어진다(--text 14% → 41% → 75%).
+   하루에 로고 하나: 오늘 .dp = 0시부터 지금(--p)까지 띠 + 빨간 점(--now), 지난날 .dp.done = 띠만 칸 끝까지(점은 지나가서 없음, 조금 옅게),
+   남은 날 = 그리지 않는다. 회색 길(재생바의 남은 칸)은 뺐다. 모든 테마 같은 모양 — unify1115.css · nine.css의 .dp를 덮는다(그 뒤에 읽는다).
+   :is(html, html[data-theme])는 바우하우스(속성 없음)와 다른 테마 모두에 맞고 세기는 html[data-theme]만큼이라 nine.css와 같은 세기에서 뒤가 이긴다 */
+:is(html, html[data-theme]) .mcell .dp { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 5px; background: none; pointer-events: none; }
+/* 꽉 찬 칸(줄 셋 + '+N')에서도 '+N' 글이 띠에 얹히지 않게: 칸 밑에 붙이고(bottom 2px), 넓은 화면의 '+N' 줄은 2px 낮춘다(폰은 shape.css 값 그대로) */
+@media (min-width: 600px) { .month-grid .mmore { line-height: 12px; } }
+:is(html, html[data-theme]) .mcell .dp::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--p, 100%);
+  height: 100%;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--text) 14%, transparent), color-mix(in srgb, var(--text) 41%, transparent) 60%, color-mix(in srgb, var(--text) 75%, transparent));
+}
+:is(html, html[data-theme]) .mcell .dp::after { content: ''; position: absolute; left: var(--p); top: 0; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--now); box-shadow: none; }
+:is(html, html[data-theme]) .mcell .dp.done::before { opacity: 0.5; }
+:is(html, html[data-theme]) .mcell .dp.done::after { content: none; }
