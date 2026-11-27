@@ -12,6 +12,6 @@
     <string name="widget_next_sample_meta">14:00~15:15 · 강의실</string>
 
     <string name="widget_memo_title">메모</string>
-    <string name="widget_memo_hint">적기만 하세요 · 내일 3시 팀플</string>
+    <string name="widget_memo_hint">적기만 하세요(예: 내일 3시 팀플)</string>
     <string name="widget_memo_desc">Tachyon 메모 칸을 바로 열어요</string>
 </resources>

@@ -6,7 +6,7 @@
     <string name="widget_tasks_empty">할 일이 없어요</string>
 
     <string name="widget_today_label">오늘 일정</string>
-    <string name="widget_today_title">오늘 %1$d월 %2$d일 (%3$s)</string>
+    <string name="widget_today_title">오늘 %1$d월 %2$d일(%3$s)</string>
     <string name="widget_today_desc">오늘 일정을 시각 순으로 봐요</string>
     <string name="widget_today_empty">오늘 일정이 없어요</string>
     <string name="widget_weekdays">일월화수목금토</string>

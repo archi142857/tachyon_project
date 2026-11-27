@@ -31,7 +31,7 @@ describe('할 일 3개', () => {
   });
 
   it('준비 표시(schema: ready 1/0)와 걸리는 시간', () => {
-    expect(readyLabel({ ready: 0 })).toBe('수업·자료 뒤');
+    expect(readyLabel({ ready: 0 })).toBe('수업이나 자료 뒤');
     expect(readyLabel({ ready: 1, minutes: 60 })).toBe('지금 가능');
     expect(readyLabel({ ready: 1, minutes: null })).toBeNull(); // 밤 정리 전 기본값은 보이지 않는다
     expect(minutesLabel(30)).toBe('약 30분');

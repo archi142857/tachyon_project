@@ -26,7 +26,7 @@ export default function ThemeSheet({ onClose }) {
 
   const use = (name, list = mine) => {
     setNow(switchTheme(name, list)); // 바우하우스 ↔ 입자는 로딩 화면을 덮고 바꾼다
-    setNote(`'${name}' 테마로 바꿨어요`); // 늘 있는 안내 칸(role=status)이 알린다 — 덮개는 꾸밈(aria-hidden)이라. 가져오기는 바꾼 뒤에 새로 적는다
+    setNote(`‘${name}’ 테마로 바꿨어요`); // 늘 있는 안내 칸(role=status)이 알린다 — 덮개는 꾸밈(aria-hidden)이라. 가져오기는 바꾼 뒤에 새로 적는다
   };
   function keep(list) {
     saveThemes(list);
@@ -38,12 +38,12 @@ export default function ThemeSheet({ onClose }) {
       const { dropped, ...theme } = parseTheme(text);
       const replaced = mine.some((t) => t.name === theme.name); // 이름이 같은 테마는 새 값으로 바꾼다 — 말없이 덮지 않게 알린다
       const list = [...mine.filter((t) => t.name !== theme.name), theme];
-      if (list.length > MAX_MINE) throw new Error(`가져온 테마는 ${MAX_MINE}개까지 둘 수 있어요. 안 쓰는 것을 지워 주세요`);
+      if (list.length > MAX_MINE) throw new Error(`가져온 테마는 ${MAX_MINE}개까지 둘 수 있어요. 안 쓰는 테마를 삭제해 주세요`);
       keep(list);
       use(theme.name, list);
       setText('');
       setError('');
-      setNote(`${replaced ? `이름이 같은 '${theme.name}' 테마를 새 값으로 바꿨어요.` : `'${theme.name}' 테마를 넣고 바꿨어요.`}${dropped ? ` 모르는 값 ${dropped}개는 뺐어요.` : ''}`);
+      setNote(`${replaced ? `이름이 같은 ‘${theme.name}’ 테마를 새 값으로 바꿨어요` : `‘${theme.name}’ 테마를 가져와 바꿨어요`}${dropped ? ` 모르는 값 ${dropped}개는 뺐어요` : ''}`);
     } catch (e) {
       setError(e.message);
       setNote('');
@@ -79,7 +79,7 @@ export default function ThemeSheet({ onClose }) {
             <Swatch data-theme={now === PARTICLE.day ? PARTICLE.day : PARTICLE.night} />
             입자
           </button>
-          <span className="seg" role="group" aria-label="입자 밤 · 낮">
+          <span className="seg" role="group" aria-label="입자 밤과 낮">
             <button type="button" aria-pressed={now === PARTICLE.night} onClick={() => use(PARTICLE.night)}>
               밤
             </button>
@@ -101,8 +101,8 @@ export default function ThemeSheet({ onClose }) {
               {t.name}
               <span className="tag">가져옴</span>
             </button>
-            <button type="button" className="btn-text danger" aria-label={`${t.name} 테마 지우기`} onClick={() => remove(t)}>
-              지우기
+            <button type="button" className="btn-text danger" aria-label={`${t.name} 테마 삭제`} onClick={() => remove(t)}>
+              삭제
             </button>
           </div>
         ))}
@@ -157,7 +157,7 @@ export default function ThemeSheet({ onClose }) {
           </div>
         </Drawer>
       </div>
-      {gone && <Snackbar text={`'${gone.theme.name}' 테마를 지웠어요`} actionLabel="되돌리기" onAction={undo} onDone={dismiss} />}
+      {gone && <Snackbar text={`‘${gone.theme.name}’ 테마를 삭제했어요`} actionLabel="되돌리기" onAction={undo} onDone={dismiss} />}
     </Sheet>
   );
 }

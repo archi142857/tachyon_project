@@ -56,7 +56,7 @@ function InterestEditor({ kinds, prefs, onSave, onClose }) {
         ))}
       </div>
       <label className="act-interest-title" htmlFor="act-words">
-        관심 키워드 <small>쉼표나 빈칸으로 나눠요 · 제목 · 태그 · 요약에서 찾아요</small>
+        관심 키워드 <small>쉼표나 빈칸으로 나눠요. 제목, 태그, 요약에서 찾아요</small>
       </label>
       {/* Enter = 저장(한글을 조합하는 중의 Enter는 뺀다 — Sheet.jsx와 같게) */}
       <input id="act-words" className="input" value={words} maxLength={200} placeholder="예: 바이오, AI, 글쓰기, 해외" onChange={(e) => setWords(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && (e.preventDefault(), done())} />
@@ -140,12 +140,12 @@ function ActivityCard({ item, me, events, tasks, until, now, starred, onStar, on
       <div className="act-actions">
         {task && (
           <button type="button" className="btn-text" disabled={!!taskIn} onClick={onTask}>
-            {added.task === 'busy' ? '넣는 중…' : taskIn ? '할 일에 넣음' : '마감을 할 일에 넣기'}
+            {added.task === 'busy' ? '넣는 중' : taskIn ? '할 일에 넣음' : '마감을 할 일에 넣기'}
           </button>
         )}
         {event && (
           <button type="button" className="btn-text" disabled={!!eventIn} onClick={onEvent}>
-            {added.event === 'busy' ? '넣는 중…' : eventIn ? '일정에 넣음' : '일정에 넣기'}
+            {added.event === 'busy' ? '넣는 중' : eventIn ? '일정에 넣음' : '일정에 넣기'}
           </button>
         )}
         <span className="grow" />
@@ -270,8 +270,8 @@ export default function ActivitiesPage({ events = [], tasks = [], eventsReady = 
         <div>
           <h2 className="card-title">활동</h2>
           <p className="act-note">
-            SNU 캘린더 · 일반공지에서 모아요{data?.updated_at ? ` · ${updatedText(data.updated_at)}` : ''}
-            {data?.refreshing && !stalled ? ` · 새 글 읽는 중${data.waiting ? `(${data.waiting}개 남음)` : ''}…` : ''}
+            SNU 캘린더와 일반공지에서 모아요{data?.updated_at ? ` · ${updatedText(data.updated_at)}` : ''}
+            {data?.refreshing && !stalled ? ` · 새 글 읽는 중${data.waiting ? `(${data.waiting}개 남음)` : ''}` : ''}
           </p>
         </div>
         <button ref={interestBtn} type="button" className="btn-text" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>
@@ -326,17 +326,17 @@ export default function ActivitiesPage({ events = [], tasks = [], eventsReady = 
       </div>
 
       {!data ? (
-        <p className="act-note">불러오는 중…</p>
+        <p className="act-note">불러오는 중</p>
       ) : tab === 'mine' && !prefs.kinds.length && !prefs.words.length ? (
         <section className="card act-empty">
-          <p>관심사를 고르면 맞는 것만 모아 보여요.</p>
+          <p>관심사를 고르면 맞는 활동만 보여요</p>
           <button type="button" className="btn-text" onClick={() => setEditing(true)}>
             관심사 고르기
           </button>
         </section>
       ) : shown.length === 0 ? (
         <section className="card act-empty">
-          <p>{items.length ? (tab === 'star' && !counts.star ? '별표한 활동이 없어요. 카드의 ☆을 누르면 여기 모여요.' : '여기에 맞는 활동이 없어요. 필터를 바꿔 보세요.') : data.refreshing && !stalled ? '서울대 게시판에서 활동을 모으는 중이에요. 잠시 뒤 채워져요.' : '아직 모은 활동이 없어요.'}</p>
+          <p>{items.length ? (tab === 'star' && !counts.star ? '별표한 활동이 없어요. 카드의 ☆을 누르면 여기 모여요.' : '여기에 맞는 활동이 없어요. 필터를 바꿔 보세요.') : data.refreshing && !stalled ? '서울대 게시판에서 활동을 모으는 중이에요. 잠시 뒤 채워져요.' : '아직 모은 활동이 없어요'}</p>
         </section>
       ) : (
         <div className="act-list">
@@ -354,7 +354,7 @@ export default function ActivitiesPage({ events = [], tasks = [], eventsReady = 
               onStar={() => save(toggle(prefs, 'star', item.id))}
               onHide={() => {
                 save(toggle(prefs, 'hide', item.id));
-                onSnack?.('숨겼어요 — 맨 아래 ‘숨긴 것’에서 되돌려요', () => unhide(item.id)); // 둘째 = [되돌리기]
+                onSnack?.('숨겼어요. ‘숨긴 것’에서 되돌릴 수 있어요', () => unhide(item.id)); // 둘째 = [되돌리기]
               }}
               onTask={() => addTask(item)}
               onEvent={() => addEvent(item)}
@@ -383,7 +383,7 @@ export default function ActivitiesPage({ events = [], tasks = [], eventsReady = 
         </section>
       )}
       <p className="act-foot">
-        AI가 본문에서 읽은 대상 · 마감이라 틀릴 수 있어요. 신청 전에 원문을 꼭 확인해 주세요. 학교 SNU비교과(extra.snu.ac.kr) 프로그램은 로그인이 필요해 여기 모으지 않아요.
+        대상과 마감은 AI가 본문에서 읽은 것이라 틀릴 수 있어요. 신청 전에 원문을 확인해 주세요. SNU비교과(extra.snu.ac.kr) 프로그램은 로그인이 필요해서 여기에 모으지 않아요.
       </p>
     </div>
   );

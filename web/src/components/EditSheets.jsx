@@ -198,7 +198,7 @@ export function TaskEditSheet({ task, onSave, onDelete, onClose }) {
         </label>
         <label className="field" style={CHECK_ROW}>
           <input type="checkbox" checked={ready === 0} onChange={(e) => setReady(e.target.checked ? 0 : 1)} style={CHECK_BOX} />
-          <span>수업·자료가 있어야 시작할 수 있어요</span>
+          <span>수업을 듣거나 자료가 나와야 시작할 수 있어요</span>
         </label>
         <RemindRow value={remind} onChange={setRemind} task noDue={!date} allDay={isDateOnly(task.due) && time === first.time} />{/* 날짜만 마감은 서버가 그날 9시 기준으로 울린다(7_items.js reminderOf) */}
       </div>

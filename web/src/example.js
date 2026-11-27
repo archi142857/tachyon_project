@@ -101,7 +101,7 @@ function exampleActivities(now) {
   const url = 'https://www.snu.ac.kr/snunow/events'; // 실제 글 번호(bbsidx)를 붙이면 예시와 무관한 실제 글이 열린다
   const a = (n, more) => ({ id: `e${n}`, src: 'SNU 캘린더', url, from: null, to: null, posted: null, tags: [], summary: null, apply_until: null, date: null, time: null, end_time: null, end_date: null, place: null, level: null, years: [], colleges: [], who: null, seen: toKstIso(now), ...more });
   return [
-    a(1, { title: '[경력개발센터] 예시바이오 현직자 특강 참여자 모집', kind: '특강·세미나', tags: ['바이오', '취업', '현직자'], summary: '바이오 기업 연구직 현직자가 들려주는 직무 이야기', apply_until: day(2), date: day(4), time: '19:00', end_time: '20:30', place: '예시관 101호', level: '전체', who: '학부 · 대학원생 누구나', from: day(-3), to: day(2) }),
+    a(1, { title: '[경력개발센터] 예시바이오 현직자 특강 참여자 모집', kind: '특강·세미나', tags: ['바이오', '취업', '현직자'], summary: '바이오 기업 연구직 현직자가 들려주는 직무 이야기', apply_until: day(2), date: day(4), time: '19:00', end_time: '20:30', place: '예시관 101호', level: '전체', who: '학부생, 대학원생 누구나', from: day(-3), to: day(2) }),
     a(2, { title: '예시 생활관 학부생 멘토 모집 공고', kind: '모집·프로그램', tags: ['멘토', '생활관', '리더십'], summary: '신입생과 함께 생활하며 돕는 학부생 멘토 모집', apply_until: `${day(5)}T13:00`, level: '학부', years: [2, 3, 4], who: '학부 2학년 이상, 평점 2.4 이상', from: day(-1), to: day(5) }),
     a(3, { title: '2027 예시 데이터 분석 공모전', kind: '공모전·대회', tags: ['데이터', 'AI', '분석'], summary: '공공 데이터로 캠퍼스 문제를 푸는 아이디어 공모', apply_until: day(12), level: '학부', colleges: ['공과대학'], who: '공과대학 학부생', from: day(-5), to: day(12) }),
     a(4, { title: '예시 장학재단 2027년 장학생 모집', kind: '장학', tags: ['장학금'], summary: '학업 우수 학부생 생활비 장학생 선발', apply_until: day(9), level: '학부', who: '학부 재학생', from: day(-2), to: day(9) }),

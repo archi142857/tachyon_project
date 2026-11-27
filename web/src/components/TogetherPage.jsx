@@ -62,7 +62,7 @@ function InviteLink({ link, what }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(link.url);
-      setNote('복사했어요 — 카톡·문자에 붙여 넣어 보내요');
+      setNote('링크를 복사했어요. 카톡이나 문자에 붙여 넣어 보내 주세요');
     } catch {
       setNote(phone ? '주소를 길게 눌러 복사해 주세요' : '위 주소 칸을 누르고 Ctrl+C(맥은 ⌘+C)로 복사해 주세요');
     }
@@ -82,7 +82,7 @@ function InviteLink({ link, what }) {
         {typeof navigator.share === 'function' ? (
           <>
             <button type="button" className="btn invite-main" disabled={link.example} onClick={share}>
-              {phone ? '카톡·문자로 보내기' : '링크 보내기'}
+              {phone ? '카톡이나 문자로 보내기' : '링크 보내기'}
             </button>
             <button type="button" className="btn-text" disabled={link.example} onClick={copy}>
               복사
@@ -207,7 +207,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
         <section className="card together-wait">
           <h2 className="card-title">같이</h2>
           <p className="hint">{error.text}</p>
-          {error.wait && <p className="hint">준비가 끝나면 친구 초대 링크·그룹·모임 시간표가 여기에 생겨요.</p>}
+          {error.wait && <p className="hint">준비가 끝나면 친구 초대 링크, 그룹, 모임 시간표가 여기에 생겨요</p>}
           <button
             type="button"
             className="btn-text"
@@ -224,7 +224,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
   if (!data)
     return (
       <div className="together" aria-busy="true">
-        <p className="hint">불러오는 중…</p>
+        <p className="hint">불러오는 중</p>
       </div>
     );
 
@@ -269,7 +269,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
           </h2>
           <span className="tag num">{data.groups.length}</span>
         </div>
-        {data.groups.length === 0 && <p className="empty">아직 그룹이 없어요. 위의 ‘그룹 만들기’로 만들고 초대 링크를 보내면 다 같이 빈 시간을 골라요.</p>}
+        {data.groups.length === 0 && <p className="empty">아직 그룹이 없어요. ‘그룹 만들기’로 만들고 초대 링크를 보내면 다 같이 빈 시간을 고를 수 있어요.</p>}
         <div className="t-list">
           {data.groups.map((g) => (
             <div key={g.id} className="t-group">
@@ -309,7 +309,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
             </li>
           ))}
         </ul>
-        {data.friends.length === 0 && <p className="empty">초대 링크를 보내 받은 사람이 열면 친구가 돼요.</p>}
+        {data.friends.length === 0 && <p className="empty">초대 링크를 보내 받은 사람이 열면 친구가 돼요</p>}
       </section>
     </div>
   );
@@ -350,7 +350,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
         )}
         {view.kind === 'meet' && <MeetPanel key={view.id} id={view.id} now={now} run={run} onBack={backToGroup} onSnack={onSnack} />}
       </div>
-      {example && <p className="sr-only">예시 자료예요. 실제 친구·그룹이 아니에요.</p>}
+      {example && <p className="sr-only">예시 자료예요. 실제 친구나 그룹이 아니에요.</p>}
     </div>
   );
 }
@@ -412,7 +412,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
           <button type="button" className="btn-text quiet t-back home" onClick={onBack}>
             ← 목록
           </button>
-          <p className="hint">불러오는 중…</p>
+          <p className="hint">불러오는 중</p>
         </div>
       </section>
     );
@@ -511,7 +511,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
           {addable.length > 0 && (
             <span className="t-pick">
               <select className="input" value={pickFriend} aria-label="넣을 친구" onChange={(e) => setPickFriend(e.target.value)}>
-                <option value="">친구 넣기…</option>
+                <option value="">넣을 친구 고르기</option>
                 {addable.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name}
@@ -538,8 +538,8 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
             </span>
           )}
           <TwoStep
-            label={alone ? '그룹 지우기' : '나가기'}
-            sure={alone ? '한 번 더 누르면 그룹과 모임 시간표를 지워요' : nextOwner ? `한 번 더 누르면 나가요 · 방장은 ${nextOwner.name}님이 맡아요` : '한 번 더 누르면 나가요'}
+            label={alone ? '그룹 삭제' : '나가기'}
+            sure={alone ? '한 번 더 누르면 그룹과 모임 시간표를 삭제해요' : nextOwner ? `한 번 더 누르면 나가요. 방장은 ${nextOwner.name}님이 맡아요` : '한 번 더 누르면 나가요'}
             onGo={() =>
               run(
                 () => api.leaveGroup(id),
@@ -551,7 +551,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
             }
           />
         </div>
-        {link && <InviteLink link={link} what={`Tachyon 그룹 '${g.group.name}'에 들어와요`} />}
+        {link && <InviteLink link={link} what={`Tachyon 그룹 ‘${g.group.name}’에 들어와요`} />}
 
         <h3 className="group-title">모임 시간표 {g.meets.length}</h3>
         <div className="t-list">
@@ -590,7 +590,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
             {/* 서버가 받는 값만 고르게: 날짜는 오늘부터 시작일 포함 14일까지(시작일을 옮기면 종료일도 그 안으로), 시각은 시간 단위로 */}
             <div className="form-row">
               <label className="field">
-                <span>시작일</span>
+                <span>시작 날짜</span>
                 <input
                   className="input"
                   type="date"
@@ -605,7 +605,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
                 />
               </label>
               <label className="field">
-                <span>종료일(최대 14일)</span>
+                <span>끝 날짜(최대 14일)</span>
                 <input className="input" type="date" required min={form.from} max={form.from ? dateInput(addDays(dayStartKst(form.from), 13)) : undefined} value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} />
               </label>
             </div>
@@ -644,7 +644,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
             </div>
             {badForm && (
               <p className="error" role="status">
-                하루 끝은 시작보다 뒤로, 모임 길이는 그 안에서 골라 주세요(시각 · 길이는 {unit}분 단위)
+                하루 끝은 시작보다 늦게, 모임 길이는 그 안에서 골라 주세요. 시각과 길이는 {unit}분 단위예요
               </p>
             )}
             <div className="t-actions">
@@ -713,7 +713,7 @@ function MeetPanel({ id, now, run, onBack, onSnack }) {
           <button type="button" className="btn-text quiet t-back" onClick={onBack}>
             ← 그룹
           </button>
-          <p className="hint">불러오는 중…</p>
+          <p className="hint">불러오는 중</p>
         </div>
       </section>
     );
@@ -737,7 +737,7 @@ function MeetPanel({ id, now, run, onBack, onSnack }) {
           {m.meet.title}
         </h2>
         <span className="grow" />
-        {m.meet.canDelete && <TwoStep label="지우기" sure="한 번 더 누르면 지워요" onGo={() => run(() => api.deleteMeet(id), onBack)} />}
+        {m.meet.canDelete && <TwoStep label="삭제" sure="한 번 더 누르면 삭제해요" onGo={() => run(() => api.deleteMeet(id), onBack)} />}
       </div>
       <div className="meet-best">
         <span className="group-title">이때 어때요</span>
@@ -763,7 +763,7 @@ function MeetPanel({ id, now, run, onBack, onSnack }) {
             </button>
           </div>
         )}
-        <span className="hint">{painting ? '누르거나 끌어서 되는 칸·안 되는 칸을 바꿔요' : '칸을 누르면 되는 사람이 보여요'}</span>
+        <span className="hint">{painting ? '누르거나 끌어서 되는 칸과 안 되는 칸을 바꿔요' : '칸을 누르면 되는 사람이 보여요'}</span>
         {painting && myMarks.length > 0 && (
           <TwoStep className="btn-text quiet" label="달력대로 되돌리기" sure={`한 번 더 누르면 칠한 ${myMarks.length}칸을 지워요`} onGo={() => mark(myMarks.map((s) => ({ start: s.start, state: null })))} />
         )}
@@ -777,7 +777,7 @@ function MeetPanel({ id, now, run, onBack, onSnack }) {
           {pickedSlot.who.length ? `: ${pickedSlot.who.map((w) => nameOf.get(w) || '?').join(', ')}` : ''}
         </p>
       )}
-      <p className="hint meet-key">진할수록 되는 사람이 많아요 · 흰 점 = 내가 되는 칸 · 다른 사람에게는 내 일정이 ‘바쁨’으로만 보여요</p>
+      <p className="hint meet-key">진할수록 되는 사람이 많아요. 흰 점은 내가 되는 칸이에요. 다른 사람에게는 내 일정이 ‘바쁨’으로만 보여요</p>
     </section>
   );
 }

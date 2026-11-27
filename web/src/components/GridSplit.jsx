@@ -148,7 +148,7 @@ export default function GridSplit({ layout, names }) {
               aria-valuemax={100}
               aria-valuenow={pct}
               aria-valuetext={`${one} ${pct}%`}
-              title="끌거나 화살표 키로 칸 크기 바꾸기 · 두 번 누르거나 Enter면 처음 크기"
+              title="끌거나 화살표 키로 칸 크기 바꾸기, 두 번 누르거나 Enter를 누르면 처음 크기로"
               onPointerDown={(e) => down(e, h)}
               onPointerMove={move}
               onPointerUp={up}

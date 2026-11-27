@@ -21,7 +21,7 @@ export function dueThisWeek(tasks, start) {
 // schema.sql: ready 1 = 지금 시작 가능, 0 = 수업·자료 뒤(기본 1).
 // 밤 정리가 걸리는 시간(minutes)을 매기기 전에는 기본값일 뿐이라 '지금 가능'을 보이지 않는다.
 export function readyLabel(task) {
-  if (task.ready === 0) return '수업·자료 뒤';
+  if (task.ready === 0) return '수업이나 자료 뒤';
   if (task.ready === 1 && task.minutes != null) return '지금 가능';
   return null;
 }

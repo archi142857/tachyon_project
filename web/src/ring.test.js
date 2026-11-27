@@ -101,7 +101,7 @@ describe('오늘 화면', () => {
   it('오늘 마감이면 마감 뒤에 끝나는 자리는 추천하지 않고, 수업·자료 뒤면 그 까닭부터', () => {
     expect(view({ events: lecture, tasks: [task({ due: '2026-11-22T18:00:00+09:00' })], total: 1 })).toContain('마감 전에 넣을 빈 시간이 없어요');
     expect(view({ events: lecture, tasks: [task({ due: '2026-11-22T21:00:00+09:00' })], total: 1 })).toContain('어때요?');
-    expect(view({ tasks: [task({ minutes: null, ready: 0 })], total: 1 })).toContain('수업·자료 뒤에 할 수 있어요');
+    expect(view({ tasks: [task({ minutes: null, ready: 0 })], total: 1 })).toContain('수업을 듣거나 자료가 나온 뒤에 할 수 있어요');
   });
   it('다 미룬 날은 미뤘다고, 불러오는 동안은 하루가 비었다고 하지 않음', () => {
     expect(view({ total: 2 })).toContain('모두 미뤘어요');

@@ -70,7 +70,7 @@ private class EtlWindow(val activity: Activity, val start: String, val script: S
     fun show() {
         val dp = activity.resources.displayMetrics.density
         val title = TextView(activity).apply {
-            text = "eTL에 로그인하면 알아서 연결해요"
+            text = "eTL에 로그인해 주세요. 연결은 Tachyon이 알아서 해요"
             textSize = 15f
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }

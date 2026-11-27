@@ -100,7 +100,7 @@ export default function MeetGrid({ slots, known, paint, picked, now = new Date()
                 <span className="mg-fill" aria-hidden="true" />
                 <span className="sr-only">
                   {shortDate(s.start)} {t.replace(/^0/, '')}, {s.free}/{known}명 됨, 나 {mine ? '됨' : '안 됨'}
-                  {paint ? (isPast(s) ? ' — 지난 칸' : ' — 누르면 바꿈') : ''}
+                  {paint ? (isPast(s) ? ' , 지난 칸' : ' , 누르면 바꿈') : ''}
                 </span>
               </button>
             );

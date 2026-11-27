@@ -29,7 +29,7 @@ export default function JoinSheet({ code, onClose, onJoined }) {
       const text = res.kind === 'group' ? (res.already ? `이미 그룹 ‘${res.group.name}’에 들어가 있어요` : `그룹 ‘${res.group.name}’에 들어왔어요`) : res.already ? `이미 ${res.friend.name}님과 친구예요` : `${res.friend.name}님과 친구가 됐어요`;
       onJoined(text, res.kind === 'group' ? res.group.id : null); // 그룹이면 '같이' 쪽이 그 그룹을 바로 연다
     } catch (err) {
-      setError(whyNot(err, '받지 못했어요. 잠시 후 다시 시도해 주세요'));
+      setError(whyNot(err, '초대를 받지 못했어요. 잠시 후 다시 시도해 주세요'));
       setDead([400, 404, 409, 410].includes(err.status));
       setBusy(false);
     }
@@ -40,14 +40,14 @@ export default function JoinSheet({ code, onClose, onJoined }) {
   return (
     <Sheet title="초대 받기" onClose={onClose} front>
       <div className="form-grid">
-        {!info && !error && <p className="hint">초대 링크를 살펴보는 중…</p>}
+        {!info && !error && <p className="hint">초대 링크를 살펴보는 중</p>}
         {info && (
           <p style={{ fontSize: 16, lineHeight: '24px' }}>
             {from} {what}
           </p>
         )}
         {info?.mine && <p className="hint">내가 만든 링크예요. 다른 사람에게 보내 주세요.</p>}
-        {info && !info.mine && <p className="hint">받으면 서로 '같이' 쪽에서 보이고, 모임 시간표에는 내 일정이 이름 없이 '바쁨'으로만 보여요.</p>}
+        {info && !info.mine && <p className="hint">받으면 서로 ‘같이’에서 보이고, 모임 시간표에는 내 일정이 이름 없이 ‘바쁨’으로만 보여요.</p>}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -64,7 +64,7 @@ export default function JoinSheet({ code, onClose, onJoined }) {
           </button>
         ) : (
           <button type="button" className="btn" disabled={!info || info.mine || busy || dead} onClick={accept}>
-            {busy ? '받는 중…' : '받기'}
+            {busy ? '받는 중' : '받기'}
           </button>
         )}
       </div>

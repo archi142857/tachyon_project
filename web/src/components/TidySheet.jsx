@@ -106,7 +106,7 @@ export default function TidySheet({ onClose, onDone }) {
                         <span className="tidy-from">‘{m.text}’</span>
                         <span className="tidy-to">
                           할 일 <b>{m.title}</b> · {when[m.id] != null ? `마감 ${shortDate(addDays(base, when[m.id]))}` : dueText(m.due)} · {minutesLabel(m.minutes)}
-                          {m.ready === 'after' ? ' · 수업·자료 뒤' : ''}
+                          {m.ready === 'after' ? ' · 수업이나 자료 뒤' : ''}
                         </span>
                         <span className="seg" role="group" aria-label={`‘${m.title}’ 언제까지`}>
                           {WHEN.map(([k, label]) => {

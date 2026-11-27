@@ -22,7 +22,7 @@ const bigSpan = (min) => (parts(min).length ? parts(min).map(([n, u]) => (
 
 // 할 일을 오늘 못 넣은 까닭(수업·자료 뒤면 시간을 넣어도 추천이 없으니 그것부터). dueToday = 오늘 마감이라 마감 전 자리만 찾았다
 function noSlot(task, dueToday) {
-  if (task.ready === 0) return '수업·자료 뒤에 할 수 있어요';
+  if (task.ready === 0) return '수업을 듣거나 자료가 나온 뒤에 할 수 있어요';
   if (!task.minutes) return '걸리는 시간을 넣으면 시간을 추천해요';
   if (dueToday) return '마감 전에 넣을 빈 시간이 없어요';
   return '오늘은 넣을 빈 시간이 없어요';

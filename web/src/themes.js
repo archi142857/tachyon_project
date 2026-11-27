@@ -46,12 +46,12 @@ export function parseTheme(text) {
   if (!name || name.length > 20) throw new Error('이름(name)을 1~20자로 적어 주세요');
   // 예전 테마 이름(RENAMED)도 막는다 — 다시 열 때 currentTheme이 들어 있는 테마로 바꿔 읽는다
   if (BUILT_IN.includes(name) || Object.hasOwn(RENAMED, name)) throw new Error(`'${name}' 이름은 이미 쓰고 있어요. 다른 이름을 적어 주세요`); // 받침 없는 이름에 '은'이 붙지 않게
-  if (!raw.vars || typeof raw.vars !== 'object' || Array.isArray(raw.vars)) throw new Error('값 묶음(vars)이 없어요. 바꿀 값을 "vars": { … } 안에 적어 주세요');
+  if (!raw.vars || typeof raw.vars !== 'object' || Array.isArray(raw.vars)) throw new Error('값 목록(vars)이 없어요. 바꿀 값을 "vars": { … } 안에 적어 주세요');
   const vars = {};
   let dropped = 0;
   for (const [key, value] of Object.entries(raw.vars)) {
     if (!KEYS.includes(key)) dropped += 1;
-    else if (typeof value !== 'string' || !value.trim() || value.length > 300 || !SAFE.test(value) || UNSAFE.test(value)) throw new Error(`${key} 값을 쓸 수 없어요. 색 · 길이 · 글꼴 이름 같은 값만 넣어 주세요`);
+    else if (typeof value !== 'string' || !value.trim() || value.length > 300 || !SAFE.test(value) || UNSAFE.test(value)) throw new Error(`${key} 값을 쓸 수 없어요. 색, 길이, 글꼴 이름 같은 값만 넣어 주세요`);
     else vars[key] = value.trim();
   }
   if (!Object.keys(vars).length) throw new Error('쓸 수 있는 값이 하나도 없어요. ‘지금 값 채우기’로 본을 받아 고쳐 주세요');
