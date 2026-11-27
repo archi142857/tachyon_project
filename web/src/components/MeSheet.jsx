@@ -141,7 +141,7 @@ export default function MeSheet({ start = false, onClose, onDoneList }) {
 
   return (
     <Sheet title={start ? '처음 설정' : '나'} onClose={finish} front>
-      {start && <p className="hint">답하면 하루 고리와 추천 시간을 나에게 맞춰요. 나중에 위쪽 ‘나’와 ‘메뉴’에서 바꿀 수 있어요.</p>}
+      {start && <p className="hint">답에 맞춰 하루 고리와 추천 시간을 정해요. 나중에 ‘나’와 ☰ 메뉴에서 바꿀 수 있어요.</p>}
       <Pick label="몇 시에 일어나요?" items={WAKES.map((h) => [h, `${h}시`])} value={p.wake} onChange={(v) => change('wake', v)} />
       <Pick label="한 번에 몇 분 집중해요?" items={FOCUSES.map((m) => [m, `${m}분`])} value={p.focus} onChange={(v) => change('focus', v)} />
       {start && <ScreenRows />}

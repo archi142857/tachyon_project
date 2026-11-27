@@ -50,13 +50,13 @@ function Loading({ onClose }) {
     return () => clearTimeout(t);
   }, []);
   if (!slow) return null;
-  return onClose ? <Sheet title="불러오는 중…" onClose={onClose} /> : <p className="hint">불러오는 중…</p>;
+  return onClose ? <Sheet title="불러오는 중" onClose={onClose} /> : <p className="hint">불러오는 중</p>;
 }
 // 못 받으면(끊김 · 새 판이 올라가 옛 조각이 없어짐) 앱 전체가 내려가지 않게 그 자리에 한 줄 + [다시 불러오기](창이면 창 안에)
 function LoadFailed({ onClose }) {
   const line = (
     <p className="empty" role="alert">
-      화면을 불러오지 못했어요. {navigator.onLine ? '' : '인터넷을 확인한 뒤 '}다시 불러와 주세요{' '}
+      화면을 불러오지 못했어요{navigator.onLine ? '' : '. 인터넷 연결을 확인해 주세요'}{' '}
       <button type="button" className="btn-text" onClick={() => window.location.reload()}>
         다시 불러오기
       </button>
@@ -563,7 +563,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       onEtlLinked(() => {
         loadEvents();
         loadRank();
-        setSnack({ text: 'eTL을 연결했어요. 과제 · 공지 · 강의자료가 들어와요' });
+        setSnack({ text: 'eTL을 연결했어요. 과제, 공지, 강의자료가 들어와요' });
       }),
     [loadEvents, loadRank],
   );
@@ -946,13 +946,13 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         if (perm && perm !== 'granted' && perm !== 'denied') {
           flag(NOTIFY_ASKED_KEY, '1');
           setSnack({
-            text: `${added}. 마감 전에 알려 드릴까요?`,
+            text: `${added}. 마감 전에 알릴까요?`,
             actionLabel: '알림 켜기',
             // 알리는 때는 걸리는 시간 · 조용한 시간에 따라 달라진다(worker/7_items.js dueSoonOf) — 몇 시간 전이라고 못 박지 않는다
             onAction: () =>
               turnDueSoon(true).then(
-                (ok) => setSnack({ text: ok ? '마감이 가까워지면 한 번 알려 드릴게요' : '알림 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 알림에서 켜 주세요' }), // 내 설정 · 리마인드와 같은 말
-                () => setSnack({ text: '알림을 켜지 못했어요. 내 설정에서 다시 켤 수 있어요' }),
+                (ok) => setSnack({ text: ok ? '마감이 가까워지면 한 번 알려요' : '알림 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 알림에서 켜 주세요' }), // 내 설정 · 리마인드와 같은 말
+                () => setSnack({ text: '알림을 켜지 못했어요. ☰ 메뉴 → 알림에서 다시 켤 수 있어요' }),
               ),
           });
           return;
@@ -1027,7 +1027,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     }
     const app = 'suggested' in popup; // 앱이 쓴 메모의 팝업 — AI가 고른 게 아니라 팝업 정확도(취소 기록)에 넣지 않는다
     const kind = popup.popup.kind === 'task' || app ? 'task' : undefined;
-    api.cancelPopup(popup.memoId, kind, app).catch((err) => kind && setSnack({ text: why(err, '메모로만 두지 못했어요. 밤 정리 뒤 할 일에 생기면 지워 주세요') }));
+    api.cancelPopup(popup.memoId, kind, app).catch((err) => kind && setSnack({ text: why(err, '메모로만 두지 못했어요. 밤 정리 뒤에 할 일로 생기면 삭제해 주세요') }));
     if (kind) setMemos((m) => m.map((x) => (x.id === popup.memoId ? { ...x, handled: 1 } : x)));
     setPopup(null);
   }
@@ -1203,7 +1203,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       const end = !sameDay(to.start, to.end) && hhmm(to.end) === '0:00' ? '24:00' : hhmm(to.end); // 자정까지 끌어 놓으면 끄는 중 표시처럼 24:00
       // 되돌리기: 캘린더 일정이라 사본(새 id)이 생겼으면 사본을 지워 원본을 되살린다(서버가 가림을 푼다). 아니면 옛 시각으로
       setSnack({
-        text: `‘${ev.title}’ ${day}${hhmm(to.start)}–${end}에 놓았어요`,
+        text: `‘${ev.title}’ ${day}${hhmm(to.start)}~${end}에 놓았어요`,
         actionLabel: '되돌리기',
         onAction: () => (event.id !== ev.id ? api.deleteEvent(event.id) : api.updateEvent(event.id, back)).then(loadEvents, undoFailed(loadEvents)),
       });
@@ -1238,7 +1238,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     const n = snoozeTask(task.id, dateKey(addDays(today, 1)));
     setLocalTick((k) => k + 1);
     setSnack({
-      text: n >= 3 ? `‘${task.title}’ ${n}번 미뤘어요. ${api.fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요' : '안 해도 되는 일이면 ‘고치기’에서 지워도 돼요'}` : `‘${task.title}’ 내일로 미뤘어요`,
+      text: n >= 3 ? `‘${task.title}’ ${n}번 미뤘어요. ${api.fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요' : '안 해도 되는 일이면 ‘고치기’에서 삭제해도 돼요'}` : `‘${task.title}’ 내일로 미뤘어요`,
       actionLabel: '되돌리기',
       onAction: () => (unsnoozeTask(task.id), setLocalTick((k) => k + 1)),
     });
@@ -1266,7 +1266,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     // 메모 '일정 변경'으로 넣은 일정이면 지우면서 가려 둔 옛 일정이 다시 보인다(서버 restored) — 새로 넣는 되돌리기는 둘 다 보이게 해서 뺀다
     const undo = event.source === 'memo' && !event.edited && !r?.restored;
     setSnack({
-      text: `‘${event.title}’ 지웠어요`,
+      text: `‘${event.title}’ 삭제했어요`,
       ...(undo && {
         actionLabel: '되돌리기',
         onAction: () =>
@@ -1286,7 +1286,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     setMemos((m) => m.map((x) => (x.task_id === task.id ? { ...x, task_id: null } : x)));
     loadRank();
     setSnack({
-      text: `‘${task.title}’ 지웠어요`,
+      text: `‘${task.title}’ 삭제했어요`,
       // 되돌리기 = 같은 내용을 다시 넣기. '수업·자료 뒤'(ready 0)는 넣기가 받지 않아 뒤따라 고친다(일정 되돌리기의 중요 · 알림처럼)
       ...(task.source === 'memo' && {
         actionLabel: '되돌리기',
@@ -1319,7 +1319,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     }
     const task = tap.kind === 'task' && rank.tasks.find((t) => t.id === tap.ref && !t.done);
     if (!task) {
-      if (tap.kind === 'task') setSnack({ text: '이 알림의 할 일은 이미 끝냈거나 지웠어요' }); // 묶음 알림은 말없이 할 일 쪽으로
+      if (tap.kind === 'task') setSnack({ text: '이 알림의 할 일은 이미 끝냈거나 삭제했어요' }); // 묶음 알림은 말없이 할 일 쪽으로
       return void setPage('tasks');
     }
     if (tap.action === 'done') return void doneTask(task);
@@ -1331,7 +1331,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       const at = tap.action === 'later' ? new Date(Date.now() + 60 * 60 * 1000) : addDays(fromKst(k.y, k.m, k.d, wake), soon ? 0 : 1);
       const body = task.due ? (task.due.length > 10 ? `마감 ${shortDate(task.due)} ${hhmm(task.due)}` : `${shortDate(task.due)}까지`) : '';
       snoozeNotify({ id: tap.id, kind: 'task', ref: task.id, title: task.title, body }, at).then(
-        () => setSnack({ text: `‘${task.title}’ ${tap.action === 'later' ? '1시간 뒤에' : `${soon ? '아침' : '내일'} ${wake}시에`} 다시 알려 드릴게요` }),
+        () => setSnack({ text: `‘${task.title}’ ${tap.action === 'later' ? '1시간 뒤에' : `${soon ? '아침' : '내일'} ${wake}시에`} 다시 알려요` }),
         () => setSnack({ text: '알림을 다시 잡지 못했어요. 폰 설정 → 앱 → Tachyon → 알림이 켜져 있는지 확인해 주세요' }),
       );
       return;
@@ -1385,9 +1385,9 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       .then(({ deleted }) => {
         seqs.current.memo += 1; // 지우기 전에 나간 메모 목록 답이 늦게 와 지운 메모를 되살리지 않게
         setMemos([]);
-        setSnack({ text: `메모 ${deleted}개를 지웠어요` });
+        setSnack({ text: `메모 ${deleted}개를 삭제했어요` });
       })
-      .catch((err) => setSnack({ text: why(err, '메모를 지우지 못했어요. 잠시 후 다시 시도해 주세요') }));
+      .catch((err) => setSnack({ text: why(err, '메모를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요') }));
   const memoCardOf = (widget) => <MemoCard memos={memos} now={now} activeId={popup?.memoId} waiting={waiting} loading={!got.memo} failed={got.memo === null} onRetry={() => reloadRef.current()} widget={widget} onTidy={() => setSheet('tidy')} onClear={clearMemos} />;
   // 메모 팝업은 이 창 · 작은 창 · 가운데 창 가운데 한 곳에만 뜬다. 이 창이면 뒤(옆 메뉴 · 머리 · 쪽 · 메모 칸)는 inert — Tab이 막 뒤로 나가지 않게
   const popupHere = Boolean(popup && !popupInFloat && !popupInCenter);
@@ -1519,7 +1519,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const calHead = (
     <>
       {calFailed && (
-        <button type="button" className="btn-text" aria-label="다시 시도 · 달력을 불러오지 못했어요" title="달력을 불러오지 못했어요" onClick={() => loadCal()}>
+        <button type="button" className="btn-text" aria-label="달력을 불러오지 못했어요, 다시 시도" title="달력을 불러오지 못했어요" onClick={() => loadCal()}>
           다시 시도
         </button>
       )}
@@ -1595,7 +1595,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           <button type="button" className="btn-text" title="나" onClick={() => setSheet('me')}>
             나
           </button>
-          <button type="button" className={connLine?.bad ? 'icon-btn has-dot' : 'icon-btn'} aria-label={connLine?.bad ? '메뉴 · 끊긴 연결이 있어요' : '메뉴'} title="메뉴" onClick={() => setSheet('menu')}>
+          <button type="button" className={connLine?.bad ? 'icon-btn has-dot' : 'icon-btn'} aria-label={connLine?.bad ? '메뉴, 끊긴 연결이 있어요' : '메뉴'} title="메뉴" onClick={() => setSheet('menu')}>
             <Icon name="menu" />
           </button>
         </header>
@@ -1626,7 +1626,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
               addFocus(focus.min, todayKey);
               const task = focus.task;
               setFocus(null);
-              setSnack({ text: `집중 ${focus.min}분을 마쳤어요 · ‘${task.title}’`, actionLabel: '끝내기', onAction: () => doneTask(task) });
+              setSnack({ text: `‘${task.title}’ 집중 ${focus.min}분을 마쳤어요`, actionLabel: '끝내기', onAction: () => doneTask(task) });
             }}
           />
         )}
@@ -1751,7 +1751,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         {floatWin &&
           createPortal(
             popupInFloat ? (
-              <FloatPopup win={floatWin} onCancel={cancelPopup} label={popup.chat ? '버리기' : popup.popup?.kind === 'task' ? '메모로만' : '취소'}>
+              <FloatPopup win={floatWin} onCancel={cancelPopup} label={popup.chat ? '버리기' : '메모로만'}>
                 {popupView}
               </FloatPopup>
             ) : (
@@ -1761,7 +1761,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           )}
         {popupInCenter &&
           createPortal(
-            <FloatPopup win={popWin} onCancel={cancelPopup} mode="center" label={popup.chat ? '버리기' : popup.popup?.kind === 'task' ? '메모로만' : '취소'}>
+            <FloatPopup win={popWin} onCancel={cancelPopup} mode="center" label={popup.chat ? '버리기' : '메모로만'}>
               {popupView}
             </FloatPopup>,
             popWin.document.body,
@@ -1915,7 +1915,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         />
       )}
       {sheet === 'delete' && (
-        <Sheet title="계정 지우기" onClose={() => setSheet(null)}>
+        <Sheet title="계정 삭제" onClose={() => setSheet(null)}>
           <DeleteAccount example={example} onDeleted={onDeleted} />
         </Sheet>
       )}

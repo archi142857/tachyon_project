@@ -90,7 +90,7 @@ export function planText(items, plan, when) {
   return items.map((t, i) => {
     const time = t.minutes ? `예상 ${minutesLabel(t.minutes).replace('약 ', '')}` : '예상 시간 ?';
     if (!plan || !t.minutes) return when ? `${time} · ${planLabel(when, plan?.now)}에` : time;
-    return `${time} · ${slots[i] ? `추천 ${name}${hm(slots[i][0])}–${hm(slots[i][1])}` : when ? `${planLabel(when, plan.now)}엔 빈 시간이 없어요` : '오늘은 빈 시간이 없어요'}`;
+    return `${time} · ${slots[i] ? `추천 ${name}${hm(slots[i][0])}~${hm(slots[i][1])}` : when ? `${planLabel(when, plan.now)}엔 빈 시간이 없어요` : '오늘은 빈 시간이 없어요'}`;
   });
 }
 
@@ -222,10 +222,10 @@ function EventPopup({ popup, busy, error, onSave, onCancel, onEditing, source })
             <dt>장소</dt>
             <dd className={guess.has('place') ? 'guess' : undefined}>{show(popup.place)}</dd>
           </dl>
-          {guess.size > 0 && !popup.free && !popup.from && <p className="hint" style={{ marginTop: 6 }}>점선 칸은 적지 않아서 채워 본 거예요. 다르면 고치기를 눌러요.</p>}
+          {guess.size > 0 && !popup.free && !popup.from && <p className="hint" style={{ marginTop: 6 }}>점선 칸은 메모에 없어서 채워 본 값이에요. 다르면 ‘고치기’를 눌러 주세요.</p>}
           {popup.time === '?' && popup.date !== '?' && <p className="hint" style={{ marginTop: 6 }}>시각을 모르면 하루 종일 일정으로 넣어요.</p>}
-          {popup.free && <p className="hint" style={{ marginTop: 6 }}>{popup.usual ? `보통 ${popup.free}에 하는 일이라 ${popup.free}의` : `‘${popup.free}’에서`} 비어 있는 시간으로 골랐어요. 바꾸려면 고치기를 눌러요.</p>}
-          {popup.together && <p className="hint" style={{ marginTop: 6 }}>‘{popup.together}’ 다 같이 빈 시간이에요. 내 달력에 넣어요 — 멤버에게는 따로 알려 주세요.</p>}
+          {popup.free && <p className="hint" style={{ marginTop: 6 }}>{popup.usual ? `보통 ${popup.free}에 하는 일이라 ${popup.free}의` : `‘${popup.free}’에서`} 빈 시간으로 골랐어요. 바꾸려면 ‘고치기’를 눌러 주세요.</p>}
+          {popup.together && <p className="hint" style={{ marginTop: 6 }}>‘{popup.together}’ 다 같이 빈 시간이에요. 내 달력에만 넣으니 멤버에게는 따로 알려 주세요.</p>}
           {popup.from && <p className="hint" style={{ marginTop: 6 }}>시간은 내 일정 ‘{popup.from}’에서 가져왔어요.</p>}
         </>
       )}
@@ -241,7 +241,7 @@ function EventPopup({ popup, busy, error, onSave, onCancel, onEditing, source })
         <label className="hint popup-move">
           <input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} />
           <span>
-            매주 같은 요일·시간으로 {Number(popup.repeat.until.slice(5, 7))}월 {Number(popup.repeat.until.slice(8))}일{popup.repeat.term === false ? '' : '(학기 끝)'}까지 넣어요. 끄면 이날 하루만 넣어요.
+            매주 같은 요일과 시간으로 {Number(popup.repeat.until.slice(5, 7))}월 {Number(popup.repeat.until.slice(8))}일{popup.repeat.term === false ? '' : '(학기 끝)'}까지 넣어요. 끄면 이날 하루만 넣어요.
           </span>
         </label>
       )}
@@ -275,7 +275,7 @@ function EventPopup({ popup, busy, error, onSave, onCancel, onEditing, source })
           </button>
         )}
         <button type="button" className="btn-text quiet" disabled={busy} onClick={onCancel}>
-          {source ? '버리기' : '취소'}
+          {source ? '버리기' : '메모로만'}
         </button>
       </div>
     </div>

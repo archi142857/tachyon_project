@@ -6,7 +6,7 @@ const answer = (status, body) => vi.fn(async () => new Response(body === undefin
 
 describe('로그인 오류 글', () => {
   it('저장소 한도(db_limit)·서버 문제(server)는 알아듣는 글로', () => {
-    expect(loginErrorText('db_limit')).toBe('오늘 서버 사용량을 모두 소진했어요. 오전 9시부터 다시 이용할 수 있어요');
+    expect(loginErrorText('db_limit')).toBe('오늘 서버 사용량을 다 썼어요. 09:00부터 다시 이용할 수 있어요');
     expect(loginErrorText('server')).toMatch(/잠시 후/);
     expect(loginErrorText('denied')).toMatch(/취소했어요/);
     expect(loginErrorText('state')).toBe('로그인하지 못했어요. 다시 시도해 주세요');

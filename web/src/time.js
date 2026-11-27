@@ -75,7 +75,7 @@ export function weekTitle(start, n = 7) {
   const a = kst(start);
   if (n === 1) return `${a.m}월 ${a.d}일 ${WEEKDAYS[a.wd]}요일`;
   const b = kst(addDays(start, n - 1));
-  return a.m === b.m ? `${a.m}월 ${a.d}일 – ${b.d}일` : `${a.m}월 ${a.d}일 – ${b.m}월 ${b.d}일`;
+  return a.m === b.m ? `${a.m}월 ${a.d}일~${b.d}일` : `${a.m}월 ${a.d}일~${b.m}월 ${b.d}일`;
 }
 
 // 팝업·정보 창의 시간 칸: '11월 10일 (화) 15:00 ~ 17:00'. 끝이 없으면 1시간(11-13).
@@ -86,7 +86,7 @@ export function popupTime(startIso, endIso) {
   const p = kst(startIso);
   const end = endOrHour(startIso, endIso);
   const endText = minuteOfDay(end) === 0 && dateInput(end) !== dateInput(startIso) ? '24:00' : hhmm(end);
-  return `${p.m}월 ${p.d}일 (${WEEKDAYS[p.wd]}) ${hhmm(startIso)} ~ ${endText}`;
+  return `${p.m}월 ${p.d}일(${WEEKDAYS[p.wd]}) ${hhmm(startIso)}~${endText}`;
 }
 
 // 서버에 보내는 시각 글자: schema.sql 머리말대로 '2026-11-13T15:00:00+09:00'

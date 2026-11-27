@@ -159,7 +159,7 @@ export default function WidgetGrid({ wide, layout, order, editing, onSwap, child
           aria-label={`${name} 옮기기`}
           aria-describedby="widget-grip-how"
           aria-pressed={picked?.id === id}
-          title="끌어서 다른 칸에 놓기 · 눌러서 집기 · ←→로 칸 바꾸기"
+          title="끌어서 다른 칸에 놓기, 눌러서 집기, ←→로 칸 바꾸기"
           onPointerDown={(e) => down(e, id)}
           onPointerMove={move}
           onPointerUp={(e) => up(e)}
@@ -206,7 +206,7 @@ export default function WidgetGrid({ wide, layout, order, editing, onSwap, child
           ))}
       {on && (
         <p id="widget-grip-how" className="sr-only">
-          끌어서 다른 칸에 놓거나, 눌러서 집은 뒤 다른 칸의 ‘여기에 놓기’를 누르거나, ←·→ 키로 앞뒤 칸과 바꿔요. 칸은 {SLOTS.length}개예요.
+          끌어서 다른 칸에 놓거나, 눌러서 집은 뒤 다른 칸의 ‘여기에 놓기’를 누르거나, ← → 키로 앞뒤 칸과 바꿔요. 칸은 {SLOTS.length}개예요.
         </p>
       )}
       <p className="sr-only" aria-live="polite">

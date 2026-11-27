@@ -94,7 +94,7 @@ class Boundary extends Component {
     return (
       <div className="boot">
         <Logo height={30} />
-        <p role="alert">화면을 불러오지 못했어요. {navigator.onLine ? '' : '인터넷을 확인한 뒤 '}다시 불러와 주세요</p>
+        <p role="alert">화면을 불러오지 못했어요{navigator.onLine ? '' : '. 인터넷 연결을 확인해 주세요'}</p>
         <button type="button" className="btn" onClick={() => window.location.reload()}>
           다시 불러오기
         </button>

@@ -113,7 +113,7 @@ async function showNews() {
       // 로그아웃한 브라우저: 이 받기를 그만둔다(다음부터 오지 않게). 무슨 소식인지는 말하지 않는다
       const sub = await self.registration.pushManager.getSubscription();
       if (sub) await sub.unsubscribe();
-      await self.registration.showNotification('Tachyon', { body: '로그아웃해서 이 브라우저의 알림을 껐어요. 다시 받으려면 로그인한 뒤 내 설정에서 켜요', tag: 'tachyon-news', icon: ICON, badge: ICON });
+      await self.registration.showNotification('Tachyon', { body: '로그아웃해서 이 브라우저의 알림을 껐어요. 다시 받으려면 로그인한 뒤 ☰ 메뉴 → 알림에서 켜 주세요', tag: 'tachyon-news', icon: ICON, badge: ICON });
       return;
     } else if (res.ok) {
       const { news = [], kinds = [] } = await res.json();

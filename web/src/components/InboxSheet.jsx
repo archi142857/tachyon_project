@@ -34,7 +34,7 @@ export default function InboxSheet({ tasks, warning, onClose, onTask, onSnooze, 
   if (card === undefined) {
     return (
       <Sheet title="오늘 브리핑" onClose={onClose} front>
-        <p className="hint">오늘 브리핑을 불러오는 중…</p>
+        <p className="hint">오늘 브리핑을 불러오는 중</p>
       </Sheet>
     );
   }
@@ -98,7 +98,7 @@ export default function InboxSheet({ tasks, warning, onClose, onTask, onSnooze, 
         <>
           <h3 className="group-title">미뤄도 되는 것</h3>
           <p className="inbox-line">
-            ‘{postpone.title}’ — 여유가 가장 많아요.{' '}
+            ‘{postpone.title}’, 여유가 가장 많아요{' '}
             {snoozed === postpone.id ? (
               '내일로 미뤘어요'
             ) : (
@@ -144,7 +144,7 @@ export default function InboxSheet({ tasks, warning, onClose, onTask, onSnooze, 
       )}
       {asked != null && (
         <p className="hint" role="status">
-          고마워요. 추천 시간을 다시 계산했어요.
+          추천 시간을 다시 계산했어요
         </p>
       )}
     </Sheet>

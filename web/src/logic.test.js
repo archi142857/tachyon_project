@@ -74,11 +74,11 @@ describe('캘린더 주소', () => {
   });
 
   it('저장된 주소의 지금 상태 한 줄(GET /api/feeds 모양)', () => {
-    expect(feedResult({ kind: 'etl', set: true, count: 3, error: null })).toEqual({ ok: true, text: '항목 3개를 받았어요' });
-    expect(feedResult({ kind: 'google', set: true, count: 12, error: null }).text).toBe('일정 12개를 받았어요');
-    expect(feedResult({ kind: 'apple', set: true, count: null, error: null }).text).toBe('받는 중이에요');
+    expect(feedResult({ kind: 'etl', set: true, count: 3, error: null })).toEqual({ ok: true, text: '항목 3개를 불러왔어요' });
+    expect(feedResult({ kind: 'google', set: true, count: 12, error: null }).text).toBe('일정 12개를 불러왔어요');
+    expect(feedResult({ kind: 'apple', set: true, count: null, error: null }).text).toBe('불러오는 중이에요');
     expect(feedResult({ kind: 'etl', set: false })).toBeNull();
-    expect(feedResult({ kind: 'google', set: true, count: null, error: null, linked: true }).text).toBe('구글 캘린더 연결로 받고 있어요(이 주소로는 받지 않아요)');
+    expect(feedResult({ kind: 'google', set: true, count: null, error: null, linked: true }).text).toBe('구글 캘린더 연결로 불러오고 있어요. 이 주소로는 불러오지 않아요');
     // 서버 문장은 그대로(멈춘 주소의 '다시 붙여 주세요'도 error에 들어 있다)
     const dead = '이 캘린더 주소가 더 이상 열리지 않아요. 캘린더에서 주소를 다시 복사해 붙여 주세요';
     expect(feedResult({ kind: 'apple', set: true, count: 5, error: dead, stopped: true })).toEqual({ ok: false, text: dead });
@@ -88,12 +88,12 @@ describe('캘린더 주소', () => {
     expect(resultLine({ kind: 'etl', ok: true, saved: true, same: false, tasks: 2, events: 0, count: 2 })).toEqual({ ok: true, text: '과제 2개를 찾았어요' });
     expect(resultLine({ kind: 'etl', ok: true, saved: true, tasks: 2, events: 3 }).text).toBe('과제 2개, 일정 3개를 찾았어요');
     expect(resultLine({ kind: 'google', ok: true, saved: true, tasks: 0, events: 12 }).text).toBe('일정 12개를 찾았어요');
-    expect(resultLine({ kind: 'apple', ok: true, same: true, count: 7 }).text).toBe('일정 7개, 바뀐 것 없어요');
+    expect(resultLine({ kind: 'apple', ok: true, same: true, count: 7 }).text).toBe('일정 7개, 바뀐 것이 없어요');
     // 1분 안에 또 누름(recent): 받지 않았으니 '바뀐 것 없어요'가 아니다. 지난번이 실패였으면 그 서버 문장 그대로
-    expect(resultLine({ kind: 'apple', ok: true, same: true, recent: true, count: 7 }).text).toBe('방금 받아 봤어요. 1분 뒤에 다시 눌러 주세요');
+    expect(resultLine({ kind: 'apple', ok: true, same: true, recent: true, count: 7 }).text).toBe('방금 불러왔어요. 1분 뒤에 다시 눌러 주세요');
     expect(resultLine({ kind: 'apple', ok: false, same: true, recent: true, error: '주소가 열리지 않아요(404)' })).toEqual({ ok: false, text: '주소가 열리지 않아요(404)' });
-    expect(resultLine({ kind: 'google', ok: true, saved: true, linked: true }).text).toBe('구글 캘린더 연결로 받고 있어서 주소는 저장만 했어요');
-    expect(resultLine({ kind: 'naver', ok: true, saved: true, example: true }).text).toBe('예시라 네이버 계정을 저장하거나 받아 보지 않았어요');
+    expect(resultLine({ kind: 'google', ok: true, saved: true, linked: true }).text).toBe('구글 캘린더 연결로 불러오고 있어서 주소는 저장만 했어요');
+    expect(resultLine({ kind: 'naver', ok: true, saved: true, example: true }).text).toBe('예시라 네이버 계정을 저장하거나 불러오지 않았어요');
     // 잠깐의 오류: 저장은 됐고 서버 문장 그대로
     const later = '응답이 늦어요 — 저장해 두고 15분 뒤에 다시 받아요';
     expect(resultLine({ kind: 'google', ok: false, saved: true, error: later })).toEqual({ ok: false, text: later });

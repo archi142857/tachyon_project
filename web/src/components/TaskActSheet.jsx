@@ -41,7 +41,7 @@ export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose
           지금 집중 {focusMin}분
         </button>
       </div>
-      {snoozed >= 3 && <p className="hint">{snoozed}번 미뤘어요. {fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요.' : '안 해도 되는 일이면 ‘고치기’에서 지워도 돼요.'}</p>}
+      {snoozed >= 3 && <p className="hint">{snoozed}번 미뤘어요. {fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요.' : '안 해도 되는 일이면 ‘고치기’에서 삭제해도 돼요.'}</p>}
       <div className="act-row">
         <button type="button" className="btn-text" onClick={onPin}>
           맨 앞으로

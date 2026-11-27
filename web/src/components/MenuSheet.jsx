@@ -25,22 +25,22 @@ export default function MenuSheet({ example, email, state, canInstall, onInstall
         <Drawer title="연결" note={broken ? '끊김' : null} bad={broken} open={broken || none} group="menu">
           <div className="menu-list">
             <button type="button" onClick={onSetup}>
-              캘린더 가져오기 · 학과
+              캘린더와 학과
               {tag(state.feeds)}
             </button>
             <button type="button" onClick={() => onOpen('etl')}>
-              eTL 연결 · 강의자료
+              eTL과 강의자료
               {tag(state.etl)}
             </button>
             <button type="button" onClick={() => onOpen('ttw')}>
               TT Wizard 시간표
             </button>
             <button type="button" onClick={() => onOpen('calendar')}>
-              구글 캘린더 동기화 · 폰에서 보기
+              구글 캘린더와 폰 캘린더
               {tag(state.gcal)}
             </button>
             <button type="button" onClick={() => onOpen('ai')}>
-              AI 앱 연결 (Claude · ChatGPT · Gemini)
+              AI 앱(Claude, ChatGPT, Gemini)
             </button>
           </div>
         </Drawer>
@@ -84,7 +84,7 @@ export default function MenuSheet({ example, email, state, canInstall, onInstall
               {example ? '예시 끝내기' : '로그아웃'}
             </button>
             <button type="button" className="danger" onClick={() => onOpen('delete')}>
-              계정 지우기
+              계정 삭제
             </button>
           </div>
         </Drawer>

@@ -53,7 +53,7 @@ export const NAVER = {
     '‘보안설정’에서 ‘2단계 인증’을 켜요(폰에 네이버 앱이 있어야 해요). 이미 켰으면 ‘2단계 인증 관리’를 눌러요.',
     '아래 ‘애플리케이션 비밀번호 관리’에서 종류는 ‘직접 입력’, 이름은 Tachyon으로 하고 ‘생성하기’를 눌러요.',
     '나온 12자리 비밀번호를 복사해 위의 ‘애플리케이션 비밀번호’ 칸에 붙여 넣어요. 네이버 로그인 비밀번호가 아니에요.',
-    '그만 쓰려면 여기서 ‘연결 끊기’를 누르고, 네이버에서도 그 애플리케이션 비밀번호를 지워요.',
+    '그만 쓰려면 여기서 ‘연결 끊기’를 누르고, 네이버에서도 그 애플리케이션 비밀번호를 삭제해요.',
   ],
 };
 
@@ -163,11 +163,11 @@ function checkFeed(key, u) {
   }
   if (key === 'google') {
     if (u.host === 'calendar.google.com' && u.pathname.startsWith('/calendar/ical/') && u.pathname.includes('/private-') && u.pathname.endsWith('.ics')) return null;
-    if (u.pathname.includes('/public/')) return "공개 주소예요. 구글 캘린더 설정의 'iCal 형식의 비공개 주소'를 복사해 붙여 주세요";
-    return "구글 캘린더 비공개 주소가 아니에요. 구글 캘린더 설정의 'iCal 형식의 비공개 주소'를 복사해 붙여 주세요";
+    if (u.pathname.includes('/public/')) return "공개 주소예요. 구글 캘린더 설정의 ‘iCal 형식의 비공개 주소’를 복사해 붙여 주세요";
+    return "구글 캘린더 비공개 주소가 아니에요. 구글 캘린더 설정의 ‘iCal 형식의 비공개 주소’를 복사해 붙여 주세요";
   }
   if (key === 'apple') {
-    return /^p\d+-caldav\.icloud\.com$/.test(u.host) && u.pathname.startsWith('/published/') ? null : "애플 캘린더 공개 링크가 아니에요. 아이폰 캘린더 앱에서 '공개 캘린더' 링크(webcal://p…-caldav.icloud.com/published/…)를 복사해 붙여 주세요";
+    return /^p\d+-caldav\.icloud\.com$/.test(u.host) && u.pathname.startsWith('/published/') ? null : "애플 캘린더 공개 링크가 아니에요. 아이폰 캘린더 앱에서 ‘공개 캘린더’ 링크(webcal://p…-caldav.icloud.com/published/…)를 복사해 붙여 주세요";
   }
   return null;
 }
@@ -176,10 +176,10 @@ function checkFeed(key, u) {
 // 서버 문장(error)은 사람에게 보일 말이라 그대로 보인다. 멈춘 주소(stopped)도 error에 '다시 붙여 주세요'가 들어 있다.
 export function feedResult(feed) {
   if (!feed || !feed.set) return null;
-  if (feed.linked) return { ok: true, text: '구글 캘린더 연결로 받고 있어요(이 주소로는 받지 않아요)' }; // 서버가 이 칸은 받지 않는다(2_collect_ics.js listFeeds)
+  if (feed.linked) return { ok: true, text: '구글 캘린더 연결로 불러오고 있어요. 이 주소로는 불러오지 않아요' }; // 서버가 이 칸은 받지 않는다(2_collect_ics.js listFeeds)
   if (feed.error) return { ok: false, text: feed.error };
-  if (feed.count == null) return { ok: true, text: '받는 중이에요' };
-  return { ok: true, text: `${feed.kind === 'etl' ? '항목' : '일정'} ${feed.count}개를 받았어요` };
+  if (feed.count == null) return { ok: true, text: '불러오는 중이에요' };
+  return { ok: true, text: `${feed.kind === 'etl' ? '항목' : '일정'} ${feed.count}개를 불러왔어요` };
 }
 
 // 저장·다시 받기 바로 뒤 칸 아래 한 줄. r = PUT /api/feeds·POST /api/feeds/collect의 results 한 칸
@@ -187,13 +187,13 @@ export function feedResult(feed) {
 // saved: false(저장 안 됨)는 칸의 오류로 따로 보이니 여기서는 null.
 export function resultLine(r) {
   if (!r || r.removed || r.saved === false) return null;
-  if (r.example) return { ok: true, text: r.kind === 'naver' ? '예시라 네이버 계정을 저장하거나 받아 보지 않았어요' : '예시라 주소를 저장하거나 받아 보지 않았어요' };
-  if (r.linked) return { ok: true, text: '구글 캘린더 연결로 받고 있어서 주소는 저장만 했어요' };
+  if (r.example) return { ok: true, text: r.kind === 'naver' ? '예시라 네이버 계정을 저장하거나 불러오지 않았어요' : '예시라 주소를 저장하거나 불러오지 않았어요' };
+  if (r.linked) return { ok: true, text: '구글 캘린더 연결로 불러오고 있어서 주소는 저장만 했어요' };
   if (!r.ok) return { ok: false, text: r.error || '이 주소로 읽지 못했어요. 주소를 다시 복사해 붙여 넣어 주세요' };
-  if (r.recent) return { ok: true, text: '방금 받아 봤어요. 1분 뒤에 다시 눌러 주세요' }; // 1분 안에 또 누름 — 받지 않았다(EtlSheet와 같은 말)
+  if (r.recent) return { ok: true, text: '방금 불러왔어요. 1분 뒤에 다시 눌러 주세요' }; // 1분 안에 또 누름 — 받지 않았다(EtlSheet와 같은 말)
   if (r.tasks == null && r.events == null) {
     // 지난번과 같은 내용(same)이면 개수만 온다
-    return { ok: true, text: r.count == null ? '바뀐 것 없어요' : `${r.kind === 'etl' ? '항목' : '일정'} ${r.count}개, 바뀐 것 없어요` };
+    return { ok: true, text: r.count == null ? '바뀐 것이 없어요' : `${r.kind === 'etl' ? '항목' : '일정'} ${r.count}개, 바뀐 것이 없어요` };
   }
   if (r.kind === 'etl') {
     const extra = r.events ? `, 일정 ${r.events}개` : '';

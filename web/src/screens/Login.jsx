@@ -65,7 +65,7 @@ export default function Login({ error, notice, onExample }) {
           <Logo height={40} />
         </h1>
         {/* 앱 목적 한 줄 + 길잡이 그림 1(사람 피드백 8, 디자인 ⑩, 문구 docs/tachyon/앱_소개_문구.md) */}
-        <p className="lead">메모 한 줄이면 일정·할 일로 정리하고, 빈 시간에 할 일을 넣어 하루를 고르게 써요.</p>
+        <p className="lead">메모 한 줄이면 일정과 할 일로 정리하고, 빈 시간에 할 일을 넣어 하루를 고르게 써요</p>
         <img className="guide-pic" src={pic1} alt="메모 칸에 적으면 일정과 할 일로 나뉘는 그림" />
         {notice && (
           <p className="hint" role="status">
@@ -78,11 +78,11 @@ export default function Login({ error, notice, onExample }) {
           </p>
         )}
         <p className="school">
-          서울대 구글 계정(<b>@snu.ac.kr</b>)으로 로그인해 주세요.
+          서울대 구글 계정(<b>@snu.ac.kr</b>)으로 로그인해 주세요
         </p>
         {shut && (
           <p className="error" role="alert">
-            {kakao() ? '카카오톡 안에서는 구글 로그인이 안 돼요. 아래 ‘다른 브라우저로 열기’를 눌러 주세요' : '이 앱 안에서는 구글 로그인이 안 돼요. 메뉴(⋮ · ⋯)에서 다른 브라우저로 열어 주세요'}
+            {kakao() ? '카카오톡 안에서는 구글 로그인이 안 돼요. ‘다른 브라우저로 열기’를 눌러 주세요' : '이 앱 안에서는 구글 로그인이 안 돼요. 메뉴(⋮ 또는 ⋯)에서 다른 브라우저로 열어 주세요'}
           </p>
         )}
         {shut && kakao() && (
@@ -104,7 +104,7 @@ export default function Login({ error, notice, onExample }) {
           예시로 둘러보기
         </button>
         <p className="hint">계정 고르는 화면에 학교 계정이 없으면 ‘다른 계정 사용’을 눌러 주세요. 구글에서는 이름과 이메일만 받아요.</p>
-        {iosHomeApp() && <p className="hint">아이폰 · 아이패드 홈 화면 앱에서 로그인이 안 되면, 사파리에서 로그인한 뒤 홈 화면에 다시 추가해 주세요.</p>}
+        {iosHomeApp() && <p className="hint">아이폰이나 아이패드의 홈 화면 앱에서 로그인이 안 되면, 사파리에서 로그인한 뒤 홈 화면에 다시 추가해 주세요</p>}
       </div>
     </main>
   );

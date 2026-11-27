@@ -35,7 +35,7 @@ const timeText = (ev) => `${hhmm(ev.start)}–${endText(ev.start, endOrHour(ev.s
 // 마우스를 올리면 보이는 한 줄(title)
 function eventLabel(ev, leg) {
   const late = lateOf(leg && leg.arrive);
-  const walk = leg && leg.arrive ? `${arriveText(leg.arrive)}${late ? ` — ${late}분 지각` : ''}` : null;
+  const walk = leg && leg.arrive ? `${arriveText(leg.arrive)}${late ? ` , ${late}분 지각` : ''}` : null;
   return [ev.title, timeText(ev), ev.place, ev.important ? '중요' : null, walk].filter(Boolean).join(', ');
 }
 
@@ -504,7 +504,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                   const bottom = Math.min(s0 + (Date.parse(sp.end) - Date.parse(sp.start)) / 3600000, last - first);
                   if (bottom <= top) return null;
                   const style = { top: `calc(var(--hour) * ${top})`, height: `calc(var(--hour) * ${bottom - top})` };
-                  const label = `다 같이 빈 시간 ${hhmm(sp.start)}–${spanEnd(sp)}`;
+                  const label = `다 같이 빈 시간 ${hhmm(sp.start)}~${spanEnd(sp)}`;
                   if (!onTogether) return <i key={sp.start} className="together-band" style={style} aria-hidden="true" />;
                   return (
                     <button
@@ -513,7 +513,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                       className="together-band"
                       style={style}
                       aria-label={`${label}, 모임 잡기`}
-                      title={`${label} · ${together.name} — 누르면 이 시간으로 모임 잡기`}
+                      title={`${label} · ${together.name}, 누르면 이 시간으로 모임 잡기`}
                       onClick={(e) => {
                         const box = e.currentTarget.getBoundingClientRect();
                         const at = e.detail && box.height ? (e.clientY - box.top) / box.height : 0; // 키보드(detail 0)는 처음부터

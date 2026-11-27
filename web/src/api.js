@@ -16,7 +16,7 @@ let ex = null;
 export const SIGNED_OUT = 'tachyon:signed-out';
 
 // 서버 저장소 무료 하루 한도(db_limit)일 때 어디서나 같은 글(사람 11-13 00:06이 고른 문구). 로그인 화면·스낵바·창 모두
-export const DB_LIMIT_TEXT = '오늘 서버 사용량을 모두 소진했어요. 오전 9시부터 다시 이용할 수 있어요';
+export const DB_LIMIT_TEXT = '오늘 서버 사용량을 다 썼어요. 09:00부터 다시 이용할 수 있어요';
 
 export const OFFLINE_TEXT = '인터넷에 연결되지 않았어요. 연결을 확인한 뒤 다시 시도해 주세요';
 // 기기는 온라인인데 서버에 닿지 못함(막힌 망 · 서버 문제 · 답 없음) — 요청 실패 글과 처음 화면 '다시 시도'(App.jsx)가 같은 글
@@ -415,7 +415,7 @@ export const gcalConnectUrl = () => `${BASE}/api/gcal/connect`;
 // 안드로이드 앱(11-20): 폰 브라우저로 여는 주소(2분짜리 표가 붙음 — 그 브라우저엔 로그인 쿠키가 없어서). 끝나면 tachyon://gcal로 앱에 돌아옴
 export const gcalAppUrl = async () => (await call('POST', '/api/gcal/app')).url;
 const GCAL_BACK_TEXT = {
-  ok: '구글 캘린더와 연결했어요. 일정을 맞추는 중이에요',
+  ok: '구글 캘린더와 연결했어요. 일정을 동기화하는 중이에요',
   denied: '구글 캘린더 연결을 취소했어요',
   scope: '캘린더 권한에 체크해야 연결돼요. 다시 시도해 주세요',
   db_limit: DB_LIMIT_TEXT, // 연결 중 서버 저장소 하루 한도(12_gcal.js). 'server'는 아래 기본 글

@@ -22,7 +22,7 @@ object ChatNotice {
         if (!nm.areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= 26) {
             val ch = NotificationChannel(CHANNEL, "메신저에서 찾은 일정", NotificationManager.IMPORTANCE_DEFAULT)
-            ch.description = "카톡 · 문자에서 일정 같은 말을 찾으면 알려 줘요. Tachyon 내 설정에서 켜고 꺼요"
+            ch.description = "카톡이나 문자에서 일정 같은 말을 찾으면 알려 줘요. Tachyon 메뉴 → 알림에서 켜고 꺼요"
             (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
         }
         val open = c.packageManager.getLaunchIntentForPackage(c.packageName) ?: return

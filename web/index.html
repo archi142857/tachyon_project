@@ -45,7 +45,7 @@
       setTimeout(function () {
         var root = document.getElementById('root');
         if (!root || root.firstElementChild) return;
-        root.innerHTML = '<div class="boot"><p role="alert">화면을 불러오지 못했어요. ' + (navigator.onLine ? '' : '인터넷을 확인한 뒤 ') + '다시 불러와 주세요</p><button type="button" class="btn">다시 불러오기</button></div>';
+        root.innerHTML = '<div class="boot"><p role="alert">화면을 불러오지 못했어요' + (navigator.onLine ? '' : '. 인터넷 연결을 확인해 주세요') + '</p><button type="button" class="btn">다시 불러오기</button></div>';
         root.querySelector('button').onclick = function () {
           location.reload();
         };

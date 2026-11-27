@@ -255,7 +255,7 @@ export function FloatMemo({ onSend, waiting = false, pending = null, pendingAt =
   // 어디에 떠 있는지를 앞에 둔다(한 줄이라 길면 끝이 잘린다, 다 보려면 title)
   const where = pendingAt === 'center' ? '가운데 창' : 'Tachyon 창';
   const name = pending && pending !== '?' ? `‘${pending}’` : '메모를';
-  const line = waiting ? '살펴보는 중…' : pending ? `${where}에서 ${name} 넣을지 물어봐요` : note || (sent ? '남겼어요' : 'Enter로 남겨요. 일정 · 할 일이면 넣을지 물어봐요');
+  const line = waiting ? '살펴보는 중' : pending ? `${where}에서 ${name} 넣을지 물어봐요` : note || (sent ? '남겼어요' : 'Enter로 남겨요. 일정이나 할 일이면 넣을지 물어봐요');
   return (
     <div className="float-memo">
       <form
@@ -271,7 +271,7 @@ export function FloatMemo({ onSend, waiting = false, pending = null, pendingAt =
           maxLength={1000}
           autoComplete="off"
           aria-label="메모"
-          placeholder="적기만 하세요 (예: 내일 3시 팀플)"
+          placeholder="적기만 하세요(예: 내일 3시 팀플)"
           onChange={(e) => write(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;

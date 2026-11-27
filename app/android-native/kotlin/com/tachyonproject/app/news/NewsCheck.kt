@@ -77,7 +77,7 @@ object NewsCheck {
         if (!nm.areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= 26) {
             val ch = NotificationChannel(CHANNEL, "eTL 새 소식", NotificationManager.IMPORTANCE_DEFAULT)
-            ch.description = "새 과제 · 마감 바뀜 · 제출 확인 · 성적 · 공지 · 강의자료. Tachyon 내 설정에서 고른 것만"
+            ch.description = "새 과제, 마감 바뀜, 제출 확인, 성적, 공지, 강의자료 가운데 Tachyon 메뉴 → 알림에서 고른 것만 알려 줘요"
             (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
         }
         val open = c.packageManager.getLaunchIntentForPackage(c.packageName) ?: return

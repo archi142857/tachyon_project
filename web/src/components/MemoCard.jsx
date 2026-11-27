@@ -23,8 +23,8 @@ export default function MemoCard({ memos, now, activeId, waiting, loading = fals
         <h2 className="card-title">메모</h2>
         <span className="grow" />
         {onClear && memos.length > 0 && !waiting && !activeId && !loading && !failed && (
-          <button type="button" className="btn-text" onClick={() => window.confirm('메모를 모두 지울까요? 되돌릴 수 없어요. 메모로 넣은 일정·할 일은 그대로 남아요.') && onClear()}>
-            모두 지우기
+          <button type="button" className="btn-text" onClick={() => window.confirm('메모를 모두 삭제할까요? 되돌릴 수 없어요. 메모로 넣은 일정과 할 일은 그대로 남아요.') && onClear()}>
+            모두 삭제
           </button>
         )}
         {onTidy && (
@@ -35,14 +35,14 @@ export default function MemoCard({ memos, now, activeId, waiting, loading = fals
       </div>
       {/* 목록 전체를 aria-live로 두면 불러올 때 메모를 줄줄이 읽는다 → '살펴보는 중…'만 알린다 */}
       <p className="sr-only" role="status">
-        {waiting ? '살펴보는 중…' : ''}
+        {waiting ? '살펴보는 중' : ''}
       </p>
       {/* 굴러가는 칸이라 키보드로도 굴리게 초점을 받는다 */}
       <div className="memo-log" ref={logRef} tabIndex={0} role="region" aria-label="메모 목록">
         {/* 못 받았으면 그 뒤 새로 쓴 메모가 있어도 남긴다(옛 메모가 사라진 것처럼 보이지 않게) */}
         {(failed || memos.length === 0) && (
           <p className="empty">
-            {failed ? '메모를 불러오지 못했어요. 잠시 후 다시 시도해 주세요' : loading ? '불러오는 중…' : '아래 칸에 적으면 여기에 쌓여요'}
+            {failed ? '메모를 불러오지 못했어요. 잠시 후 다시 시도해 주세요' : loading ? '불러오는 중' : '아래 칸에 적으면 여기에 쌓여요'}
             {failed && onRetry && (
               <button type="button" className="btn-text" onClick={onRetry}>
                 다시 시도
@@ -68,7 +68,7 @@ export default function MemoCard({ memos, now, activeId, waiting, loading = fals
             </div>
           );
         })}
-        {waiting && <p className="memo-wait">살펴보는 중…</p>}
+        {waiting && <p className="memo-wait">살펴보는 중</p>}
       </div>
     </section>
   );

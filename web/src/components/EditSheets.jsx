@@ -39,7 +39,7 @@ function useRun() {
       await job();
     } catch (err) {
       // 끊김 · 503(한도 · 붐빔) · 4xx는 그 안내 글, 나머지 5xx · 코드 오류는 무엇이 안 됐는지를 말한다(Dashboard why와 같게)
-      const text = `${kind === 'delete' ? '지우지' : '저장하지'} 못했어요. 잠시 후 다시 시도해 주세요`;
+      const text = `${kind === 'delete' ? '삭제하지' : '저장하지'} 못했어요. 잠시 후 다시 시도해 주세요`;
       setError(err?.offline || err?.status === 503 || err?.status < 500 ? err.message : text);
     } finally {
       setBusy(null);
@@ -49,11 +49,11 @@ function useRun() {
 }
 
 // 처음 누르면 '한 번 더 누르면 지워요'(confirm)로 바뀌고, 두 번째에 지운다. once = 지운 뒤 [되돌리기]가 있는 것(직접 넣은 것)은 한 번에(11-21)
-function DeleteButton({ busy, onDelete, once = false, confirm = '한 번 더 누르면 지워요' }) {
+function DeleteButton({ busy, onDelete, once = false, confirm = '한 번 더 누르면 삭제해요' }) {
   const [sure, setSure] = useState(once);
   return (
     <button type="button" className="btn-text danger" disabled={!!busy} onClick={() => (sure ? onDelete() : setSure(true))}>
-      {busy === 'delete' ? '지우는 중…' : sure && !once ? confirm : '지우기'}
+      {busy === 'delete' ? '삭제하는 중' : sure && !once ? confirm : '삭제'}
     </button>
   );
 }
@@ -77,11 +77,11 @@ export function EventEditSheet({ event, leg, campus, events, onSave, onDelete, o
       <EventForm form={form} onChange={setForm} idPrefix="edit-event" autoFocus={!event.id} />
       {feed && (event.source !== 'google' || gcalKnown()) && (/* 구글 연동 상태를 아직 모르면 안내를 빼고 지우기만 숨긴다 */
         <p className="hint">
-          {FEED_NAME[event.source]}에서 온 일정이에요. 여기서 고치면 Tachyon에서만 바뀌어요. 지우기는 {FEED_NAME[event.source]}에서 해 주세요.
+          {FEED_NAME[event.source]}에서 온 일정이에요. 여기서 고치면 Tachyon에서만 바뀌어요. 삭제는 {FEED_NAME[event.source]}에서 해 주세요.
         </p>
       )}
-      {linked && <p className="hint">구글 캘린더에서 온 일정이에요. 여기서 고치거나 지우면 구글 캘린더에서도 바뀌어요.</p>}
-      {!!event.edited && <p className="hint">캘린더에서 온 일정을 여기서 고친 거예요. 지우면 원래 일정이 다시 보여요.</p>}
+      {linked && <p className="hint">구글 캘린더에서 온 일정이에요. 여기서 고치거나 삭제하면 구글 캘린더에서도 바뀌어요.</p>}
+      {!!event.edited && <p className="hint">캘린더에서 온 일정을 여기서 고친 거예요. 삭제하면 원래 일정이 다시 보여요.</p>}
       {event.id && <RouteInfo event={event} leg={leg} campus={campus} events={events} />}
       {event.id && <ImportantToggle value={important} onChange={setImportant} />}
       <RemindRow value={remind} onChange={setRemind} allDay={!form.start} />
@@ -90,13 +90,13 @@ export function EventEditSheet({ event, leg, campus, events, onSave, onDelete, o
           {error}
         </p>
       )}
-      {!ready && <p className="hint">{form.title.trim() ? '시작 날짜를 고르면' : '이름을 적으면'} 저장할 수 있어요.</p>}
+      {!ready && <p className="hint">{form.title.trim() ? '시작 날짜를 골라 주세요' : '이름을 적어 주세요'}</p>}
       <div className="sheet-actions">
         {!feed && onDelete && (
-          <DeleteButton busy={busy} once={event.source === 'memo' && !event.edited} confirm={linked ? '한 번 더 누르면 구글 캘린더에서도 지워요' : undefined} onDelete={() => run('delete', onDelete)} />
+          <DeleteButton busy={busy} once={event.source === 'memo' && !event.edited} confirm={linked ? '한 번 더 누르면 구글 캘린더에서도 삭제해요' : undefined} onDelete={() => run('delete', onDelete)} />
         )}
         <button type="button" className="btn" disabled={!!busy || !ready} onClick={save}>
-          {busy === 'save' ? '저장하는 중…' : '저장'}
+          {busy === 'save' ? '저장하는 중' : '저장'}
         </button>
       </div>
     </Sheet>
@@ -170,7 +170,7 @@ export function TaskEditSheet({ task, onSave, onDelete, onClose }) {
   const save = () => {
     if (busy || !(locked || title.trim())) return;
     // 걸리는 시간은 서버처럼 1~1440 정수만(칸의 min · max는 폼 제출이 아니라 막지 않고, 서버 글에는 영어 칸 이름이 섞인다)
-    if (mins !== null && !(Number.isInteger(mins) && mins >= 1 && mins <= 1440)) return setError('걸리는 시간은 1~1440분 사이 정수로 적어 주세요');
+    if (mins !== null && !(Number.isInteger(mins) && mins >= 1 && mins <= 1440)) return setError('걸리는 시간은 1분에서 1440분 사이로 적어 주세요');
     run('save', () => onSave(fields()));
   };
 
@@ -191,7 +191,7 @@ export function TaskEditSheet({ task, onSave, onDelete, onClose }) {
             <input type="time" className="input" value={time} disabled={locked} onChange={(e) => setTime(e.target.value)} />
           </label>
         </div>
-        {locked && <p className="hint">{FEED_NAME[task.source]}에서 온 할 일이라 이름·마감은 바꿀 수 없어요. 끝냈으면 할 일 목록에서 체크해 주세요.</p>}
+        {locked && <p className="hint">{FEED_NAME[task.source]}에서 온 할 일이라 이름과 마감은 바꿀 수 없어요. 끝냈으면 할 일 목록에서 체크해 주세요.</p>}
         <label className="field">
           <span>걸리는 시간(분)</span>
           <input type="number" inputMode="numeric" min="1" max="1440" className="input" value={minutes} placeholder="?" onChange={(e) => setMinutes(e.target.value)} />
@@ -207,11 +207,11 @@ export function TaskEditSheet({ task, onSave, onDelete, onClose }) {
           {error}
         </p>
       )}
-      {!locked && !title.trim() && <p className="hint">이름을 적으면 저장할 수 있어요.</p>}
+      {!locked && !title.trim() && <p className="hint">이름을 적어 주세요</p>}
       <div className="sheet-actions">
         {!locked && onDelete && <DeleteButton busy={busy} once={task.source === 'memo'} onDelete={() => run('delete', onDelete)} />}
         <button type="button" className="btn" disabled={!!busy || (!locked && !title.trim())} onClick={save}>
-          {busy === 'save' ? '저장하는 중…' : '저장'}
+          {busy === 'save' ? '저장하는 중' : '저장'}
         </button>
       </div>
     </Sheet>

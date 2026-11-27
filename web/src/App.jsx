@@ -16,7 +16,7 @@ function SetupFailed({ again, onDone }) {
   return (
     <div className="boot">
       <Logo height={30} />
-      <p role="alert">화면을 불러오지 못했어요. 인터넷을 확인한 뒤 다시 불러와 주세요</p>
+      <p role="alert">화면을 불러오지 못했어요{navigator.onLine ? '' : '. 인터넷 연결을 확인해 주세요'}</p>
       <button type="button" className="btn" onClick={() => window.location.reload()}>
         다시 불러오기
       </button>
@@ -199,8 +199,8 @@ export default function App() {
     dropParam('example'); // 예시를 끝냈으면 새로 고쳐도 예시로 다시 열리지 않게
     setAgain(false);
     setLoginError(null);
-    const gone = gcalLeft ? '계정과 내 자료를 모두 지웠어요. 다만 Tachyon이 구글에 넣은 일정은 지우지 못했으니 구글 캘린더에서 직접 지워 주세요' : '계정과 내 자료를 모두 지웠어요';
-    setNotice(example ? '예시를 끝냈어요. 아무것도 지우지 않았어요' : gone);
+    const gone = gcalLeft ? '계정을 삭제했어요. Tachyon이 구글 캘린더에 넣은 일정은 남아 있으니 구글 캘린더에서 직접 삭제해 주세요' : '계정을 삭제했어요';
+    setNotice(example ? '예시를 끝냈어요. 아무것도 삭제하지 않았어요' : gone);
     if (!example) return setScreen('login');
     setScreen('loading');
     load();

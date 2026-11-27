@@ -53,7 +53,7 @@ export default function Composer({ onSend, waiting = false, seed, onFloat = null
           maxLength={1000}
           autoComplete="off"
           enterKeyHint="send"
-          placeholder={waiting ? '살펴보는 중…' : '적기만 하세요 (예: 내일 3시 팀플)'}
+          placeholder={waiting ? '살펴보는 중' : '적기만 하세요(예: 내일 3시 팀플)'}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;

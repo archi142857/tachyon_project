@@ -55,7 +55,7 @@ export default function NewsSheet({ onClose }) {
           })}
         </ul>
       )}
-      <p className="hint">알림으로 받을 것은 내 설정 → ‘eTL 새 소식 알림’에서 골라요.</p>
+      <p className="hint">알림으로 받을 것은 ☰ 메뉴 → 알림 → ‘eTL 새 소식 알림’에서 골라요.</p>
     </Sheet>
   );
 }

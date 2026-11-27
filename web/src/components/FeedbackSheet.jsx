@@ -30,7 +30,7 @@ export default function FeedbackSheet({ screen, onClose, onSent }) {
     setError(null);
     try {
       const res = await sendFeedback({ kind, text: text.trim(), screen });
-      onSent(res?.example ? '예시 모드라 보내지 않았어요' : '보냈어요. 고마워요');
+      onSent(res?.example ? '예시 모드라 보내지 않았어요' : '의견을 보냈어요. 감사해요');
       if (alive.current) onClose();
     } catch (err) {
       // 4xx(하루 한도 등) · 503(저장소 사정 안내)은 서버 문장, 연결 끊김은 연결 안내(api.js의 offline 글), 그 밖의 5xx는 무엇이 안 됐는지 말하는 이 글
@@ -56,14 +56,14 @@ export default function FeedbackSheet({ screen, onClose, onSent }) {
           <span>한 줄로</span>
           <input className="input" value={text} maxLength={200} placeholder={KINDS.find((k) => k.key === kind).ask} onChange={(e) => setText(e.target.value)} aria-describedby="feedback-hint" data-autofocus />
         </label>
-        <p className="hint" id="feedback-hint">{example ? '예시 모드에서는 의견을 보낼 수 없어요. 로그인한 뒤 보내 주세요.' : '보낸 의견은 공개될 수 있어요. 이름 · 학번 · 이메일은 쓰지 마세요.'}</p>
+        <p className="hint" id="feedback-hint">{example ? '예시 모드에서는 의견을 보낼 수 없어요. 로그인한 뒤 보내 주세요.' : '보낸 의견은 공개될 수 있어요. 이름, 학번, 이메일은 쓰지 마세요.'}</p>
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
         <button type="submit" className="btn" disabled={example || busy || !text.trim()}>
-          {busy ? '보내는 중…' : '보내기'}
+          {busy ? '보내는 중' : '보내기'}
         </button>
       </form>
     </Sheet>

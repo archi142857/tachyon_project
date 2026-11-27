@@ -71,7 +71,7 @@ export default function TidySheet({ onClose, onDone }) {
       {/* 기다림 글 → 결과 요약을 늘 있는 한 칸에(결과가 오면 화면 읽기가 알린다) */}
       {(res || !error) && (
         <p className={res ? 'tidy-summary' : 'hint'} role="status">
-          {res ? res.summary : '아직 정리 안 한 메모와 걸리는 시간을 모르는 할 일을 살펴보는 중이에요. 몇 초~수십 초 걸려요…'}
+          {res ? res.summary : '정리하지 않은 메모와 걸리는 시간을 모르는 할 일을 살펴보는 중이에요. 몇십 초 걸릴 수 있어요'}
         </p>
       )}
       {error && (
@@ -95,7 +95,7 @@ export default function TidySheet({ onClose, onDone }) {
       )}
       {res && (
         <>
-          {usable > 0 && <p className="hint">할 일은 언제까지 할지 고르고, 빼고 싶은 줄은 ‘빼기’나 체크를 풀어요. 뺀 메모는 그대로 남아요.</p>}
+          {usable > 0 && <p className="hint">할 일은 언제까지 할지 고르고, 빼고 싶은 줄은 ‘빼기’를 고르거나 체크를 풀어요. 뺀 메모는 그대로 남아요.</p>}
           {rows > 0 && (
             <ul className="tidy-list">
               {plan.memos.map((m) => (
@@ -163,11 +163,11 @@ export default function TidySheet({ onClose, onDone }) {
           <div className="sheet-actions">
             {usable > 0 && (
               <button type="button" className="btn" disabled={busy || skip.size === usable} onClick={apply}>
-                {busy ? '정리하는 중…' : '이대로 정리하기'}
+                {busy ? '정리하는 중' : '이대로 정리하기'}
               </button>
             )}
             <button type="button" className="btn-text quiet" disabled={busy} onClick={onClose}>
-              {usable > 0 ? '취소' : '닫기'}
+              닫기
             </button>
           </div>
         </>

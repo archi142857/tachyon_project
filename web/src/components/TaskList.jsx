@@ -31,7 +31,7 @@ function groupOf(task, now) {
 export function subjectOf(task, subjects) {
   const title = task.title.trim();
   const tag = title.match(/^[[(]([^\])]+)[\])]/);
-  return subjects.find((s) => task.title.includes(s)) ?? ((tag ? tag[1].trim() : title.split(/\s+/)[0].replace(/^[[(]|[\])]$/g, '')) || '그 밖');
+  return subjects.find((s) => task.title.includes(s)) ?? ((tag ? tag[1].trim() : title.split(/\s+/)[0].replace(/^[[(]|[\])]$/g, '')) || '기타');
 }
 
 function bySubject(tasks, subjects) {
@@ -41,7 +41,7 @@ function bySubject(tasks, subjects) {
     const s = subjectOf(t, names);
     map.set(s, [...(map.get(s) ?? []), t]);
   }
-  return [...map].sort(([a], [b]) => (a === '그 밖') - (b === '그 밖') || a.localeCompare(b, 'ko')).map(([s, list]) => [s, s, list]);
+  return [...map].sort(([a], [b]) => (a === '기타') - (b === '기타') || a.localeCompare(b, 'ko')).map(([s, list]) => [s, s, list]);
 }
 
 const total = (list) => list.reduce((sum, t) => sum + (t.minutes || 0), 0);
@@ -87,7 +87,7 @@ export default function TaskList({ tasks, now, plan, subjects = [], onDone, onEd
         <div className="list-scroll">
           {tasks.length === 0 && (
             <p className="empty">
-              {failed ? '할 일을 불러오지 못했어요. 잠시 후 다시 시도해 주세요' : loading ? '불러오는 중…' : '남은 할 일이 없어요. 아래 메모 칸에 ‘금요일까지 과제’처럼 적으면 여기에 쌓여요.'}
+              {failed ? '할 일을 불러오지 못했어요. 잠시 후 다시 시도해 주세요' : loading ? '불러오는 중' : '남은 할 일이 없어요. 아래 메모 칸에 ‘금요일까지 과제’처럼 적으면 여기에 쌓여요.'}
               {failed && onRetry && (
                 <button type="button" className="btn-text" onClick={onRetry}>
                   다시 시도

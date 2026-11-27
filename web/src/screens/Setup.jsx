@@ -189,7 +189,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
     try {
       text = await navigator.clipboard.readText();
     } catch {
-      setErrors((e) => ({ ...e, paste: '복사한 주소를 바로 읽지 못했어요. 아래 맞는 캘린더 칸에 직접 붙여 넣고 ‘저장’을 눌러 주세요' }));
+      setErrors((e) => ({ ...e, paste: '복사한 주소를 바로 읽지 못했어요. 맞는 캘린더 칸에 직접 붙여 넣고 ‘저장’을 눌러 주세요' }));
       return;
     }
     const kind = detectFeed(text);
@@ -197,7 +197,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
       // 어느 캘린더인지는 알겠는데 주소 종류만 틀리면(구글 공개 주소 · http 주소 등) 그 칸의 까닭을 그대로 보인다
       const host = /^\s*[a-z]+:\/\/([^/?#\s]+)/i.exec(text)?.[1] || '';
       const near = host.endsWith('google.com') ? 'google' : host.endsWith('icloud.com') ? 'apple' : host.endsWith('snu.ac.kr') ? 'etl' : null;
-      setErrors((e) => ({ ...e, paste: (near && normalizeIcs(near, text).error) || '복사한 것이 캘린더 주소가 아니에요. eTL·구글·애플 캘린더에서 주소를 복사한 뒤 다시 눌러 주세요' }));
+      setErrors((e) => ({ ...e, paste: (near && normalizeIcs(near, text).error) || '복사한 것이 캘린더 주소가 아니에요. eTL, 구글, 애플 캘린더에서 주소를 복사한 뒤 다시 눌러 주세요' }));
       return;
     }
     setBusy('paste');
@@ -286,7 +286,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
       setFeeds(list);
       showResults(results);
     } catch (err) {
-      setErrors((e) => ({ ...e, form: err.message || '다시 받지 못했어요. 잠시 후 다시 시도해 주세요' }));
+      setErrors((e) => ({ ...e, form: err.message || '다시 불러오지 못했어요. 잠시 후 다시 시도해 주세요' }));
     } finally {
       setBusy(null);
     }
@@ -335,8 +335,8 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
 
   // 아래 버튼. 첫 설정: 주소를 쳐 두었으면 [건너뛰기][저장], 아니면 [다음] 하나. 못 읽은 칸이 있으면 끝내기 이름이 [나중에 하기]
   // 메뉴에서 다시 열면 늘 [닫기][저장]
-  const saveButton = { label: busy === 'save' ? '받아 보는 중…' : busy === 'me' ? '저장하는 중…' : '저장', onClick: save };
-  const finishButton = { label: busy === 'leave' ? '여는 중…' : failed ? '나중에 하기' : typed ? '건너뛰기' : '다음', onClick: finish };
+  const saveButton = { label: busy === 'save' ? '불러오는 중' : busy === 'me' ? '저장하는 중' : '저장', onClick: save };
+  const finishButton = { label: busy === 'leave' ? '여는 중' : failed ? '나중에 하기' : typed ? '건너뛰기' : '다음', onClick: finish };
   const primary = again || typed ? saveButton : finishButton;
   const secondary = again ? { label: '닫기', onClick: finish } : typed ? finishButton : null;
   const anySaved = feeds?.some((f) => f.set);
@@ -344,12 +344,12 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   const kind = oneTouchKind();
   const etlOn = Boolean((etlState?.connected && !etlState.dead) || (feedOf('etl')?.set && !feedOf('etl').stopped));
   const etlSub = etlOn
-    ? '과제 · 공지 · 강의자료 · eTL 캘린더를 가져오는 중'
+    ? '과제, 공지, 강의자료와 eTL 캘린더를 불러오는 중'
     : kind === 'app'
-      ? '로그인 한 번이면 과제 · 공지 · 강의자료 · eTL 캘린더까지'
+      ? '로그인 한 번이면 과제, 공지, 강의자료와 eTL 캘린더까지'
       : kind === 'pc'
-        ? '북마크 한 번이면 과제 · 공지 · 강의자료 · eTL 캘린더까지'
-        : '토큰을 붙여 넣으면 과제 · 공지 · 강의자료 · eTL 캘린더까지';
+        ? '북마크 한 번이면 과제, 공지, 강의자료와 eTL 캘린더까지'
+        : '토큰을 붙여 넣으면 과제, 공지, 강의자료와 eTL 캘린더까지';
   const rowState = (k) => (feedOf(k)?.set ? (feedOf(k).stopped ? 'stopped' : 'on') : null);
   // 쳐 둔 것 · 못 읽은 칸 · 붙여넣기 실패가 있으면 접지 않는다(접으면 쳐 둔 것이 안 보여 말없이 남는다)
   const moreShown = Boolean(more) || typed || failed || Boolean(errors.paste);
@@ -367,8 +367,8 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
 
   const profileCard = (
     <section className="card" aria-labelledby="setup-me">
-      <h2 id="setup-me" tabIndex={-1}>학과·학번</h2>
-      {step === 'me' && <p className="setup-intro">어느 학과, 몇 학번인지 골라 주세요. 나중에 메뉴의 ‘캘린더 가져오기 · 학과’에서 바꿀 수 있어요.</p>}
+      <h2 id="setup-me" tabIndex={-1}>학과와 학번</h2>
+      {step === 'me' && <p className="setup-intro">학과와 학번을 골라 주세요. 나중에 ☰ 메뉴 → 연결 → 캘린더와 학과에서 바꿀 수 있어요.</p>}
       <div className="field">
         <span>학과</span>
         <DeptPicker value={dept} onChange={setDept} invalid={Boolean(errors.profile) && !dept.trim()} describedBy={errors.profile ? 'setup-profile-err' : undefined} />
@@ -417,7 +417,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
           {sent}
         </p>
       )}
-      {feedback && <FeedbackSheet screen={again ? '캘린더 가져오기 · 학과' : `첫 설정 · ${step === 'me' ? '학과·학번' : '캘린더 연결'}`} onClose={() => setFeedback(false)} onSent={setSent} />}
+      {feedback && <FeedbackSheet screen={again ? '캘린더와 학과' : `첫 설정 · ${step === 'me' ? '학과와 학번' : '캘린더 연결'}`} onClose={() => setFeedback(false)} onSent={setSent} />}
     </>
   );
 
@@ -431,7 +431,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 8px' }}>
               <p className="hint">{user.email}로 로그인했어요</p>
               <button type="button" className="btn-text quiet" disabled={busy !== null} onClick={switchAccount}>
-                {busy === 'logout' ? '로그아웃하는 중…' : '다른 계정으로'}
+                {busy === 'logout' ? '로그아웃하는 중' : '다른 계정으로'}
               </button>
             </div>
           )}
@@ -455,7 +455,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
               건너뛰기
             </button>
             <button type="button" className="btn" disabled={busy !== null} onClick={next}>
-              {busy === 'me' ? '저장하는 중…' : '다음'}
+              {busy === 'me' ? '저장하는 중' : '다음'}
             </button>
           </div>
           {feedbackPart}
@@ -517,7 +517,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
               const open = e.currentTarget.open; // 바꾸는 함수가 돌 때는 이벤트가 비어 있어 먼저 읽어 둔다
               setMore((m) => (open ? m || 'all' : false));
             }}>
-            <summary>주소 · 아이디로 직접 연결</summary>
+            <summary>주소나 아이디로 직접 연결</summary>
             <div className="cal-more-body">
           {!showAll && (
             <button type="button" className="btn-text quiet" style={{ justifySelf: 'start' }} onClick={() => setMore('all')}>
@@ -526,12 +526,12 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
           )}
           {showAll && (
           <button type="button" className="btn-line" disabled={busy !== null} onClick={paste} aria-describedby="feeds-paste-how">
-            {busy === 'paste' ? '연결하는 중…' : '복사한 주소 붙여넣기'}
+            {busy === 'paste' ? '연결하는 중' : '복사한 주소 붙여넣기'}
           </button>
           )}
           {showAll && (
           <p className="hint" id="feeds-paste-how">
-            주소를 복사해 두고 누르면 어느 캘린더인지 알아서 연결해요
+            주소를 복사해 두고 누르면 어느 캘린더인지 찾아서 연결해요
           </p>
           )}
           {errors.paste && <p className="error" role="alert">{errors.paste}</p>}
@@ -546,7 +546,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
                 </button>
               </>
             ) : (
-              <p className="hint">연결 상태를 불러오는 중…</p>
+              <p className="hint">연결 상태를 불러오는 중</p>
             ))}
           {feeds && FEEDS.filter((feed) => showFeed(feed.key)).map((feed) => {
             const saved = feedOf(feed.key);
@@ -586,7 +586,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
                       {saved.stopped ? '다시 붙이기' : '주소 바꾸기'}
                     </button>
                     <button type="button" className="btn-text quiet" disabled={busy !== null} onClick={() => remove(feed.key)}>
-                      {busy === feed.key ? '끊는 중…' : sure === feed.key ? '한 번 더 누르면 끊어요' : '연결 끊기'}
+                      {busy === feed.key ? '끊는 중' : sure === feed.key ? '한 번 더 누르면 끊어요' : '연결 끊기'}
                     </button>
                   </div>
                 </div>
@@ -665,7 +665,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
           </div>
           {anySaved && (
             <button type="button" className="btn-text" style={{ justifySelf: 'start' }} disabled={busy !== null} onClick={collect}>
-              {busy === 'collect' ? '받는 중…' : '지금 다시 받기'}
+              {busy === 'collect' ? '불러오는 중' : '지금 다시 불러오기'}
             </button>
           )}
           <p className="feeds-note">이 주소를 아는 사람은 누구나 그 일정을 볼 수 있어요. 다른 사람에게 보여 주지 마세요.</p>
@@ -756,7 +756,7 @@ function GoogleRow({ app, disabled }) {
   const sub = error
     ? error
     : !st
-      ? '연결 상태를 불러오는 중…'
+      ? '연결 상태를 불러오는 중'
       : st.example
         ? '예시에서는 연결하지 않아요'
         : !st.ready
@@ -764,8 +764,8 @@ function GoogleRow({ app, disabled }) {
           : broken
             ? '연결이 끊겼어요. 다시 연결해 주세요'
             : on
-              ? '양쪽으로 맞추는 중 · 노션 캘린더에도 보여요'
-              : '구글 동의 한 번이면 양쪽으로 맞춰요';
+              ? '양쪽으로 동기화하는 중 · 노션 캘린더에도 보여요'
+              : '구글 동의 한 번이면 양쪽으로 동기화해요';
   const again = broken ? '다시 연결' : '연결';
   const action = on ? (
     <button type="button" className="btn-line" disabled={disabled} onClick={() => setOpen(true)}>
@@ -817,7 +817,7 @@ function PhoneCalendar() {
   async function connect() {
     setBusy(true);
     setSure(false);
-    setLine({ ok: true, text: '읽는 중…' });
+    setLine({ ok: true, text: '읽는 중' });
     try {
       const got = await syncDevice(true);
       setLine(
@@ -825,7 +825,7 @@ function PhoneCalendar() {
           ? {
               ok: true,
               // cut: 기간 안 일정이 너무 많아 서버가 이른 것부터 3000개만 넣고 못 넣은 수(넘칠 때만, worker/2_collect_ics.js saveDeviceEvents)
-              text: `폰 캘린더 일정 ${got.count}개를 넣었어요${got.same ? ` (다른 캘린더와 같은 ${got.same}개는 뺐어요)` : ''}.${got.cut ? ` 일정이 너무 많아 먼 날 일정 ${got.cut}개는 넣지 못했어요. 폰 캘린더 앱에서 쓰지 않는 캘린더를 꺼 주세요.` : ''} 앱을 열 때마다 새로 맞춰요`,
+              text: `폰 캘린더 일정 ${got.count}개를 넣었어요${got.same ? ` (다른 캘린더와 같은 ${got.same}개는 뺐어요)` : ''}.${got.cut ? ` 일정이 너무 많아 먼 날 일정 ${got.cut}개는 넣지 못했어요. 폰 캘린더 앱에서 쓰지 않는 캘린더를 꺼 주세요.` : ''} 앱을 열 때마다 다시 동기화해요`,
             }
           : { ok: false, text: '캘린더 권한이 꺼져 있어요. 폰 설정 → 앱 → Tachyon → 권한에서 캘린더를 허용해 주세요' },
       );
@@ -841,11 +841,11 @@ function PhoneCalendar() {
   async function stop() {
     if (!sure) return setSure(true);
     setBusy(true);
-    setLine({ ok: true, text: '끊는 중…' });
+    setLine({ ok: true, text: '끊는 중' });
     try {
       await stopDevice();
       setLinked(false);
-      setLine({ ok: true, text: '폰 캘린더에서 가져온 일정을 달력에서 뺐어요. 다시 연결하기 전에는 가져오지 않아요' });
+      setLine({ ok: true, text: '폰 캘린더에서 불러온 일정을 달력에서 뺐어요. 다시 연결하기 전에는 불러오지 않아요' });
     } catch (err) {
       setLine({ ok: false, text: (err.status || err.offline) && err.message ? err.message : '폰 캘린더를 끊지 못했어요. 잠시 후 다시 눌러 주세요' });
     } finally {
@@ -855,9 +855,9 @@ function PhoneCalendar() {
   }
   // 캘린더 한 줄(11-23): 결과 · 오류는 설명 자리에, 이어져 있으면 '다시 맞추기'와 '연결 끊기'
   return (
-    <CalRow name="폰 캘린더" sub={line?.text || '이 폰 캘린더 앱(구글 · 삼성 등)의 일정을 주소 없이 바로'} subError={line?.ok === false} state={linked ? 'on' : null}>
+    <CalRow name="폰 캘린더" sub={line?.text || '이 폰 캘린더 앱(구글, 삼성 등)의 일정을 주소 없이 바로'} subError={line?.ok === false} state={linked ? 'on' : null}>
       <button type="button" className={linked ? 'btn-line' : 'btn'} disabled={busy} onClick={connect}>
-        {linked ? '다시 맞추기' : '연결'}
+        {linked ? '다시 동기화' : '연결'}
       </button>
       {linked && (
         <button type="button" className="btn-text quiet" disabled={busy} onClick={stop}>

@@ -29,16 +29,16 @@ export default function DeleteAccount({ example, heading = false, onDeleted }) {
       const res = await deleteAccount();
       onDeleted(res?.example, res?.gcalLeft); // gcalLeft = 구글에 Tachyon 일정이 남았을 수 있음 → 로그인 화면이 직접 지우라고 알린다
     } catch (err) {
-      setError(err.message || '지우지 못했어요. 잠시 후 다시 시도해 주세요');
+      setError(err.message || '계정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요');
       setBusy(false);
     }
   }
 
   return (
     <div className="form-grid">
-      {heading && <h2 id="delete-account">계정 지우기</h2>}
-      <p className="hint">Tachyon에 있는 일정 · 할 일 · 메모, 브리핑 · 기록 · 공부방, 시간표 사진, 내 캘린더 주소와 eTL · 구글 캘린더 · AI 앱 연결을 바로 모두 지우고 로그아웃해요. 친구를 모두 끊고 그룹에서도 나가요(내가 방장인 그룹은 다른 멤버에게 넘어가요). 되돌릴 수 없어요.</p>
-      {example && <p className="hint">예시에서는 아무것도 지우지 않고 예시만 끝나요.</p>}
+      {heading && <h2 id="delete-account">계정 삭제</h2>}
+      <p className="hint">Tachyon에 있는 일정, 할 일, 메모, 브리핑, 기록, 공부방, 시간표 사진, 내 캘린더 주소와 eTL, 구글 캘린더, AI 앱 연결을 바로 모두 삭제하고 로그아웃해요. 친구를 모두 끊고 그룹에서도 나가요. 내가 방장인 그룹은 다른 멤버가 방장을 맡아요. 되돌릴 수 없어요.</p>
+      {example && <p className="hint">예시에서는 아무것도 삭제하지 않고 예시만 끝나요</p>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -46,10 +46,10 @@ export default function DeleteAccount({ example, heading = false, onDeleted }) {
       )}
       {/* Enter를 누르고 있어 되풀이되는 입력은 막는다(누르고 있기 한 번에 지우지 않게) */}
       <button type="button" className="btn-text danger" style={{ justifySelf: 'start' }} disabled={busy} onClick={run} onKeyDown={(e) => e.repeat && e.preventDefault()}>
-        {busy ? '지우는 중…' : sure ? '한 번 더 누르면 모두 지워요' : '계정 지우기'}
+        {busy ? '삭제하는 중' : sure ? '한 번 더 누르면 모두 삭제해요' : '계정 삭제'}
       </button>
       <p className="sr-only" role="status">
-        {sure && !busy ? '한 번 더 누르면 모두 지워요' : ''}
+        {sure && !busy ? '한 번 더 누르면 모두 삭제해요' : ''}
       </p>
     </div>
   );

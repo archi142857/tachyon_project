@@ -78,7 +78,7 @@ describe('할 일 줄 · 과목 묶음', () => {
   });
   const list = (props) => renderToStaticMarkup(createElement(TaskList, { tasks: [], now: new Date('2026-11-22T14:00:00+09:00'), plan: [], onDone: () => {}, onEdit: () => {}, onDoneList: () => {}, ...props }));
   it('할 일 쪽: 처음 받기를 못 하면 한 줄 + [다시 시도], 내일로 미룬 것은 그렇다고', () => {
-    expect(list({ loading: true })).toContain('불러오는 중…');
+    expect(list({ loading: true })).toContain('불러오는 중');
     expect(list({ loading: true, failed: true, onRetry: () => {} })).toContain('다시 시도');
     keepInMemory(); // 이 기기에 적지 않고
     snoozeTask(5, '2026-11-23');
@@ -112,7 +112,7 @@ describe('오늘 화면', () => {
     const html = view({ loading: true, failed: true, onRetry: () => {} });
     expect(html).toContain('불러오지 못했어요');
     expect(html).toContain('다시 시도');
-    expect(html).not.toContain('불러오는 중…');
+    expect(html).not.toContain('불러오는 중');
   });
   it('마감 뒤라 안 잡은 자리는 다음 할 일이 쓴다(17:10은 오늘 18:00 마감인 2시간짜리가 못 쓴 자리)', () => {
     expect(view({ events: lecture, tasks: [task({ due: '2026-11-22T18:00:00+09:00' }), task({ id: 4, minutes: 60 })], total: 2 })).toContain('17:10');

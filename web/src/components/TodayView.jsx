@@ -185,7 +185,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
             </>
           ) : (
             <>
-              <span className="mid-sub">{waiting ? '불러오는 중…' : '오늘 남은 빈 시간'}</span>
+              <span className="mid-sub">{waiting ? '불러오는 중' : '오늘 남은 빈 시간'}</span>
               {!waiting && <strong className="mid-big num">{bigSpan(freeMinutes(busy, nowMin))}</strong>}
               {nextLine && <span className="mid-sub mid-next">{nextLine}</span>}
             </>
@@ -201,7 +201,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
             </button>
           </div>
         ) : particles ? (
-          <p className="ring-cap">한 바퀴 = 오늘 0–24시 · 색 = 수업과 일정 · 옅은 구간 = 할 일 추천 시간 · {theme === '입자 낮' ? '검은' : '흰'} 입자 = 지금 · 바깥 점 = 아직 정리 안 된 메모</p>
+          <p className="ring-cap">한 바퀴 = 오늘 0~24시 · 색 = 수업과 일정 · 옅은 구간 = 할 일 추천 시간 · {theme === '입자 낮' ? '검은' : '흰'} 입자 = 지금 · 바깥 점 = 아직 정리 안 된 메모</p>
         ) : (
           <p className="ring-key">
             <span>
@@ -236,7 +236,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
         </div>
         {tasks.length === 0 && (
           <p className="empty">
-            {failed ? '일정 · 할 일을 불러오지 못했어요. 잠시 후 다시 시도해 주세요' : loading ? '불러오는 중…' : total > 0 ? '오늘 할 일은 모두 미뤘어요. 전체 목록에서 볼 수 있어요.' : '남은 할 일이 없어요. 아래 메모 칸에 ‘금요일까지 과제’처럼 적어 보세요.'}
+            {failed ? '일정과 할 일을 불러오지 못했어요. 잠시 후 다시 시도해 주세요' : loading ? '불러오는 중' : total > 0 ? '오늘 할 일은 모두 미뤘어요. 전체 목록에서 볼 수 있어요.' : '남은 할 일이 없어요. 아래 메모 칸에 ‘금요일까지 과제’처럼 적어 보세요.'}
             {failed && onRetry && (
               <button type="button" className="btn-text" onClick={onRetry}>
                 다시 시도
