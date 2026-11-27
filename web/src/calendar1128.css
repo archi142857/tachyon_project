@@ -1,0 +1,172 @@
+/* 11-28 달력 개편 층(사람 "달력 대대적인 개편 필요" · "중요한 정보는 눈에 잘 보이며, 덜 중요한 것들은 덜 보여야").
+   맨 마지막에 불러(main.jsx) 앞 층과 같은 무게의 규칙은 이 층이 이긴다. 테마의 맛(색 다섯 · 모서리 · --lift 그림자)은 토큰으로 그대로 둔다.
+
+   한 벌의 시각 언어(layout.js categoryOf) — 종류는 면의 모양으로, 색은 이름으로(과목마다 다른 색, themeName.js setCourses):
+     수업 cat-class = 옅은 면 + 왼쪽 띠, 제목 500(매주 같은 '배경')
+     내 일정 cat-mine = 진한 먹 면 + 밝은 글자, 제목 700(한 번뿐인 약속이 가장 먼저 보이게)
+     캘린더 cat-ext = 흰 면 + 가는 테 + 왼쪽 띠, 제목 600
+     마감 = 노랑 칩 + D-day 알약, 오늘 · 내일은 빨강, 3일 안은 주황(색만이 아니라 'D-1' 글자도)
+   지난 일정은 옅게, 오늘 · 주말 칸의 바탕은 없앤다(회색 바탕이 '못 쓰는 날'처럼 보였다) — 오늘은 날짜 동그라미와 지금 선으로 */
+
+:root {
+  --ink-fill: color-mix(in srgb, var(--heading) 90%, var(--card));
+  --on-ink: var(--card);
+  --ev-plain: var(--card);
+  --dl-hot: var(--danger);
+  --dl-warm: color-mix(in srgb, var(--mark-task) 45%, var(--danger));
+}
+html[data-theme^='입자'] { --on-ink: var(--bg); --ev-plain: color-mix(in srgb, var(--ink) 5%, var(--bg)); --ink-fill: color-mix(in srgb, var(--ink) 88%, var(--bg)); }
+html[data-theme='오선지'] { --ink-fill: color-mix(in srgb, var(--red) 88%, var(--ink)); --on-ink: var(--paper); } /* 오선지는 수업이 먹 면(테마 표지)이라 내 일정은 붉은 먹 */
+
+/* ── 주간 · 하루: 칸 바탕 ── */
+html .cal.wk .cal-grid > .col:is(.sat, .sun),
+html .cal.wk .cal-grid > .col.today { background: none; }
+
+/* ── 주간 · 하루: 일정 칸 ── */
+html .cal.wk .cal-grid .ev { z-index: var(--z, auto); }
+html .cal.wk .cal-grid .ev:hover { z-index: 3; }
+html .cal.wk .cal-grid .ev .ev-t { word-break: keep-all; overflow-wrap: normal; } /* 좁아도 낱말 가운데서 끊지 않는다(넘치면 잘림) */
+@container (max-width: 56px) { html .cal.wk .cal-grid .ev .ev-t { word-break: keep-all; } }
+html .cal.wk .cal-grid .ev .ev-m .tm:not(:last-child)::after { content: ' · '; }
+
+html .cal.wk .cal-grid .ev.cat-class .ev-t { font-weight: 500; }
+
+html .cal.wk .cal-grid .ev.cat-mine { background: var(--ink-fill); box-shadow: var(--lift, 0 0 #0000); }
+html .cal.wk .cal-grid .ev.cat-mine .ev-t { color: var(--on-ink); font-weight: 700; }
+html .cal.wk .cal-grid .ev.cat-mine .ev-m { color: color-mix(in srgb, var(--on-ink) 80%, transparent); }
+html .cal.wk .cal-grid .ev.cat-mine:hover { background: color-mix(in srgb, var(--ink-fill) 88%, var(--tone)); }
+html .cal.wk .cal-grid .ev.cat-mine.important { box-shadow: inset 0 0 0 2px var(--tone), var(--lift, 0 0 #0000); }
+html .cal.wk .cal-grid .ev.cat-mine.important .ev-t::before { color: var(--on-ink); }
+
+html .cal.wk .cal-grid .ev.cat-ext { background: var(--ev-plain); box-shadow: inset 3px 0 0 var(--tone), inset 0 0 0 1px color-mix(in srgb, var(--tone) 50%, transparent), var(--lift, 0 0 #0000); }
+html .cal.wk .cal-grid .ev.cat-ext:hover { background: color-mix(in srgb, var(--tone) 10%, var(--ev-plain)); }
+
+html .cal.wk .cal-grid .ev.past { opacity: 0.55; }
+html .cal.wk .cal-grid .ev.cat-mine.past .ev-t { color: var(--on-ink); }
+html .cal.wk .cal-grid .ev.past:hover { opacity: 0.9; }
+
+/* 폰: 수업 칸 둘째 줄은 장소만(시각은 칸 자리로 보인다, 사람이 가장 궁금한 건 '어느 동') */
+@media (max-width: 599.98px) {
+  html .cal.wk .cal-grid .ev.cat-class .ev-m .tm:has(+ .pl) { display: none; }
+}
+
+/* ── 맨 위: 종일 막대(여러 날은 이어진 하나) · 마감 칩 ── */
+html .cal.wk .cal-top { row-gap: 3px; align-items: stretch; }
+html .cal.wk .cal-top .axis-label { grid-column: 1; align-self: center; }
+html .cal.wk .cal-top .chip.allday { width: auto; min-width: 0; margin: 0 2px; overflow: clip; text-overflow: ellipsis; }
+html .cal.wk .cal-top .chip.allday .lane-t { position: sticky; left: calc(var(--axis) + 6px); } /* 여러 날 막대를 굴려도 이름은 보이는 첫 칸에 */
+html .cal.wk .cal-top .chip.allday.cat-mine { background: var(--ink-fill); color: var(--on-ink); box-shadow: none; }
+html .cal.wk .cal-top .chip.allday.cat-ext { background: var(--ev-plain); box-shadow: inset 3px 0 0 var(--c, var(--accent)), inset 0 0 0 1px color-mix(in srgb, var(--c, var(--accent)) 50%, transparent); }
+html .cal.wk .cal-top .chip.allday.past { opacity: 0.55; }
+
+html .cal.wk .cal-top .day { align-content: start; container-type: inline-size; } /* 마감 칩 모양을 칸 너비로 고른다(아래 @container) */
+html .cal.wk .cal-top .chip.deadline { display: flex; flex-direction: column; align-items: stretch; gap: 1px; height: auto; min-height: 22px; padding: 3px 5px 3px 8px; line-height: 16px; white-space: normal; }
+html .cal.wk .cal-top .chip.deadline .dl-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+html .cal.wk .cal-top .chip.deadline .dl-m { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 11px; line-height: 16px; }
+html .cal.wk .cal-top .chip.deadline .dl-m b { display: inline; font-weight: 600; color: var(--text2); }
+html .cal.wk .cal-top .chip.deadline.hot { background: color-mix(in srgb, var(--dl-hot) 14%, var(--card)); box-shadow: inset 3px 0 0 var(--dl-hot), inset 0 0 0 1px color-mix(in srgb, var(--dl-hot) 45%, transparent); font-weight: 700; }
+html .cal.wk .cal-top .chip.deadline.warm { box-shadow: inset 3px 0 0 var(--dl-warm); }
+html .cal.wk .cal-top .chip.deadline.over { opacity: 0.55; }
+@container (min-width: 150px) { html .cal.wk .cal-top .chip.deadline { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 6px; } html .cal.wk .cal-top .chip.deadline .dl-t { flex: 1 1 60%; } } /* 넓은 칸은 한 줄에 제목 · D-day · 시각 */
+
+/* D-day 알약(달력 · 목록 · 월이 같이) */
+.dd { display: inline-block; padding: 0 5px; border-radius: 999px; font-size: 11px; line-height: 16px; font-weight: 700; white-space: nowrap; color: var(--text2); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.hot > .dd, .hot .dd { color: #fff; background: var(--dl-hot); }
+.warm > .dd, .warm .dd { color: #fff; background: var(--dl-warm); }
+
+/* ── 월: 칸마다 제목 막대(폰도 — 예전 폰은 기호만 있어 무엇인지 몰랐다) ── */
+html:not([data-theme^='입자']) .month-grid .mline { padding: 0 3px; border-radius: 3px; }
+html:not([data-theme^='입자']) .month-grid .mline::before,
+html:not([data-theme^='입자']) .month-grid .mline::after { content: none; }
+html:not([data-theme^='입자']) .month-grid .mline.cat-class { background: color-mix(in srgb, var(--c) 16%, var(--card)); box-shadow: inset 2px 0 0 var(--c); }
+html:not([data-theme^='입자']) .month-grid .mline.cat-mine { background: var(--ink-fill); color: var(--on-ink); font-weight: 600; }
+html:not([data-theme^='입자']) .month-grid .mline.cat-mine b { color: var(--on-ink); }
+html:not([data-theme^='입자']) .month-grid .mline.cat-ext { background: var(--ev-plain); box-shadow: inset 2px 0 0 var(--c), inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
+html:not([data-theme^='입자']) .month-grid .mline.allday { background: color-mix(in srgb, var(--c) 26%, var(--card)); box-shadow: none; }
+html:not([data-theme^='입자']) .month-grid .mline.deadline { padding-left: 13px; background: color-mix(in srgb, var(--mark-task) 22%, var(--card)); }
+html:not([data-theme^='입자']) .month-grid .mline.deadline::before { content: ''; position: absolute; left: 3px; top: calc(50% - 4px); width: 8px; height: 7px; background: color-mix(in srgb, var(--mark-task) 60%, var(--text)); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+html:not([data-theme^='입자']) .month-grid .mline.deadline.hot { background: color-mix(in srgb, var(--dl-hot) 16%, var(--card)); font-weight: 700; }
+html:not([data-theme^='입자']) .month-grid .mline.deadline.hot::before { background: var(--dl-hot); }
+html .month-grid .mline .dd { margin-right: 3px; padding: 0 4px; font-size: 10.5px; line-height: 14px; }
+html :is(.mcell.past, .mcell.out) .mline { opacity: 0.6; }
+
+@media (max-width: 599.98px) {
+  html .month-grid .mcell { flex-direction: column; flex-wrap: nowrap; align-content: stretch; gap: 2px; padding: 2px 1px 2px; }
+  html .month-grid .mcell .mtop { flex-basis: auto; }
+  html .month-grid .mcell > .mline,
+  html .month-grid .mcell > .mline:is(.deadline, .timetable, .memo, .ics, .allday) {
+    display: block; width: auto; height: auto; min-height: 0; padding: 0 2px; font-size: 11px; line-height: 15px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: clip;
+  }
+  html:not([data-theme^='입자']) .month-grid .mcell > .mline.deadline { padding-left: 11px; }
+  html:not([data-theme^='입자']) .month-grid .mcell > .mline.deadline::before { left: 2px; }
+  html .month-grid .mcell > .mline .dd { display: none; } /* 좁은 칸은 제목 먼저(오늘 · 내일 마감은 빨간 면으로) */
+  html[data-theme^='입자'] .month-grid .mcell > .mline { display: flex; gap: 3px; padding: 0; font-size: 11px; }
+  html[data-theme^='입자'] .month-grid .mcell > .mline::before { left: auto; top: auto; }
+  html[data-theme^='입자'] .mcell { padding: 6px 4px 10px; gap: 3px; }
+}
+
+/* ── 폰 보기 고르기(얇은 한 줄) ── */
+@media (max-width: 899.98px) {
+  .subbar:has(.cal-views) { padding-block: 4px; }
+  .subbar .cal-controls:has(.cal-views) { flex-wrap: nowrap; gap: 6px; }
+  .subbar .cal-views { order: -1; margin-right: auto; min-width: 0; }
+  .subbar .cal-views .segmented { gap: 2px; padding: 2px; }
+  .cal-controls .cal-views .segmented button { min-width: 0; min-height: 34px; height: 34px; padding: 0 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .subbar .cal-controls:has(.cal-views) .cal-add { flex: none; min-height: 34px; padding-inline: 10px; }
+  .subbar .cal-controls .together-key { flex: none; min-height: 34px; padding-inline: 8px; }
+  .subbar .cal-controls .together-key .tk-name { display: none; }
+}
+
+/* ── 목록(AgendaList) ── */
+.card.agenda { padding-bottom: 0; }
+.agenda .cal-head .ag-term { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--text2); }
+.agenda .ag-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 0 4px 12px; scrollbar-width: thin; }
+.ag-day { padding: 2px 0 8px; border-top: 1px solid var(--line); }
+.ag-day:first-child { border-top: 0; }
+.ag-date { position: sticky; top: 0; z-index: 2; margin: 0; padding: 6px 0 4px; background: linear-gradient(var(--card), var(--card)), var(--bg); font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text2); }
+html[data-theme^='입자'] .ag-date { background: var(--bg); }
+.ag-date-btn { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 4px; margin-left: -4px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; cursor: pointer; }
+.ag-date-btn b { color: var(--heading); font-weight: 700; }
+.ag-date-btn.sat { color: var(--cal-sat, var(--text2)); }
+.ag-date-btn.sun { color: var(--cal-sun, var(--text2)); }
+.ag-day.today .ag-date-btn b { color: var(--now, var(--danger)); }
+@media (hover: hover) { .ag-date-btn:hover { background: var(--fill); } }
+
+.ag-row { --tone: var(--c, var(--accent)); display: grid; grid-template-columns: 50px 4px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; width: 100%; min-height: 48px; padding: 6px 4px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+@media (hover: hover) { .ag-row:hover { background: var(--fill); } }
+.ag-time { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+.ag-time b { font-size: 15px; font-weight: 600; color: var(--heading); }
+.ag-time small { font-size: 12px; color: var(--text3); }
+.ag-bar { align-self: stretch; width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--tone) 45%, var(--card)); }
+.ag-main { display: flex; flex-direction: column; min-width: 0; }
+.ag-title { font-size: 16px; line-height: 21px; font-weight: 600; color: var(--heading); overflow-wrap: anywhere; word-break: keep-all; }
+.ag-sub { font-size: 13px; line-height: 18px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-len { font-size: 12px; color: var(--text3); white-space: nowrap; }
+
+.ag-row.cat-class .ag-title { font-size: 15px; font-weight: 500; }
+.ag-row.cat-mine .ag-bar { background: var(--ink-fill); }
+.ag-row.cat-mine .ag-title { font-weight: 700; }
+.ag-row.cat-ext .ag-bar { background: var(--ev-plain); box-shadow: inset 0 0 0 1.5px var(--tone); }
+.ag-row.important .ag-title::before { content: '★ '; content: '★ ' / ''; color: color-mix(in srgb, var(--tone) 55%, var(--heading)); }
+.ag-row.past, .ag-day.past .ag-row { opacity: 0.5; }
+
+.ag-row.deadline .ag-time b { font-size: 13px; color: color-mix(in srgb, var(--mark-task) 55%, var(--text)); }
+.ag-row.deadline .ag-bar { background: var(--mark-task); }
+.ag-row.deadline.hot .ag-bar { background: var(--dl-hot); }
+.ag-row.deadline.hot .ag-time b { color: var(--dl-hot); }
+.ag-row.deadline.warm .ag-bar { background: var(--dl-warm); }
+.ag-row.deadline.over { opacity: 0.55; }
+
+.ag-now { position: relative; height: 2px; margin: 6px 4px 6px 0; background: var(--now, var(--danger)); border-radius: 1px; }
+.ag-now::before { content: ''; position: absolute; left: 60px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--now, var(--danger)); }
+.ag-now span { position: absolute; left: 0; top: -8px; width: 50px; padding-right: 2px; text-align: right; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--now, var(--danger)); background: var(--card); }
+html[data-theme^='입자'] .ag-now span { background: var(--bg); }
+.ag-none { margin: 4px 0 0 64px; font-size: 14px; color: var(--text3); }
+.ag-empty { margin: 0; padding: 8px 4px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; color: var(--text2); }
+.ag-empty span { margin-left: 4px; font-weight: 400; color: var(--text3); }
+.ag-empty.past { opacity: 0.6; }
+.ag-foot { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0 0; padding: 12px 0 4px; border-top: 1px solid var(--line); font-size: 13px; color: var(--text3); }
+
+/* 오선지: 달력 쪽 카드는 종이로 덮는다 — 뒤 오선 띠 · 음표가 일정 글자 밑으로 비쳐 읽기 어려웠다(11-28 써 보기). 오늘 화면 카드와 같은 면 */
+html[data-theme='오선지'] .page-cal > .card { background: var(--paper); }
+@media (min-width: 900px) { .agenda .ag-scroll > * { max-width: 760px; } } /* 넓은 화면에서 한 줄이 너무 길어 시각과 제목이 멀어지지 않게 */

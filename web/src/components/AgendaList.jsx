@@ -1,0 +1,172 @@
+// 일정 목록(11-28 달력 개편, 폰 첫 달력 보기): 날마다 머리 한 줄 + 그날 마감 · 일정을 시각 순서로. 구글 캘린더 '일정' 보기 · Fantastical 목록처럼
+// 시간 칸이 좁아 제목이 잘리던 폰 3일 · 7일 대신, 제목 · 장소를 다 읽을 수 있게 한 줄씩 쓴다.
+// 처음 열면 오늘이 맨 위(지난 날은 위로 굴리면 옅게). 오늘 목록엔 지금 자리에 빨간 선. 비어 있는 날이 이어지면 한 줄로 묶는다.
+// 날 머리를 누르면 그날 하루 보기(onDay), 일정 · 마감을 누르면 바로 자세히(onEvent · onTask) — 주간 달력과 같은 손짓
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { hoursText } from '../density.js';
+import { categoryOf, dDay, endOf, isAllDay } from '../layout.js';
+import { WEEKDAYS, addDays, dueAt, hhmm, kst, sameDay } from '../time.js';
+import { tint } from '../themeName.js';
+
+const dateText = (day) => {
+  const p = kst(day);
+  return `${p.m}월 ${p.d}일(${WEEKDAYS[p.wd]})`;
+};
+const weekend = (day) => ['', '', '', '', '', ' sat', ' sun'][kst(day).wd];
+
+// 종강까지(서버 3_memo_popup.js semesterEnd와 같은 규칙: 2학기 12월 14일 — 2026-2 서울대 학사일정 11-28 확인, 1학기 6월 15일)
+export function termLeft(now) {
+  const p = kst(now);
+  const end = p.m >= 9 && p.m <= 12 ? Date.parse(`${p.y}-12-14T23:59:59+09:00`) : p.m >= 3 && p.m <= 6 ? Date.parse(`${p.y}-06-15T23:59:59+09:00`) : null;
+  if (!end) return null;
+  const d = dDay(end, now);
+  return d && `종강 ${d.text}`;
+}
+
+// 일정 한 줄의 왼쪽 시각 칸: 종일 · 앞날에서 이어짐(~끝) · 시작(+ 끝)
+function timeOf(ev, d0, d1) {
+  const s = Date.parse(ev.start);
+  const e = endOf(ev);
+  if (isAllDay(ev) || (s < d0 && e > d1)) return { main: '종일' };
+  if (s < d0) return { main: `~${hhmm(e)}` };
+  return { main: hhmm(s), sub: e <= d1 ? hhmm(e) : '다음 날' };
+}
+
+export default function AgendaList({ from, n, events, tasks, now, onEvent, onTask, onDay, onMonth, tools }) {
+  const scRef = useRef(null);
+  const todayRef = useRef(null);
+  const nowMs = new Date(now).getTime();
+  const evs = useMemo(() => events.map((e) => ({ e, s: Date.parse(e.start), end: endOf(e) })).sort((a, b) => a.s - b.s || b.end - a.end), [events]);
+  const dues = useMemo(() => tasks.filter((t) => t.due).map((t) => ({ t, at: dueAt(t.due).getTime() })).sort((a, b) => a.at - b.at), [tasks]);
+
+  // 날마다 묶기. 비어 있는 날(오늘은 빼고)이 이어지면 한 묶음
+  const blocks = useMemo(() => {
+    const out = [];
+    let empty = [];
+    const flush = () => empty.length && (out.push({ empty }), (empty = []));
+    for (let i = 0; i < n; i++) {
+      const day = addDays(from, i);
+      const d0 = day.getTime();
+      const d1 = addDays(day, 1).getTime();
+      const dl = dues.filter((x) => x.at >= d0 && x.at < d1);
+      const ev = evs.filter((x) => x.s < d1 && x.end > d0);
+      const today = sameDay(day, now);
+      if (!dl.length && !ev.length && !today) {
+        empty.push(day);
+        continue;
+      }
+      flush();
+      out.push({ day, d0, d1, dl, ev, today });
+    }
+    flush();
+    return out;
+  }, [from, n, evs, dues, now]);
+
+  // 처음 열 때(와 보는 기간이 바뀔 때) 오늘 머리를 맨 위로
+  useLayoutEffect(() => {
+    const sc = scRef.current;
+    const el = todayRef.current;
+    if (sc && el) sc.scrollTop = el.offsetTop;
+  }, [from]);
+
+  const last = addDays(from, n - 1);
+  const term = termLeft(now);
+
+  return (
+    <section className="card agenda" aria-label="일정 목록">
+      <div className="cal-head">
+        <h2 className="card-title">다가오는 일정</h2>
+        {term && <span className="ag-term num">{term}</span>}
+        {tools}
+      </div>
+      <div className="ag-scroll" ref={scRef}>
+        {blocks.map((b) => {
+          if (b.empty) {
+            const a = b.empty[0];
+            const z = b.empty[b.empty.length - 1];
+            const past = z.getTime() < nowMs;
+            return (
+              <p key={a.toISOString()} className={`ag-empty${past ? ' past' : ''}`}>
+                {b.empty.length > 1 ? `${dateText(a)} ~ ${dateText(z)}` : dateText(a)} <span>일정 없음</span>
+              </p>
+            );
+          }
+          const { day, d0, d1, dl, ev, today } = b;
+          const past = d1 <= nowMs;
+          // 오늘은 지금 자리에 선: 종일 · 이어진 것 다음, 아직 시작 안 한 첫 일정 앞
+          const nowAt = today ? ev.findIndex((x) => x.s > nowMs && x.s >= d0 && !isAllDay(x.e)) : -1;
+          const nowLine = (
+            <div key="now" className="ag-now" role="img" aria-label={`지금 ${hhmm(now)}`}>
+              <span className="num">{hhmm(now)}</span>
+            </div>
+          );
+          const tomorrow = sameDay(day, addDays(now, 1));
+          return (
+            <section key={day.toISOString()} ref={today ? todayRef : undefined} className={`ag-day${today ? ' today' : ''}${past ? ' past' : ''}`} aria-label={dateText(day)}>
+              <h3 className="ag-date">
+                <button type="button" className={`ag-date-btn${weekend(day)}`} onClick={() => onDay?.(day)} aria-label={`${today ? '오늘, ' : tomorrow ? '내일, ' : ''}${dateText(day)}, 이 날 하루 보기`}>
+                  {today && <b>오늘</b>}
+                  {tomorrow && <b>내일</b>}
+                  <span className="num">{dateText(day)}</span>
+                </button>
+              </h3>
+              {dl.map(({ t, at }) => {
+                const dd = dDay(at, now);
+                const tm = hhmm(at);
+                return (
+                  <button key={`t${t.id}`} type="button" className={`ag-row deadline${dd ? ` ${dd.level}` : ' over'}`} onClick={() => onTask(t)}>
+                    <span className="ag-time num">
+                      <b>마감</b>
+                      {tm !== '23:59' && <small>{tm}</small>}
+                    </span>
+                    <span className="ag-bar" aria-hidden="true" />
+                    <span className="ag-main">
+                      <span className="ag-title">{t.title}</span>
+                    </span>
+                    <span className="dd num">{dd ? dd.text : '지남'}</span>
+                  </button>
+                );
+              })}
+              {ev.map((x, i) => {
+                const tm = timeOf(x.e, d0, d1);
+                const min = Math.round((Math.min(x.end, d1) - Math.max(x.s, d0)) / 60000);
+                const row = (
+                  <button
+                    key={`e${x.e.id}`}
+                    type="button"
+                    className={`ag-row cat-${categoryOf(x.e)}${x.end <= nowMs ? ' past' : ''}${x.e.important ? ' important' : ''}`}
+                    style={{ '--c': tint(x.e.title) }}
+                    onClick={() => onEvent(x.e)}
+                  >
+                    <span className="ag-time num">
+                      <b>{tm.main}</b>
+                      {tm.sub && <small>{tm.sub}</small>}
+                    </span>
+                    <span className="ag-bar" aria-hidden="true" />
+                    <span className="ag-main">
+                      <span className="ag-title">{x.e.title}</span>
+                      {x.e.place && <span className="ag-sub">{x.e.place}</span>}
+                    </span>
+                    {tm.main !== '종일' && min > 0 && <span className="ag-len num">{hoursText(min)}</span>}
+                    {x.e.important ? <span className="sr-only">, 중요</span> : null}
+                  </button>
+                );
+                return i === nowAt ? [nowLine, row] : row;
+              })}
+              {today && nowAt < 0 && nowLine}
+              {today && !dl.length && !ev.length && <p className="ag-none">오늘은 일정이 없어요</p>}
+            </section>
+          );
+        })}
+        <p className="ag-foot">
+          {dateText(last)}까지 보여요
+          {onMonth && (
+            <button type="button" className="btn-text" onClick={onMonth}>
+              월 달력으로
+            </button>
+          )}
+        </p>
+      </div>
+    </section>
+  );
+}

@@ -9,7 +9,7 @@
 //   이어 그리고, 진하기는 시간을 따라 이어진다(줄 끝 = 다음 줄 처음). 그래서 지난 4주가 하나의 궤적이 되어 오늘의 점에서 끝난다.
 import { useMemo } from 'react';
 import { hoursText } from '../density.js';
-import { endOf, isAllDay, kindOf } from '../layout.js';
+import { categoryOf, dDay, endOf, isAllDay, kindOf } from '../layout.js';
 import { WEEKDAYS, addDays, dayStart, dayStartKst, dueAt, hhmm, kst, minuteOfDay, monthGrid, sameDay } from '../time.js';
 import DensityRing from './DensityRing.jsx';
 import Icon from './Icon.jsx';
@@ -53,10 +53,10 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
     const d1 = addDays(day, 1).getTime();
     const deadlines = dues
       .filter(({ at }) => at >= d0 && at < d1)
-      .map(({ x, at }) => ({ key: `t${x.id}`, kind: 'deadline', text: x.title, time: hhmm(at) }));
+      .map(({ x, at }) => ({ key: `t${x.id}`, kind: 'deadline', text: x.title, time: hhmm(at) === '23:59' ? null : hhmm(at), dd: dDay(at, now) })); // 23:59는 시각을 쓰지 않는다(eTL 과제는 거의 다 23:59)
     const dayEvents = evs
       .filter(({ s, end }) => s < d1 && end > d0)
-      .map(({ e, s, end }) => ({ key: `e${e.id}`, kind: isAllDay(e) ? 'allday' : kindOf(e), text: e.title, time: isAllDay(e) ? null : s >= d0 ? hhmm(s) : end < d1 ? `~${hhmm(end)}` : null }));
+      .map(({ e, s, end }) => ({ key: `e${e.id}`, kind: isAllDay(e) ? 'allday' : kindOf(e), cat: categoryOf(e), text: e.title, time: isAllDay(e) ? null : s >= d0 ? hhmm(s) : end < d1 ? `~${hhmm(end)}` : null }));
     return [...deadlines, ...dayEvents];
   };
 
@@ -133,8 +133,9 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
                 <DensityRing day={d} size={18} />
               </span>
               {shown.map((l) => (
-                <span key={l.key} className={`mline ${l.kind}`} style={{ '--c': tint(l.text) }}>
+                <span key={l.key} className={`mline ${l.kind}${l.cat ? ` cat-${l.cat}` : ''}${l.dd ? ` ${l.dd.level}` : ''}`} style={{ '--c': tint(l.text) }}>
                   {l.kind === 'deadline' && <span className="sr-only">마감 </span>}
+                  {l.dd && l.dd.level === 'hot' && <span className="dd num">{l.dd.text}</span>}{/* 오늘 · 내일 마감만, 줄이 잘려도 보이게 맨 앞 */}
                   {l.time && <b className="num">{l.time}</b>} {l.text}
                 </span>
               ))}

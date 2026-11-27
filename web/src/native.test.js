@@ -148,7 +148,7 @@ describe('폰 캘린더에 쓰기 흐름(가짜 플러그인)', () => {
     native.setDeviceUser(1);
     try {
       await native.syncDevice(true); // 첫 설정의 '폰 캘린더 연결'
-      expect(api.sendDeviceEvents).toHaveBeenLastCalledWith([{ id: 'g1', title: '예시 폰 일정', start: 1, end: 2, allDay: false, place: undefined }]);
+      expect(api.sendDeviceEvents).toHaveBeenLastCalledWith([{ id: 'g1', title: '예시 폰 일정', start: 1, end: 2, allDay: false, place: undefined, cal: '1' }]);
       // 앱으로 돌아올 때(ifChanged): 그대로면 안 올리고, 폰 캘린더가 바뀌면 올린다(11-21)
       let sends = api.sendDeviceEvents.mock.calls.length;
       expect(await native.syncDevice(false, true)).toBe(null);

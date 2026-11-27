@@ -32,7 +32,15 @@ export const useParticles = () => PARTICLE_THEMES.has(useThemeName());
 // 입자 테마(9판)의 색: 첫 낱말(보통 과목 이름)이 같으면 같은 색 — '일반화학 퀴즈'와 '일반화학 퀴즈 준비'가 한 색(9판 과목 색)
 const PAL = ['#8f7bff', '#35e0c0', '#ff6fb5', '#5aa2ff', '#ffa04a'];
 // 11-20: 테마마다 제 색 다섯을 둔다(calendar1120.css --tint-0~4). 없는 곳(예: 그림 svg 밖)은 9판 색으로
+const firstWord = (title) => String(title).trim().split(/\s+/)[0];
+// 11-28 달력 개편: 과목마다 다른 색(에브리타임처럼). 수업 이름(첫 낱말)을 가나다순으로 다섯 색에 차례로 나눈다 — 해시만 쓰면 다른 두 과목이 한 색일 수 있었다.
+// 한 번 정한 색은 이 화면에서 그대로(과목이 새로 생겨도 앞 과목 색은 안 바뀐다). 다섯 과목 넘으면 여섯째부터 처음 색을 다시 쓴다
+const courseIdx = new Map();
+export function setCourses(titles) {
+  for (const k of [...new Set(titles.map(firstWord))].sort()) if (!courseIdx.has(k)) courseIdx.set(k, courseIdx.size % PAL.length);
+}
 export const tint = (title = '') => {
-  const i = [...String(title).trim().split(/\s+/)[0]].reduce((sum, ch) => (sum * 31 + ch.codePointAt(0)) % 997, 7) % PAL.length;
+  const k = firstWord(title);
+  const i = courseIdx.get(k) ?? [...k].reduce((sum, ch) => (sum * 31 + ch.codePointAt(0)) % 997, 7) % PAL.length;
   return `var(--tint-${i}, ${PAL[i]})`;
 };

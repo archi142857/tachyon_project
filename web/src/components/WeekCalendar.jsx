@@ -17,7 +17,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { arriveText, lateOf } from '../campus.js';
 import { hm } from '../slots.js';
 import { hoursText } from '../density.js';
-import { endOf, hourRange, isAllDay, kindOf, layoutDay } from '../layout.js';
+import { categoryOf, dDay, endOf, hourRange, isAllDay, kindOf, layoutDay, packLanes } from '../layout.js';
 import { addDays, dateInput, dayIndex, dayStartKst, deadlineLabel, dueAt, endOrHour, hhmm, kst, minuteOfDay, toKstIso, WEEKDAYS, weekTitle } from '../time.js';
 import DensityRing from './DensityRing.jsx';
 import Icon from './Icon.jsx';
@@ -339,18 +339,16 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
   });
   const ghostOf = (i) => drag.ghost && drag.ghost.day === i && drag.ghost;
 
-  const top = useMemo(
-    () =>
-      days.map((day, i) => [
-        ...tasks.filter((t) => t.due && dayIndex(days[0], t.due, total) === i).map((t) => ({ kind: 'deadline', item: t })),
-        ...allDay.filter((e) => new Date(e.start) <= day && endOf(e) > day.getTime()).map((e) => ({ kind: 'allday', item: e })),
-      ]),
-    [days, tasks, allDay, total],
-  );
-  const hasTop = top.some((items) => items.length);
-  // 줄 이름은 보이는 칸에 있는 것으로(화면 밖 날은 보지 않는다). 마감 · 종일이 다 있으면 둘 다 두 줄로
-  const topKinds = new Set(top.slice(Math.max(0, at), Math.max(0, at) + n).flat().map((x) => x.kind));
-  const topLabel = topKinds.size > 1 ? '마감\n종일' : topKinds.has('allday') ? '종일' : '마감';
+  // 맨 위: 종일 막대(여러 날은 이어진 막대 하나, 11-28 달력 개편) 다음 줄에 마감(그날 칸마다)
+  const lanes = useMemo(() => packLanes(allDay, days), [allDay, days]);
+  const dues = useMemo(() => days.map((_, i) => tasks.filter((t) => t.due && dayIndex(days[0], t.due, total) === i)), [days, tasks, total]);
+  const laneRows = lanes.reduce((m, x) => Math.max(m, x.lane + 1), 0);
+  const hasDue = dues.some((d) => d.length);
+  const hasTop = laneRows > 0 || hasDue;
+  // 줄 이름은 보이는 칸에 있는 것으로(화면 밖 날은 보지 않는다)
+  const seen = (col, span = 1) => col < Math.max(0, at) + n && col + span > Math.max(0, at);
+  const seeAll = lanes.some((x) => seen(x.col, x.span));
+  const seeDue = dues.some((d, i) => d.length && seen(i));
 
   return (
     <section
@@ -421,7 +419,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
               type="button"
               inert={off(i)}
               className={`cal-day${i === todayIdx ? ' today' : ''}${weekend(day)}`}
-              aria-label={`${i === todayIdx ? '오늘, ' : ''}${dayName(day)}${used(d) ? `, ${hoursText(used(d))}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}. 이 날로 메모 쓰기`}
+              aria-label={`${i === todayIdx ? '오늘, ' : ''}${dayName(day)}${used(d) ? `, ${hoursText(used(d))}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}. 이 날 하루 보기`}
               onClick={() => onDay?.(day)}
             >
               <span className="wd">{WEEKDAYS[p.wd]}</span>
@@ -437,26 +435,55 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
 
       {hasTop && (
         <div className="cal-top">
-          <span className="axis-label" style={{ whiteSpace: 'pre-line' }}>
-            {topLabel}
-          </span>
-          {top.map((items, i) => (
-            <div className="day" key={days[i].toISOString()} inert={off(i)} role="group" aria-label={dayName(days[i])}>
-              {items.map(({ kind, item }) =>
-                kind === 'deadline' ? (
-                  <button key={`t${item.id}`} type="button" className="chip deadline" title={`${item.title} — ${deadlineLabel(item.due, now)}`} onClick={() => onTask(item)}>
-                    <span className="sr-only">마감 </span>
-                    <b className="num">{hhmm(dueAt(item.due))}</b> {item.title}
-                  </button>
-                ) : (
-                  <button key={`e${item.id}`} type="button" className="chip allday" style={{ '--c': tint(item.title) }} title={item.title} onClick={() => onEvent(item)}>
-                    <span className="sr-only">종일 </span>
-                    {item.title}
-                  </button>
-                ),
-              )}
-            </div>
+          {laneRows > 0 && (
+            <span className="axis-label" style={{ gridRow: `1 / span ${laneRows}` }}>
+              {seeAll ? '종일' : ''}
+            </span>
+          )}
+          {lanes.map(({ ev, col, span, lane }) => (
+            // 여러 날 막대: 보이는 칸이 하나도 없을 때만 inert. 글은 굴려도 왼쪽 축 바로 옆에 붙어 있다(.lane-t sticky)
+            <button
+              key={`e${ev.id}`}
+              type="button"
+              inert={!seen(col, span)}
+              className={`chip allday cat-${categoryOf(ev)}${span > 1 ? ' span' : ''}${endOf(ev) < new Date(now).getTime() ? ' past' : ''}`}
+              style={{ gridColumn: `${col + 2} / span ${span}`, gridRow: lane + 1, '--c': tint(ev.title) }}
+              title={ev.title}
+              onClick={() => onEvent(ev)}
+            >
+              <span className="sr-only">종일 </span>
+              <span className="lane-t">{ev.title}</span>
+            </button>
           ))}
+          {hasDue && (
+            <span className="axis-label" style={{ gridRow: laneRows + 1 }}>
+              {seeDue ? '마감' : ''}
+            </span>
+          )}
+          {hasDue &&
+            dues.map((items, i) => (
+              <div className="day" key={days[i].toISOString()} inert={off(i)} role="group" aria-label={`${dayName(days[i])} 마감`} style={{ gridColumn: i + 2, gridRow: laneRows + 1 }}>
+                {items.map((item) => {
+                  const dueMs = dueAt(item.due).getTime();
+                  const dd = dDay(dueMs, now);
+                  const tm = hhmm(dueMs);
+                  return (
+                    // 마감 칩: 급할수록 진하게(오늘 · 내일 = hot, 3일 안 = warm), D-day 알약. 23:59는 정보가 아니라 시각을 쓰지 않는다(eTL 과제는 거의 다 23:59)
+                    <button key={`t${item.id}`} type="button" className={`chip deadline${dd ? ` ${dd.level}` : ' over'}`} title={`${item.title} — ${deadlineLabel(item.due, now)}`} onClick={() => onTask(item)}>
+                      <span className="sr-only">마감 </span>
+                      <span className="dl-t">{item.title}</span>
+                      {/* 둘째 줄: D-day(3일 안) · 시각(23:59가 아니면) — 좁은 칸에서도 제목이 먼저 두 줄을 쓴다 */}
+                      {((dd && dd.level !== 'calm') || tm !== '23:59') && (
+                        <span className="dl-m">
+                          {dd && dd.level !== 'calm' && <span className="dd num">{dd.text}</span>}
+                          {tm !== '23:59' && <b className="num">{tm}</b>}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
         </div>
       )}
       </div>
@@ -543,12 +570,14 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                   <button
                     key={ev.id}
                     type="button"
-                    className={`ev ${kindOf(ev)}${one ? ' one' : ''}${ev.important ? ' important' : ''}${late > 0 ? ' late-ev' : ''}${endOf(ev) < new Date(now).getTime() ? ' past' : ''}${drag.ghost?.id === ev.id ? ' lifting' : ''}${sel === ev.id ? ' selected' : ''}`}
+                    className={`ev ${kindOf(ev)} cat-${categoryOf(ev)}${one ? ' one' : ''}${ev.important ? ' important' : ''}${late > 0 ? ' late-ev' : ''}${endOf(ev) < new Date(now).getTime() ? ' past' : ''}${drag.ghost?.id === ev.id ? ' lifting' : ''}${sel === ev.id ? ' selected' : ''}`}
                     style={{
                       top: `calc(var(--hour) * ${s} + 1px)`,
                       height: `max(calc(var(--hour) * ${len} - 2px), ${MIN_PX}px)`,
+                      // 겹치면 계단식(구글 캘린더처럼): 나중 줄이 오른쪽 위에 얹히고, 앞 줄은 1.7배 넓어 제목이 덜 잘린다
                       left: `calc(${(col / cols) * 100}% + 2px)`,
-                      width: `calc(${100 / cols}% - 4px)`,
+                      width: `calc(${Math.min(100 - (col / cols) * 100, (100 / cols) * (cols > 1 ? 1.7 : 1))}% - 4px)`,
+                      ...(cols > 1 && { '--z': Math.min(col, 2) }),
                       '--c': tint(ev.title),
                     }}
                     title={eventLabel(ev, leg)}
@@ -564,7 +593,17 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                     <span className="ev-t" style={{ '--lines': one ? 1 : lines }}>
                       {ev.title}
                     </span>
-                    <span className="ev-m num">{one ? (head ? `~${hhmm(endOf(ev))}` : hhmm(ev.start)) : [timeText(ev), ev.place].filter(Boolean).join(' · ')}</span>
+                    <span className="ev-m num">
+                      {one ? (
+                        head ? `~${hhmm(endOf(ev))}` : hhmm(ev.start)
+                      ) : (
+                        // 시각 · 장소. 폰의 수업 칸은 장소만(시각은 칸 자리로 보인다 — calendar1128.css)
+                        <>
+                          <span className="tm">{timeText(ev)}</span>
+                          {ev.place && <span className="pl">{ev.place}</span>}
+                        </>
+                      )}
+                    </span>
                     {ev.important ? <span className="sr-only">, 중요</span> : null}
                     {sel === ev.id && <span className="sr-only">, 골라 둠</span>}{/* 누르면 창이 열리는 단추라 토글(aria-pressed)로 읽히지 않게, 꾹 눌러 고른 것만 이름에 */}
                     {late > 0 && <span className="late-pill">{late}분 지각</span>}

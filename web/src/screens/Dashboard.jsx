@@ -36,7 +36,9 @@ import TodayView from '../components/TodayView.jsx';
 import WidgetGrid from '../components/WidgetGrid.jsx';
 import { DEFAULT_ORDER, FIRST, LAYOUTS, readLayout, swapOrder, writeLayout } from '../todayLayout.js';
 import WeekCalendar, { calPad } from '../components/WeekCalendar.jsx';
-import { useThemeName } from '../themeName.js';
+import AgendaList from '../components/AgendaList.jsx';
+import { dropDeadlineTwins } from '../layout.js';
+import { setCourses, useThemeName } from '../themeName.js';
 import { PARTICLE, applyTheme } from '../themes.js';
 import { PLAN_DAYS, dateKey, eventOnlyDay, fromServerPlan, planDensity } from '../density.js';
 import { WEEKDAYS, addDays, dateInput, dayStart, fromKst, hhmm, isDateOnly, isoFromInputs, kst, minuteOfDay, monthGrid, sameDay, shiftMonth, shortDate, timeInput, toKstIso } from '../time.js';
@@ -155,6 +157,8 @@ const CAL_KEY = 'tachyon_cal_mode';
 const CAL_DAYS_KEY = 'tachyon_cal_days';
 const CAL_MAX = 14;
 const OLD_DAYS = { day: 1, three: 3, week: 7 }; // 11-19 전에 기억해 둔 값
+const LIST_PAST = 7; // 목록 보기: 지난 며칠(위로 굴리면 옅게)
+const LIST_DAYS = 56; // 목록 보기: 오늘부터 8주
 function readCal(wide) {
   let v = null;
   let d = null;
@@ -165,7 +169,8 @@ function readCal(wide) {
     /* 저장이 막힌 브라우저 */
   }
   const n = Number(d) || OLD_DAYS[v] || Number(v);
-  return { days: n >= 1 && n <= CAL_MAX ? Math.round(n) : wide ? 7 : 3, month: v === 'month' };
+  // 11-28 달력 개편: 폰은 처음엔 '목록'(시간 칸이 좁아 제목이 잘리던 3일 대신). 고른 보기는 그대로 기억한다
+  return { days: n >= 1 && n <= CAL_MAX ? Math.round(n) : wide ? 7 : 3, month: v === 'month', list: v === 'list' || (v == null && !wide) };
 }
 
 const PAGES = [
@@ -311,7 +316,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     setCalState((c) => {
       const next = { ...c, ...patch };
       try {
-        localStorage.setItem(CAL_KEY, next.month ? 'month' : String(next.days));
+        localStorage.setItem(CAL_KEY, next.month ? 'month' : next.list ? 'list' : String(next.days));
         localStorage.setItem(CAL_DAYS_KEY, String(next.days));
       } catch {
         /* 이번에만 */
@@ -319,9 +324,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       return next;
     });
   }, []);
-  const calDays = cal.month ? 0 : cal.days; // 0 = 월
-  // 폰 달력 쪽의 보기 고르기 줄(날 수 · 같이 · + 일정)은 접어 두고 달력 머리의 단추로 연다(11-19 사람 "옵션들을 토글로 만들어 숨기고, 최대한 달력이 크게")
-  const [calTools, setCalTools] = useState(false);
+  const calDays = cal.month || cal.list ? 0 : cal.days; // 0 = 월 · 목록
+  // 폰 달력 쪽의 보기 고르기: 11-19엔 조절 단추 뒤에 접어 두었다(사람 "옵션들을 토글로 만들어 숨기고, 최대한 달력이 크게"). 11-28 개편에서 보기 고르기만 얇은 한 줄로 늘 보이게 했다(월까지 두 번 · 7일까지 다섯 번 누르던 것), 나머지(+ 할 일)는 넓은 화면에만
   const [typingDays, setTypingDays] = useState(false); // 'N일'을 눌러 날 수를 직접 적는 중(11-21)
   const daysBtn = useRef(null); // 다 적으면(Enter · Esc) 초점을 'N일' 단추로 돌려준다
   const [weekFrom, setWeekFrom] = useState(today); // 주간 달력 첫 칸(처음엔 오늘)
@@ -378,8 +382,9 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   // 하루씩 넘길 때마다 다시 받지 않게 첫날을 오늘부터 calPad일씩 나눈 칸에 맞춘다(같은 칸 안에서 넘기면 받아 둔 기간 그대로, 그만큼 calPad일 더 받는다)
   const pad = calPad(calDays);
   const block = Math.floor(Math.round((Date.parse(weekFrom) - Date.parse(today)) / 864e5) / pad) * pad; // weekFrom이 든 칸의 첫날(오늘부터 며칠째)
-  const calFrom = calDays ? addDays(today, block - 2 * pad).toISOString() : monthGrid(month.y, month.m)[0].toISOString();
-  const calLen = calDays ? calDays + 5 * pad : 42;
+  // 목록 = 지난 7일(위로 굴리면) + 오늘부터 8주
+  const calFrom = cal.list ? addDays(today, -LIST_PAST).toISOString() : calDays ? addDays(today, block - 2 * pad).toISOString() : monthGrid(month.y, month.m)[0].toISOString();
+  const calLen = cal.list ? LIST_PAST + LIST_DAYS : calDays ? calDays + 5 * pad : 42;
   const calRange = useMemo(() => [calFrom, calLen], [calFrom, calLen]);
 
   // 처음 받기 전에는 '할 일이 없어요' 대신 '불러오는 중…'(11-21). 못 받으면 그 칸에 한 줄 + [다시 시도] — 누르면 전부 다시 받는다
@@ -724,7 +729,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   function toggleOverlay(groupId) {
     const on = !(overlay.on && overlay.groupId === groupId);
     setOverlay({ groupId, on });
-    if (on && !calDays) setCal({ month: false });
+    if (on && !calDays) setCal({ month: false, list: false });
     return on;
   }
 
@@ -737,6 +742,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const legs = useMemo(() => dayLegs(allEvents, campus), [allEvents, campus]);
 
   const openTasks = useMemo(() => rank.tasks.filter((t) => !t.done), [rank.tasks]);
+  // 달력에 그릴 일정: 마감(할 일)과 같은 날 · 같은 과제인 일정은 뺀다 — 마감 칩 하나만(layout.js dropDeadlineTwins, 11-28 수집 감사)
+  const calShown = useMemo(() => dropDeadlineTwins(calEvents, openTasks), [calEvents, openTasks]);
   const todayKey = dateKey(now);
   // 오늘 목록: 미룬 것 빼고 당긴 것 먼저(taskLocal.js). 폰은 2~3개만(사람 결정 '오늘 화면 · 폰': "할 일은 2-3개 정도만 띄우고")
   const todayTasks = useMemo(() => arrange(openTasks, todayKey), [openTasks, todayKey, localTick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -758,6 +765,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const plansAhead = useMemo(() => plansFrom(todayKey), [todayKey, localTick]); // eslint-disable-line react-hooks/exhaustive-deps -- 하기로 한 날·때(11-15)
   // 과목 이름 후보: 시간표 수업 + eTL에서 받은 수업(서버 lecture 칸 — 시간표 사진 없이 eTL만 이은 사람)
   const subjects = useMemo(() => [...new Set(allEvents.filter((e) => e.source === 'timetable' || e.lecture).map((e) => e.title))], [allEvents]);
+  setCourses(subjects); // 과목마다 다른 색(themeName.js) — 아래 달력 · 오늘 화면이 그리기 전에
 
   // 날마다 밀도(오늘부터 6주). 서버 셈(AI 4_night planDays — 할 일 순서·경고와 같은 셈)을 그리고, 예시 모드나 못 받았을 때만 화면 셈.
   // 할 일·일정이 바뀌면 다시 받는다. 지난날·6주 밖은 일정만
@@ -905,7 +913,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
 
   function showWeekOf(date) {
     setPage('cal');
-    if (!calDays) setCal({ month: false }); // 고른 날 수는 그대로
+    if (!calDays) setCal({ month: false, list: false }); // 고른 날 수는 그대로
     setWeekFrom(dayStart(date).toISOString());
   }
 
@@ -1063,7 +1071,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       if (page === 'cal' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         const k = e.key === 'ArrowLeft' ? -1 : 1;
         if (calDays) setWeekFrom((w) => addDays(w, k * calDays).toISOString());
-        else setMonth((m) => shiftMonth(m, k));
+        else if (cal.month) setMonth((m) => shiftMonth(m, k));
         return;
       }
       // 글자를 치기 시작하면 메모 칸으로 — 그 글자부터 그대로 적힌다(한글은 조합 시작 'Process')
@@ -1381,7 +1389,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const toDays = (days) => {
     const w = kst(weekFrom);
     if (cal.month && (w.y !== month.y || w.m !== month.m)) setWeekFrom(month.y === date.y && month.m === date.m ? today : fromKst(month.y, month.m, 1).toISOString());
-    setCal({ month: false, days });
+    if (cal.list) setWeekFrom(today);
+    setCal({ month: false, list: false, days });
   };
   // 아직 정리 안 된 메모(밤 정리 후보와 같은 기준, example.js) → 하루 고리 바깥 점(적은 시각). 오늘 고리라 오늘 적은 것만(지난 것은 메모 칸에)
   const looseMin = memos.filter((m) => !m.handled && !m.event_id && !m.task_id && sameDay(m.created_at, now)).map((m) => {
@@ -1419,7 +1428,36 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   };
   // 일정 넣기 창(메모를 거치지 않는다): 그날 min분째부터 한 시간
   const newEventAt = (day, min) => setSheet({ newEvent: { title: '', start: toKstIso(new Date(day.getTime() + min * 60000)), end: toKstIso(new Date(day.getTime() + (min + 60) * 60000)) } });
-  const monthOut = cal.month && `${cal.days}일 보기로`; // 월 보기의 − · +는 날 수를 바꾸지 않고 그 날 수 보기로 간다
+  const monthOut = !calDays && `${cal.days}일 보기로`; // 월 · 목록 보기의 − · +는 날 수를 바꾸지 않고 그 날 수 보기로 간다
+  const addEventNow = () => {
+    const day = new Date(calDay);
+    const nowMin = minuteOfDay(now);
+    const m = Date.parse(calDay) === t0 && nowMin >= 7 * 60 ? Math.min(23 * 60, Math.ceil((nowMin + 1) / 30) * 30) : 9 * 60; // 새벽에 넣는 일정은 보통 그날 낮 일
+    newEventAt(day, m);
+  };
+  // 폰 보기 고르기: 목록 · 하루 · 3일(다른 날 수를 골라 두었으면 그 수) · 7일 · 월
+  const midDays = [1, 7].includes(cal.days) ? 3 : cal.days;
+  const phoneViews = [['list', '목록'], ['1', '하루'], [String(midDays), `${midDays}일`], ['7', '7일'], ['month', '월']];
+  const pickView = (key) => {
+    if (key === 'list') return setCal({ list: true, month: false });
+    if (key === 'month') {
+      if (!cal.month) setMonth({ y: kst(weekFrom).y, m: kst(weekFrom).m }); // 주간에서 보던 달로
+      return setCal({ month: true, list: false });
+    }
+    toDays(Number(key));
+  };
+  // 날짜 머리를 누르면 그날 하루 보기, 하루 보기에서 다시 누르면 보던 보기로(11-28 — 예전엔 메모 칸에 날짜를 적었다)
+  const prevView = useRef(null);
+  const focusDay = (day) => {
+    if (calDays === 1) {
+      setCal(prevView.current || { days: wide ? 7 : 3 });
+      prevView.current = null;
+      return;
+    }
+    prevView.current = { list: cal.list, month: false, days: cal.days };
+    setWeekFrom(dayStart(day).toISOString());
+    setCal({ list: false, month: false, days: 1 });
+  };
 
   // 쪽마다 머리 줄에 붙는 고르기
   const controls =
@@ -1430,6 +1468,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     ) : page === 'cal' ? (
       <span className="cal-controls">
         {overlayGroup ? (
+          // 폰은 다 같이 띠를 그리는 시간 칸 보기(하루 · N일)에서만 — 목록 · 월에선 보기 고르기 줄이 좁다
+          (wide || calDays > 0) && (
           // 범례 겸 켜고 끄기(디자인 넷째 묶음 ① .together-key): 고른 그룹의 다 같이 빈 시간을 주 달력에 띠로
           <button
             type="button"
@@ -1439,11 +1479,12 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             onClick={() => toggleOverlay(overlayGroup.id)}
           >
             <span className="only-wide">다 같이 빈 시간 ·</span>
-            <span className="only-narrow">다 같이 ·</span>
+            <span className="only-narrow">다 같이</span>
             <span className="tk-name">{overlayGroup.name}</span>
             {freeNow && freeNow.known < freeNow.members && <span className="num">{`${freeNow.known}/${freeNow.members}명`}</span>}
           </button>
-        ) : groups?.length === 0 ? (
+          )
+        ) : groups?.length === 0 && wide ? (
           // 그룹이 없으면 '같이'로 들어가는 길(11-13 컨셉 쪽지: 그룹 만들기를 눈에 띄게) — 만들기 칸이 열린 채로 간다.
           // 그룹을 받는 중 · 못 받았을 때(groups null)는 숨긴다(있는 그룹을 또 만들지 않게)
           <button
@@ -1457,17 +1498,25 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             + 그룹 만들기
           </button>
         ) : null}
-        <button type="button" className="chip-btn cal-add" onClick={() => (pastCal ? newEventAt(new Date(calDay), 9 * 60) : seedDay(calDay, ''))}>
+        {/* '+ 일정' = 일정 넣기 창 하나로(11-28 — 예전엔 메모 칸에 날짜만 적혀 아무 일도 안 일어난 것 같았다). 오늘이면 다음 30분 자리, 다른 날은 9시 */}
+        <button type="button" className="chip-btn cal-add" onClick={addEventNow}>
           + 일정
         </button>
-        <button type="button" className="chip-btn cal-add" onClick={() => seedDay(pastCal ? today : calDay, '까지 ')}>
+        <button type="button" className="chip-btn cal-add only-wide" onClick={() => seedDay(pastCal ? today : calDay, '까지 ')}>
           + 할 일
         </button>
-        <span className="segmented cal-pick" role="group" aria-label="달력 보기">
-          <button type="button" aria-label={monthOut || '하루 줄이기'} title={monthOut || '하루 줄이기'} disabled={!cal.month && cal.days <= 1} onClick={() => toDays(Math.max(1, cal.days - (cal.month ? 0 : 1)))}>
+        {/* 폰: 보기 고르기를 늘 보이는 한 줄로(11-28 — 예전엔 조절 단추 뒤에 숨어 월까지 두 번 · 7일까지 다섯 번 눌러야 했다) */}
+        <span className="only-narrow cal-views">
+          <Segmented label="달력 보기" items={phoneViews} value={cal.list ? 'list' : cal.month ? 'month' : String(cal.days)} onChange={pickView} />
+        </span>
+        <span className="segmented cal-pick only-wide" role="group" aria-label="달력 보기">
+          <button type="button" aria-pressed={cal.list} onClick={() => pickView('list')}>
+            목록
+          </button>
+          <button type="button" aria-label={monthOut || '하루 줄이기'} title={monthOut || '하루 줄이기'} disabled={!cal.month && !cal.list && cal.days <= 1} onClick={() => toDays(Math.max(1, cal.days - (cal.month || cal.list ? 0 : 1)))}>
             −
           </button>
-          {typingDays && !cal.month ? (
+          {typingDays && calDays ? (
             // 'N일'을 한 번 더 누르면 날 수를 바로 적는다(1~14, Enter)
             <input
               className="num cal-days-input"
@@ -1487,26 +1536,19 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
               }}
               onBlur={(e) => {
                 const n = Math.round(Number(e.target.value));
-                if (e.target.value !== '' && n) setCal({ month: false, days: Math.min(CAL_MAX, Math.max(1, n)) }); // 범위 밖이면 가까운 끝(1 · 14)으로
+                if (e.target.value !== '' && n) setCal({ month: false, list: false, days: Math.min(CAL_MAX, Math.max(1, n)) }); // 범위 밖이면 가까운 끝(1 · 14)으로
                 setTypingDays(false);
               }}
             />
           ) : (
-            <button ref={daysBtn} type="button" className="num" aria-pressed={!cal.month} title={cal.month ? undefined : '눌러서 날 수를 직접 적기'} onClick={() => (cal.month ? toDays(cal.days) : setTypingDays(true))}>
+            <button ref={daysBtn} type="button" className="num" aria-pressed={calDays > 0} title={calDays ? '눌러서 날 수를 직접 적기' : undefined} onClick={() => (calDays ? setTypingDays(true) : toDays(cal.days))}>
               {cal.days}일
             </button>
           )}
-          <button type="button" aria-label={monthOut || '하루 늘리기'} title={monthOut || '하루 늘리기'} disabled={!cal.month && cal.days >= CAL_MAX} onClick={() => toDays(Math.min(CAL_MAX, cal.days + (cal.month ? 0 : 1)))}>
+          <button type="button" aria-label={monthOut || '하루 늘리기'} title={monthOut || '하루 늘리기'} disabled={calDays >= CAL_MAX} onClick={() => toDays(Math.min(CAL_MAX, cal.days + (calDays ? 1 : 0)))}>
             +
           </button>
-          <button
-            type="button"
-            aria-pressed={cal.month}
-            onClick={() => {
-              if (!cal.month) setMonth({ y: kst(weekFrom).y, m: kst(weekFrom).m }); // 주간에서 보던 달로
-              setCal({ month: true });
-            }}
-          >
+          <button type="button" aria-pressed={cal.month} onClick={() => pickView('month')}>
             월
           </button>
         </span>
@@ -1518,12 +1560,6 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       </button>
     ) : null;
 
-  // 폰에서 달력 머리 끝에 붙는 '보기 고르기' 여닫기 단추
-  const calToggle = (
-    <button type="button" className={calTools ? 'icon-btn cal-tools-btn only-narrow on' : 'icon-btn cal-tools-btn only-narrow'} aria-label="달력 보기 고르기" aria-expanded={calTools} onClick={() => setCalTools((o) => !o)}>
-      <Icon name="tune" />
-    </button>
-  );
   // 그 기간 일정을 못 받았으면 달력 머리에 [다시 시도] — 알림 줄이 사라진 뒤에도 빈 달력이 왜 빈지 알게
   const calHead = (
     <>
@@ -1532,7 +1568,6 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           다시 시도
         </button>
       )}
-      {calToggle}
     </>
   );
 
@@ -1615,7 +1650,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             </button>
           ))}
         </nav>
-        {(page === 'today' || page === 'tasks' || (page === 'cal' && calTools)) && (
+        {(page === 'today' || page === 'tasks' || page === 'cal') && (
           <section className="subbar only-narrow" aria-label="보기 고르기" inert={popupHere}>
             <span className="date num">{page === 'today' ? dateText : ''}</span>
             <span className="grow" />
@@ -1695,11 +1730,24 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             </WidgetGrid>
           )}
           {page === 'cal' &&
-            (calDays ? (
+            (cal.list ? (
+              <AgendaList
+                from={calFrom}
+                n={LIST_PAST + LIST_DAYS}
+                events={calShown}
+                tasks={openTasks}
+                now={now}
+                onEvent={(event) => setSheet({ event })}
+                onTask={(task) => setSheet({ act: task })}
+                onDay={focusDay}
+                onMonth={() => pickView('month')}
+                tools={calHead}
+              />
+            ) : calDays ? (
               <WeekCalendar
                 start={weekFrom}
                 n={calDays}
-                events={calEvents}
+                events={calShown}
                 tasks={openTasks}
                 now={now}
                 density={densityOf}
@@ -1709,7 +1757,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
                 onJump={showWeekOf}
                 onEvent={(event) => setSheet({ event })}
                 onTask={(task) => setSheet({ act: task })}
-                onDay={(day) => seedDay(day, '')}
+                onDay={focusDay}
                 onAdd={newEventAt}
                 onDrop={dropEvent}
                 legs={legs}
@@ -1720,7 +1768,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             ) : (
               <MonthCalendar
                 anchor={month}
-                events={calEvents}
+                events={calShown}
                 tasks={openTasks}
                 now={now}
                 density={densityOf}

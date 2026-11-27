@@ -52,13 +52,16 @@ export function makeExample(now = new Date()) {
     ev(demoDay, [16, 30], [17, 20], '공학수학 실습', '500동', 'timetable'),
     ev(demoDay, [17, 35], [18, 25], '물리학', '43-1동', 'timetable'),
     ev(demoDay, [18, 40], [19, 30], '공학수학', '301동 118호', 'timetable'),
+    // 11-28 달력 개편을 보이는 둘: 수업과 겹친 내 일정(계단식으로 겹쳐 그림) · 며칠 이어지는 종일 일정(이어진 막대 하나)
+    ev(9, [13, 30], [14, 30], '조교 면담', '500동', 'memo'),
+    { id: id(), title: '학술제 준비 주간', start: ymd(kst(fromKst(mon.y, mon.m, mon.d + todayWd + 1))), end: ymd(kst(fromKst(mon.y, mon.m, mon.d + todayWd + 4))), place: null, source: 'google', important: 0 },
   ];
   const alba = events.find((e) => e.title === '알바');
 
   return {
     user: { id: 0, email: 'example@example.com', name: '예시 사용자', dept: null, year: null, setup_done: false },
-    // 구글 캘린더 주소는 붙여 둔 것으로(위 'google' 일정 3개가 여기서 온 것)
-    feeds: [{ kind: 'etl', set: false }, { kind: 'google', set: true, hint: 'calendar.google.com/…예시', count: 3, error: null }, { kind: 'apple', set: false }, { kind: 'naver', set: false }],
+    // 구글 캘린더 주소는 붙여 둔 것으로(위 'google' 일정 4개가 여기서 온 것)
+    feeds: [{ kind: 'etl', set: false }, { kind: 'google', set: true, hint: 'calendar.google.com/…예시', count: 4, error: null }, { kind: 'apple', set: false }, { kind: 'naver', set: false }],
     events,
     // 마감은 오늘에서 며칠 뒤 — 어느 요일에 열어도 '마감 지남'으로 시작하지 않게
     tasks: [
