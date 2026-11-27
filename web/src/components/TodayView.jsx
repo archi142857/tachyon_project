@@ -3,7 +3,7 @@
 // 타임라인은 하루가 한눈에 보이게 그리고(낮은 칸이면 카드 안에서 굴며 처음엔 지금 시각을 보인다), 누르면 주간 달력으로 간다(onWeek).
 // 옅은 점선 칸은 빈 시간에 할 일을 넣어 본 '추천 시간'이다(slots.js). 저장하지 않는다.
 import { useLayoutEffect, useRef, useState } from 'react';
-import { isAllDay, kindOf, layoutDay } from '../layout.js';
+import { categoryOf, isAllDay, kindOf, layoutDay } from '../layout.js';
 import { dayEvents, daySlots, freeMinutes, hm } from '../slots.js';
 import { planLabel } from '../tasks.js';
 import { daysUntil, deadlineShort, dueAt, minuteOfDay } from '../time.js';
@@ -140,7 +140,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
               return (
                 <div
                   key={key}
-                  className={`ev ${kindOf(ev)}${to - from <= 60 ? ' short' : ''}${ev.important ? ' important' : ''}${sel === key ? ' sel' : ''}`}
+                  className={`ev ${kindOf(ev)} cat-${categoryOf(ev)}${to - from <= 60 ? ' short' : ''}${ev.important ? ' important' : ''}${sel === key ? ' sel' : ''}`}
                   style={{ ...box(from, to), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, '--c': tint(ev.title) }}
                   {...open(() => onEvent(ev))}
                 >
