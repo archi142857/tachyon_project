@@ -487,10 +487,26 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       loaded = Date.now();
       reloadRef.current();
     };
+    // 새 판이 올라갔으면 돌아올 때 화면을 새로 연다(5분에 한 번 확인) — 켜 둔 탭 · 앱은 새로 열 때까지 옛 화면 코드로 돌아서
+    // 고친 것이 안 닿았다(11-27 '실시간 반영'). 쓰던 글(글 칸에 든 것)이 있으면 그때는 건너뛴다. 첫 화면 HTML은 서비스 워커를 거치지 않는다(sw.js)
+    const mine = document.querySelector('script[src*="/assets/index-"]')?.getAttribute('src');
+    let lastBuild = Date.now();
+    const newBuild = () => {
+      if (!mine || Date.now() - lastBuild < 300000) return;
+      lastBuild = Date.now();
+      fetch('/', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.text() : ''))
+        .then((html) => {
+          const typing = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some((el) => el.value);
+          if (html.includes('/assets/index-') && !html.includes(mine) && !typing && !document.hidden) window.location.reload();
+        })
+        .catch(() => {});
+    };
     const back = () => {
       if (document.hidden) return;
       const t = Date.now();
       active = t;
+      newBuild();
       const readPhone = inApp() && !api.isExample() && t - lastPhone >= 5000; // focus · visibilitychange가 같이 와도 한 번
       const syncG = t - last >= 30000;
       if (!readPhone && !syncG) return;
