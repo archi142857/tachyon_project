@@ -5,7 +5,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hoursText } from '../density.js';
 import { categoryOf, dDay, endOf, isAllDay } from '../layout.js';
-import { WEEKDAYS, addDays, dateInput, dueAt, hhmm, kst, sameDay } from '../time.js';
+import { WEEKDAYS, addDays, dateInput, dayStart, dueAt, hhmm, kst, sameDay } from '../time.js';
 import { holidayOf } from '../holidays.js';
 import { tint } from '../themeName.js';
 
@@ -28,7 +28,11 @@ export function termLeft(now) {
 function timeOf(ev, d0, d1) {
   const s = Date.parse(ev.start);
   const e = endOf(ev);
-  if (isAllDay(ev) || (s < d0 && e > d1)) return { main: '종일' };
+  if (isAllDay(ev) || (s < d0 && e > d1)) {
+    // 여러 날이면 며칠째인지(11-28 달력 비교 8: 날마다 같은 '종일 학술제 준비 주간'이라 기간을 몰랐다)
+    const n = Math.round((dayStart(e - 1).getTime() - dayStart(s).getTime()) / 86400000) + 1;
+    return n > 1 ? { main: '종일', sub: `${Math.round((d0 - dayStart(s).getTime()) / 86400000) + 1}/${n}일` } : { main: '종일' };
+  }
   if (s < d0) return { main: `~${hhmm(e)}` };
   return { main: hhmm(s), sub: e <= d1 ? hhmm(e) : '다음 날' };
 }

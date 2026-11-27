@@ -4,7 +4,8 @@
 import { useEffect, useState } from 'react';
 import * as api from '../api.js';
 import { minutesLabel } from '../tasks.js';
-import { deadlineLabel, hhmm } from '../time.js';
+import { endOf, isAllDay } from '../layout.js';
+import { addDays, dayStart, deadlineLabel, hhmm } from '../time.js';
 import Sheet from './Sheet.jsx';
 
 const ASK = [
@@ -13,7 +14,7 @@ const ASK = [
   [120, '2시간'],
 ];
 
-export default function InboxSheet({ tasks, warning, onClose, onTask, onSnooze, onChanged }) {
+export default function InboxSheet({ tasks, events = [], now = new Date(), warning, onClose, onTask, onEvent, onSnooze, onChanged }) {
   const [card, setCard] = useState(undefined); // undefined = 받는 중, null = 없음(예시 · 실패)
   const [asked, setAsked] = useState(null); // 답한 질문의 할 일 id
   const [saving, setSaving] = useState(false);
@@ -49,7 +50,10 @@ export default function InboxSheet({ tasks, warning, onClose, onTask, onSnooze, 
     const cur = inList(t);
     return cur ? [{ ...cur, memo: t.memo }] : [];
   });
-  const first = (b.events ?? []).find((e) => e.start?.length > 10);
+  // 오늘 일정(11-28 첫사용자 2: 브리핑에 오늘 알바 11:00–15:00이 없었다). 밤에 만든 카드가 아니라 지금 받아 둔 일정에서
+  const d0 = dayStart(now).getTime();
+  const d1 = addDays(dayStart(now), 1).getTime();
+  const todays = events.filter((e) => Date.parse(e.start) < d1 && endOf(e) > d0).sort((x, y) => Date.parse(x.start) - Date.parse(y.start));
   const question = asked == null ? tasks.find((t) => t.minutes == null) : null;
 
   async function answer(task, minutes) {
@@ -68,12 +72,21 @@ export default function InboxSheet({ tasks, warning, onClose, onTask, onSnooze, 
 
   return (
     <Sheet title="오늘 브리핑" onClose={onClose} front>
-      {first && (
-        <p className="inbox-line num">
-          첫 일정 {hhmm(first.start)} {first.title}
-          {first.place ? ` · ${first.place}` : ''}
-        </p>
-      )}
+      <h3 className="group-title">오늘 일정</h3>
+      {todays.length === 0 && <p className="empty">오늘은 일정이 없어요</p>}
+      <div className="menu-list">
+        {todays.slice(0, 6).map((e) => (
+          <button key={e.id} type="button" onClick={() => onEvent?.(e)}>
+            <span className="menu-name">
+              {e.title}
+              <span className="inbox-sub num">
+                {isAllDay(e) ? '하루 종일' : `${hhmm(e.start)}~${hhmm(endOf(e))}`}
+                {e.place ? ` · ${e.place}` : ''}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
       {b.warning && (
         <p className="inbox-warn" role="note">
           {b.warning}
@@ -85,10 +98,12 @@ export default function InboxSheet({ tasks, warning, onClose, onTask, onSnooze, 
       <div className="menu-list">
         {top3.map((t) => (
           <button key={t.id} type="button" onClick={() => onTask(t)}>
-            {t.title}
-            <span className="inbox-sub num">
-              {deadlineLabel(t.due)}
-              {t.minutes ? ` · ${minutesLabel(t.minutes)}` : ''}
+            <span className="menu-name">
+              {t.title}
+              <span className="inbox-sub num">
+                {deadlineLabel(t.due)}
+                {t.minutes ? ` · ${minutesLabel(t.minutes)}` : ''}
+              </span>
             </span>
           </button>
         ))}

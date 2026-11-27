@@ -6,7 +6,7 @@ import { applyExampleTidy, examplePopup, exampleTidy, makeExample } from './exam
 import { ME, groupDetail, groupFree, makeTogether, meetView, summary } from './togetherExample.js';
 import { CROWDED, dueThisWeek, topThree } from './tasks.js';
 import { clearTaskLocal, forgetTask, keepInMemory } from './taskLocal.js';
-import { addDays, dayStartKst, endOrHour, isDateOnly, toKstIso, weekStart } from './time.js';
+import { addDays, dayStartKst, endOrHour, isDateOnly, repeatEnd, toKstIso, weekStart, weeksLater } from './time.js';
 
 // 웹은 같은 주소(/api/...)로 부른다. 안드로이드 앱도 배포된 사이트를 그대로 띄워(app/capacitor.config.json server.url) 같은 주소다.
 // 다른 주소에서 화면을 띄울 때만 VITE_API_BASE에 서버 주소를 넣는다.
@@ -378,9 +378,13 @@ export function updateEvent(id, fields) {
 // 달력 빈 칸을 눌러 바로 넣기(11-14): { title, start, end?, place? } → { event }. 끝이 없으면 서버가 1시간
 export function createEvent(fields) {
   if (ex) {
-    const event = { id: Date.now(), place: null, end: null, ...fields, source: 'memo', important: 0 };
-    ex.events.push(event);
-    return reply({ event });
+    // repeat: true = 학기 끝까지 매주(서버 7_items.js createEvent와 같게)
+    const { repeat, ...f } = fields;
+    const until = repeat === true ? repeatEnd(f.start.slice(0, 10)) : f.start.slice(0, 10);
+    const made = [];
+    for (let k = 0; k === 0 || weeksLater(f.start, k).slice(0, 10) <= until; k++) made.push({ id: Date.now() + k, place: null, end: null, ...f, start: weeksLater(f.start, k), end: weeksLater(f.end ?? null, k), source: 'memo', important: 0 });
+    ex.events.push(...made);
+    return reply({ event: made[0], ...(made.length > 1 ? { repeat: made.length, ids: made.map((e) => e.id) } : {}) });
   }
   return call('POST', '/api/events', fields);
 }

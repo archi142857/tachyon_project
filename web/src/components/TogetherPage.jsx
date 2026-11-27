@@ -49,7 +49,7 @@ function TwoStep({ label, sure, onGo, name, className = 'btn-text danger' }) {
   }
   const text = armed ? sure : label;
   return (
-    <button type="button" className={className} disabled={busy} aria-label={name ? `${text}: ${name}` : undefined} onClick={click} onBlur={() => setArmed(false)} onKeyDown={(e) => e.repeat && e.preventDefault()}>
+    <button type="button" className={armed && !className.includes('danger') ? `${className} danger` : className} disabled={busy} aria-label={name ? `${text}: ${name}` : undefined} onClick={click} onBlur={() => setArmed(false)} onKeyDown={(e) => e.repeat && e.preventDefault()}>
       {text}
     </button>
   );
@@ -317,7 +317,8 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
           <span className="tag num">{data.friends.length}</span>
           <span className="grow" />
           {/* 링크는 여러 사람이 쓸 수 있어, 보이는 동안은 새로 만들지 않는다(초대 한도 20개) */}
-          <button type="button" className="btn-text" disabled={busy || friendLink !== null} onClick={() => once(api.inviteFriend, setFriendLink)}>
+          {/* 친구가 없으면 초대가 첫 할 일이라 테두리 단추로(11-28 첫사용자 2: 작은 글자라 못 봤다) */}
+          <button type="button" className={data.friends.length ? 'btn-text' : 'btn-line t-invite'} disabled={busy || friendLink !== null} onClick={() => once(api.inviteFriend, setFriendLink)}>
             친구 초대
           </button>
         </div>
@@ -329,7 +330,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
               <button type="button" className="btn-line t-pair" disabled={busy} aria-label={`${f.name}님과 둘이 시간 맞추기`} onClick={() => meetWith(f)}>
                 시간 맞추기
               </button>
-              <TwoStep label="끊기" sure="한 번 더 누르면 끊어요" name={f.name} className="btn-text quiet danger" onGo={() => unfriend(f.id)} />
+              <TwoStep label="끊기" sure="한 번 더 누르면 끊어요" name={f.name} className="btn-text quiet" onGo={() => unfriend(f.id)} />
             </li>
           ))}
         </ul>

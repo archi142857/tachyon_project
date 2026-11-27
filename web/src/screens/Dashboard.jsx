@@ -1214,11 +1214,12 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
 
   // 달력 빈 칸 → 일정 넣기 창 → 저장(11-14). 메모를 거치지 않는다
   async function addEvent(fields) {
-    const { event } = await api.createEvent(fields);
+    const { event, repeat, ids = [event?.id] } = await api.createEvent(fields);
     setSheet(null);
     loadEvents();
     tick();
-    setSnack({ text: `‘${event.title}’ 넣었어요`, actionLabel: '되돌리기', onAction: () => api.deleteEvent(event.id).then(() => forgetEvent(event.id), undoFailed(loadEvents)) });
+    // 매주 반복이면 넣은 줄을 다 되돌린다
+    setSnack({ text: repeat ? `‘${event.title}’ 매주 ${repeat}번 넣었어요` : `‘${event.title}’ 넣었어요`, actionLabel: '되돌리기', onAction: () => Promise.all(ids.map((id) => api.deleteEvent(id))).then(() => ids.forEach(forgetEvent), undoFailed(loadEvents)) });
   }
 
   // 일정 끌어 옮기기 · 길이 바꾸기(11-14): 바로 옮겨 보이고, 실패하면 되돌린다. '되돌리기'는 옛 시각으로 다시 보낸다
@@ -1894,9 +1895,12 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       {sheet === 'inbox' && (
         <InboxSheet
           tasks={todayTasks}
+          events={allEvents}
+          now={now}
           warning={rank.warning}
           onClose={() => setSheet(null)}
           onTask={(task) => setSheet({ act: task })}
+          onEvent={(event) => setSheet({ event })}
           onSnooze={snooze}
           onChanged={loadRank}
         />

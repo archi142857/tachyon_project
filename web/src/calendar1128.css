@@ -198,3 +198,12 @@ html .month-grid .mcell .mhol { display: block; max-width: 100%; overflow: hidde
 .form-grid .field.check-row { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; } .form-grid .field.check-row input { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; } /* 일정 창 '하루 종일'(EventForm, 11-28) */
 .form-row.two.dates { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); } /* 종일: 날짜 칸 둘이 폰 폭에 안 들어가면 위아래로(11-28 캡처 — 끝 날짜가 창 밖으로 나갔다) */
 .remind-row .remind-on input { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; } /* 알림 체크도 '하루 종일' · '중요'와 같은 크기 */
+.popup-rows .guess-end { padding: 0 2px; border-bottom: 1.5px dashed var(--text3); } /* 끝 시각만 채워 본 값일 때(MemoPopup, 11-28) */
+/* 같이 쪽(11-28 첫사용자 2): 그룹 · 친구 상자는 내용만큼(빈 상자가 화면 절반이던 것), 끊기는 회색(한 번 누르면 빨강), 친구 없을 때 초대는 테두리 단추 */
+.together-side { grid-template-rows: auto minmax(0, auto) minmax(0, auto); align-content: start; }
+.tasks-head .btn-line.t-invite { height: 34px; padding: 0 12px; font-size: 14px; }
+.check-sub { font-size: 13px; color: var(--text3); } /* 체크 줄 옆 작은 풀이(일정 넣기 '매주 반복', 11-28) */
+/* 폰 7일(11-28 달력 비교 5): 좁은 마감 칩은 시각을 빼서 '18:00'이 한 글자씩 세로로 쪼개져 칩이 119 px로 늘던 것을 막고(시각은 title · 누르면 창),
+   겹쳐 폭 26 px 아래가 된 일정은 글자를 가린 색 막대로(두 글자가 세로로 쪼개져 읽을 수 없었다 — 이름은 화면 읽기 · 누르면 창에 그대로) */
+@container (max-width: 90px) { html .cal.wk .cal-top .chip.deadline .dl-m b { display: none; } }
+@container (max-width: 26px) { html .cal.wk .cal-grid .ev :is(.ev-t, .ev-m) { color: transparent !important; } } /* 테마마다 글자색 규칙이 더 세다 — 이 한 경우만 이긴다 */

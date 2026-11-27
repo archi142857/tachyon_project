@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { fromFeed, gcalKnown } from '../api.js';
 import { isAllDay } from '../layout.js';
-import { WEEKDAYS, dateInput, endOrHour, hhmm, isDateOnly, isoFromInputs, kst, popupTime, timeInput } from '../time.js';
+import { WEEKDAYS, dateInput, endOrHour, hhmm, isDateOnly, isoFromInputs, kst, popupTime, repeatEnd, timeInput } from '../time.js';
 import EventForm, { eventToForm, formToEvent } from './EventForm.jsx';
 import RemindRow from './RemindRow.jsx';
 import RouteInfo from './RouteInfo.jsx';
@@ -70,7 +70,9 @@ export function EventEditSheet({ event, leg, campus, events, onSave, onDelete, o
   const { busy, error, run } = useRun();
   const ready = form.title.trim() && form.date;
 
-  const save = () => !busy && ready && run('save', () => onSave(feed && !dirty ? { important, remind } : { ...formToEvent(form), important, remind }));
+  const [weekly, setWeekly] = useState(false); // 새 일정만: 학기 끝까지 매주(11-28 달력 비교 11)
+  const until = form.date ? repeatEnd(form.date) : null;
+  const save = () => !busy && ready && run('save', () => onSave(feed && !dirty ? { important, remind } : { ...formToEvent(form), important, remind, ...(weekly && !event.id ? { repeat: true } : {}) }));
 
   return (
     <Sheet title={event.id ? '일정 고치기' : '일정 넣기'} onClose={onClose} onEnter={save} front>{/* id 없음 = 달력 빈 칸에서 새로(11-14) */}
@@ -86,6 +88,15 @@ export function EventEditSheet({ event, leg, campus, events, onSave, onDelete, o
       {!!event.edited && <p className="hint">캘린더에서 온 일정을 여기서 고친 거예요. 삭제하면 원래 일정이 다시 보여요.</p>}
       {event.id && <RouteInfo event={event} leg={leg} campus={campus} events={events} />}
       {event.id && <ImportantToggle value={important} onChange={setImportant} />}
+      {!event.id && (
+        <label className="field" style={CHECK_ROW}>
+          <input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} style={CHECK_BOX} />
+          <span>
+            매주 반복
+            {weekly && until && <small className="check-sub num"> · {Number(until.slice(5, 7))}월 {Number(until.slice(8))}일까지 같은 요일 · 시각으로</small>}
+          </span>
+        </label>
+      )}
       <RemindRow value={remind} onChange={setRemind} allDay={!form.start} />
       {error && (
         <p className="error" role="alert">

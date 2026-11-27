@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dateInput, dayIndex, dayLabel, dayStart, dayStartKst, daysUntil, deadlineLabel, deadlineShort, fromKst, hhmm, isDateOnly, isoFromInputs, kst, minuteOfDay, monthGrid, plusHourText, popupTime, sameDay, shiftMonth, timeInput, toKstIso, weekStart, weekTitle } from './time.js';
+import { addDays, dateInput, dayIndex, dayLabel, dayStart, dayStartKst, daysUntil, deadlineLabel, deadlineShort, fromKst, hhmm, isDateOnly, isoFromInputs, kst, minuteOfDay, monthGrid, plusHourText, popupTime, repeatEnd, sameDay, shiftMonth, timeInput, toKstIso, weekStart, weekTitle, weeksLater } from './time.js';
 
 // 예시 시각: 2026-11-09(월) 16:55 한국 시간
 const now = fromKst(2026, 11, 9, 16, 55);
@@ -116,5 +116,17 @@ describe('월 달력', () => {
     expect(kst(grid[0])).toMatchObject({ m: 10, d: 26, wd: 0 }); // 2026-11-01은 일요일
     expect(shiftMonth({ y: 2026, m: 12 }, 1)).toEqual({ y: 2027, m: 1 });
     expect(shiftMonth({ y: 2026, m: 1 }, -1)).toEqual({ y: 2025, m: 12 });
+  });
+});
+
+describe('매주 반복(11-28 일정 넣기)', () => {
+  it('끝 = 종강(2학기 12/14 · 1학기 6/15), 종강 뒤 · 방학이면 6주 뒤. 서버 repeatUntil과 같다', () => {
+    expect(repeatEnd('2026-11-25')).toBe('2026-12-14');
+    expect(repeatEnd('2026-04-01')).toBe('2026-06-15');
+    expect(repeatEnd('2026-12-20')).toBe('2027-01-31');
+    expect(repeatEnd('2027-01-10')).toBe('2027-02-21');
+    expect(weeksLater('2026-11-25T19:00:00+09:00', 2)).toBe('2026-12-09T19:00:00+09:00');
+    expect(weeksLater('2026-12-30', 1)).toBe('2027-01-06');
+    expect(weeksLater(null, 1)).toBe(null);
   });
 });

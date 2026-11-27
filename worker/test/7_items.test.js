@@ -261,6 +261,24 @@ test('달력 빈 칸에서 바로 넣기(POST /api/events): 끝이 없으면 1�
   assert.equal((await call(env, null, '/api/events', { method: 'POST', body: { title: '예시', start: '2026-11-18T09:00:00+09:00' } })).status, 401);
 });
 
+test('일정 넣기 매주 반복(POST /api/events repeat: true): 학기 끝(12/14)까지 같은 요일 · 시각, 종일도, 반복 아니면 한 줄', async () => {
+  const { env, cookieA } = await setup();
+  const r = await read(await call(env, cookieA, '/api/events', { method: 'POST', body: { title: '예시 스터디', start: '2026-11-25T19:00:00+09:00', end: '2026-11-25T21:00:00+09:00', repeat: true } }));
+  assert.equal(r.status, 201);
+  assert.equal(r.data.repeat, 3); // 11/25 · 12/2 · 12/9 (12/16은 종강 12/14 뒤)
+  assert.equal(r.data.ids.length, 3);
+  const all = await read(await call(env, cookieA, '/api/events?from=2026-11-20&to=2026-12-20'));
+  assert.deepEqual(all.data.events.filter((e) => e.title === '예시 스터디').map((e) => [e.start, e.end]), [
+    ['2026-11-25T19:00:00+09:00', '2026-11-25T21:00:00+09:00'],
+    ['2026-12-02T19:00:00+09:00', '2026-12-02T21:00:00+09:00'],
+    ['2026-12-09T19:00:00+09:00', '2026-12-09T21:00:00+09:00'],
+  ]);
+  const day = await read(await call(env, cookieA, '/api/events', { method: 'POST', body: { title: '예시 종일', start: '2026-12-01', end: '2026-12-02', repeat: true } }));
+  assert.deepEqual([day.data.repeat, day.data.event.start], [2, '2026-12-01']); // 12/1 · 12/8
+  const one = await read(await call(env, cookieA, '/api/events', { method: 'POST', body: { title: '예시 한 번', start: '2026-11-25T09:00:00+09:00', repeat: 'yes' } }));
+  assert.equal(one.data.repeat, undefined); // true만 반복
+});
+
 test('할 일 바로 넣기(POST /api/tasks): 넣은 줄 · item_add 기록, 모양이 틀리면 400, 로그인 필요', async () => {
   const { env, a, cookieA } = await setup();
   const ok = await read(await call(env, cookieA, '/api/tasks', { method: 'POST', body: { title: ' 예시  과제 ', due: '2026-11-20T23:59:00+09:00', minutes: 30 } }));

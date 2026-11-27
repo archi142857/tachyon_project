@@ -112,6 +112,15 @@ export function dateInput(dateOrIso) {
   return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
 }
 
+// 매주 반복의 끝(서버 3_memo_popup.js repeatUntil과 같은 규칙): 2학기 12/14 · 1학기 6/15(종강), 그 밖이거나 종강이 지났으면 6주 뒤
+export function repeatEnd(ymd) {
+  const [y, m] = ymd.split('-').map(Number);
+  const end = m >= 8 && m <= 12 ? `${y}-12-14` : m >= 2 && m <= 6 ? `${y}-06-15` : null;
+  return end && end >= ymd ? end : dateInput(addDays(dayStartKst(ymd), 42));
+}
+// 날짜 · 시각 글의 날짜만 7k일 뒤로('2026-11-25T19:00:00+09:00' → '2026-12-02T19:00:00+09:00', 종일 '2026-11-25'도)
+export const weeksLater = (iso, k) => iso && dateInput(addDays(dayStartKst(iso.slice(0, 10)), 7 * k)) + iso.slice(10);
+
 export function timeInput(dateOrIso) {
   const p = kst(dateOrIso);
   return `${String(p.h).padStart(2, '0')}:${String(p.min).padStart(2, '0')}`;

@@ -27,13 +27,15 @@ function dayText(ymd) {
 }
 
 // 모르는 날짜 · 시각의 '?'는 이름 · 장소처럼 흐리게(show)
-function timeText(p) {
+// endGuess = 끝 시각만 채워 본 값이면 그 부분에만 점선(11-28 첫사용자 2: 내가 적은 날짜 · 시각까지 '추천'이 붙어 앱이 바꾼 줄 알았다)
+function timeText(p, endGuess = false) {
   if (p.date === '?' || !p.date) return show('?');
   if (p.time === '?' || !p.time) return <>{dayText(p.date)} {show('?')}</>;
   // 끝을 모르면 1시간(11-13, 저장할 때도 서버가 +1시간). 끝 날짜가 다르면 그 날짜도(11-15 밤을 넘는 일정)
-  const end = p.end_time === '?' || !p.end_time ? plusHourText(p.time, true) || '?' : p.end_time;
-  if (!p.end_date || p.end_date <= p.date) return `${dayText(p.date)} ${p.time} ~ ${end}`;
-  return `${dayText(p.date)} ${p.time} ~ ${dayText(p.end_date)} ${end}`;
+  const end0 = p.end_time === '?' || !p.end_time ? plusHourText(p.time, true) || '?' : p.end_time;
+  const end = endGuess ? <span className="guess-end">{end0}</span> : end0;
+  if (!p.end_date || p.end_date <= p.date) return <>{dayText(p.date)} {p.time} ~ {end}</>;
+  return <>{dayText(p.date)} {p.time} ~ {dayText(p.end_date)} {end}</>;
 }
 
 // 옮길 일정의 옛 날짜: "11월 11일 (수) 09:30"
@@ -221,6 +223,8 @@ function EventPopup({ popup, busy, error, onSave, onCancel, onEditing, source })
   const plus = (f) => ({ ...(withPrep ? { ...f, prep } : f), remind });
   const formReady = form.title.trim() && form.date;
   const guess = new Set(Array.isArray(popup.guessed) ? popup.guessed : []);
+  const whenGuess = guess.has('date') || guess.has('time');
+  const endOnly = !whenGuess && guess.has('end_time');
   const fields = ({ title, date, time, end_time, end_date, place }) => ({ title, date, time, end_time, end_date, place });
 
   return (
@@ -235,11 +239,16 @@ function EventPopup({ popup, busy, error, onSave, onCancel, onEditing, source })
             <dt>이름</dt>
             <dd>{show(popup.title)}</dd>
             <dt>시간</dt>
-            <dd className={guess.has('date') || guess.has('time') || guess.has('end_time') ? 'num guess' : 'num'}>{timeText(popup)}</dd>
-            <dt>장소</dt>
-            <dd className={guess.has('place') ? 'guess' : undefined}>{show(popup.place)}</dd>
+            <dd className={whenGuess ? 'num guess' : 'num'}>{timeText(popup, endOnly)}</dd>
+            {/* 모르는 장소는 줄째 뺀다(11-28 첫사용자 2: 맨 '?'가 오류처럼 보였다). 넣고 싶으면 '고치기' */}
+            {popup.place && popup.place !== '?' && (
+              <>
+                <dt>장소</dt>
+                <dd className={guess.has('place') ? 'guess' : undefined}>{popup.place}</dd>
+              </>
+            )}
           </dl>
-          {guess.size > 0 && !popup.free && !popup.from && <p className="hint" style={{ marginTop: 6 }}>점선 칸은 메모에 없어서 채워 본 값이에요. 다르면 ‘고치기’를 눌러 주세요.</p>}
+          {guess.size > 0 && !popup.free && !popup.from && <p className="hint" style={{ marginTop: 6 }}>{endOnly && guess.size === 1 ? '점선은 메모에 없어서 채워 본 끝 시각이에요.' : '점선 칸은 메모에 없어서 채워 본 값이에요.'} 다르면 ‘고치기’를 눌러 주세요.</p>}
           {popup.time === '?' && popup.date !== '?' && <p className="hint" style={{ marginTop: 6 }}>시각을 모르면 하루 종일 일정으로 넣어요.</p>}
           {popup.free && <p className="hint" style={{ marginTop: 6 }}>{popup.usual ? `보통 ${popup.free}에 하는 일이라 ${popup.free}의` : `‘${popup.free}’에서`} 빈 시간으로 골랐어요. 바꾸려면 ‘고치기’를 눌러 주세요.</p>}
           {popup.together && <p className="hint" style={{ marginTop: 6 }}>‘{popup.together}’ 다 같이 빈 시간이에요. 내 달력에만 넣으니 멤버에게는 따로 알려 주세요.</p>}

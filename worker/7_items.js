@@ -35,6 +35,7 @@ import { json, fail, readJson } from './lib/http.js';
 import { kstDate, kstIso, DAY_MS } from './lib/time.js';
 import { logStatement } from './lib/log.js';
 import { isLinked } from './12_gcal.js';
+import { addDays, repeatUntil } from './3_memo_popup.js';
 import { mergeTwins, twinGroups, visibleFilter } from './lib/twins.js';
 
 const FEED_SOURCES = new Set(['etl', 'google', 'apple', 'naver', 'device']);
@@ -236,11 +237,18 @@ async function createEvent(request, env, user) {
     if (err instanceof BadValue) return fail(400, err.message);
     throw err;
   }
-  const [res] = await env.DB.batch([
-    env.DB.prepare(`INSERT INTO events (user_id, title, start, "end", place, source, remind) VALUES (?, ?, ?, ?, ?, 'memo', ?) RETURNING ${EVENT_COLUMNS}`).bind(user.id, e.title, e.start, e.end, e.place, e.remind),
-    logStatement(env, user.id, 'item_add', { table: 'events' }),
+  // 매주 되풀이(11-28 달력 비교 11 — 구글 창엔 반복이 있다): repeat: true면 다음 주부터 학기 끝(메모 저장과 같은 repeatUntil)까지 같은 요일 · 시각으로 한 줄씩 더
+  // ponytail: 주마다 따로 줄(메모 저장과 같음) — 묶음 고치기 · 지우기는 하나씩. 화면 '되돌리기'는 ids를 다 지운다
+  const day0 = e.start.slice(0, 10);
+  const weeks = [0];
+  if (body.repeat === true) for (let k = 1, until = repeatUntil(day0); addDays(day0, 7 * k) <= until; k++) weeks.push(k);
+  const at = (iso, k) => iso && addDays(iso.slice(0, 10), 7 * k) + iso.slice(10);
+  const rows = await env.DB.batch([
+    ...weeks.map((k) => env.DB.prepare(`INSERT INTO events (user_id, title, start, "end", place, source, remind) VALUES (?, ?, ?, ?, ?, 'memo', ?) RETURNING ${EVENT_COLUMNS}`).bind(user.id, e.title, at(e.start, k), at(e.end, k), e.place, e.remind)),
+    logStatement(env, user.id, 'item_add', { table: 'events', ...(weeks.length > 1 ? { weekly: weeks.length } : {}) }),
   ]);
-  return json({ ok: true, event: res.results[0] }, 201);
+  const made = rows.slice(0, weeks.length).map((r) => r.results[0]);
+  return json({ ok: true, event: made[0], ...(made.length > 1 ? { repeat: made.length, ids: made.map((x) => x.id) } : {}) }, 201);
 }
 
 /** 캘린더에서 온 일정을 고침: 고친 값으로 사본을 넣고 원본은 가린다(가린 원본은 patchItem이 409로 막고 사본을 고치게 한다). e = 원본 줄에 고친 값을 덮은 것 */
