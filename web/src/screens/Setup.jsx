@@ -25,6 +25,9 @@ import EtlSheet, { oneTouchKind } from '../components/EtlSheet.jsx';
 import { onEtlLinked } from '../etlToken.js';
 import { GoogleSync } from '../components/CalendarSheet.jsx';
 import Sheet from '../components/Sheet.jsx';
+import { Pick } from '../components/MeSheet.jsx';
+import { WAKES, readPrefs, savePrefs } from '../prefs.js';
+import { setWake } from '../slots.js';
 import { FEEDS, detectFeed, entryOf, entryYears, feedResult, gradeOf, normalizeIcs, resultLine, unsavedErrors } from '../setup.js';
 
 const EMPTY = { etl: '', google: '', apple: '' };
@@ -37,6 +40,13 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   const [gcalTurn, setGcalTurn] = useState(0); // 앱에서 구글 연결을 마치고 돌아올 때마다 하나씩 — 구글 칸(GoogleSync)을 새로 그려 연결 상태를 다시 읽게
   const [step, setStep] = useState(again ? 'all' : gcal ? 'feeds' : 'me'); // 처음: 'me'(학과·학번) → 'feeds'(캘린더). 다시 열면 'all'
   const [profileSaved, setProfileSaved] = useState(false);
+  // 일어나는 시각(하루 고리의 잠 구간 · 추천 시간이 시작하는 때). 11-28: 길잡이 뒤 따로 뜨던 '처음 설정' 창 대신 여기서 한 번 묻는다
+  const [wake, setWakeH] = useState(() => readPrefs().wake);
+  const pickWake = (h) => {
+    setWakeH(h);
+    savePrefs({ ...readPrefs(), wake: h });
+    setWake(h);
+  };
   const [urls, setUrls] = useState(EMPTY);
   const [feeds, setFeeds] = useState(null); // 연결 상태(GET /api/feeds). null = 받기 전 · 못 받음 → 칸 대신 한 줄
   const [feedsError, setFeedsError] = useState(null);
@@ -368,7 +378,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   const profileCard = (
     <section className="card" aria-labelledby="setup-me">
       <h2 id="setup-me" tabIndex={-1}>학과와 학번</h2>
-      {step === 'me' && <p className="setup-intro">학과와 학번을 골라 주세요. 나중에 ☰ 메뉴 → 연결 → 캘린더와 학과에서 바꿀 수 있어요.</p>}
+      {step === 'me' && <p className="setup-intro">학과 · 학년에 맞는 비교과 활동과 행사를 골라 보여 줘요. 나중에 ☰ 메뉴 → 연결 → 캘린더 연결 · 학과에서 바꿀 수 있어요.</p>}
       <div className="field">
         <span>학과</span>
         <DeptPicker value={dept} onChange={setDept} invalid={Boolean(errors.profile) && !dept.trim()} describedBy={errors.profile ? 'setup-profile-err' : undefined} />
@@ -395,8 +405,11 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
           {errors.profile}
         </p>
       )}
+      {step === 'me' && <Pick label="몇 시에 일어나요? (그 전은 잠으로 보고 할 일을 넣지 않아요)" items={WAKES.map((h) => [h, `${h}시`])} value={wake} onChange={pickWake} />}
     </section>
   );
+  // 첫 설정 몇 장째인지(11-28 첫사용자 시험: "몇 장 남았는지 표시가 없다")
+  const stepLine = again ? null : <p className="setup-step num">첫 설정 {step === 'me' ? 1 : 2} / 2</p>;
 
   // 의견 보내기(대시보드 메뉴와 같은 창): 첫 설정에서 막혀도 알릴 수 있게
   const feedbackPart = (
@@ -426,7 +439,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
     return (
       <>
         <TopBar example={example} />
-        <main className="setup">
+        <main className="setup first">
           {!example && user.email && (
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0 8px' }}>
               <p className="hint">{user.email}로 로그인했어요</p>
@@ -440,8 +453,10 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
               {errors.account}
             </p>
           )}
+          {stepLine}
           {profileCard}
           {errors.form && <p className="error" role="alert">{errors.form}</p>}
+          {feedbackPart}
           <div className="actions">
             <button
               type="button"
@@ -458,7 +473,6 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
               {busy === 'me' ? '저장하는 중' : '다음'}
             </button>
           </div>
-          {feedbackPart}
         </main>
       </>
     );
@@ -466,7 +480,8 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   return (
     <>
       <TopBar example={example} />
-      <main className="setup">
+      <main className={again ? 'setup' : 'setup first'}>
+        {stepLine}
         {step === 'all' && profileCard}
 
         <section className="card" aria-labelledby="setup-feeds">
@@ -492,7 +507,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
                 {feedOf('apple')?.set ? '관리' : '연결'}
               </button>
             </CalRow>
-            <CalRow name="네이버 캘린더" sub={lines.naver?.text || '네이버에서 만든 비밀번호 하나로'} subError={lines.naver?.ok === false} state={rowState('naver')}>
+            <CalRow name="네이버 캘린더" sub={lines.naver?.text || '네이버 아이디 + 앱 비밀번호로(만드는 법은 연결을 누르면 나와요)'} subError={lines.naver?.ok === false} state={rowState('naver')}>
               {/* 11-23 02:28 사람 "어려워 … 어떻게든 더 쉽고 자동으로": 연결 전이면 그림 + 단추 하나 창, 연결됐으면 아래 직접 연결의 네이버 칸(바꾸기 · 끊기) */}
               <button type="button" className="btn-line" disabled={busy !== null} onClick={() => (feedOf('naver')?.set ? openDirect('naver') : setNaverOpen(true))}>
                 {feedOf('naver')?.set ? '관리' : '연결'}
@@ -519,11 +534,6 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
             }}>
             <summary>주소나 아이디로 직접 연결</summary>
             <div className="cal-more-body">
-          {!showAll && (
-            <button type="button" className="btn-text quiet" style={{ justifySelf: 'start' }} onClick={() => setMore('all')}>
-              다른 캘린더도 주소로 연결
-            </button>
-          )}
           {showAll && (
           <button type="button" className="btn-line" disabled={busy !== null} onClick={paste} aria-describedby="feeds-paste-how">
             {busy === 'paste' ? '연결하는 중' : '복사한 주소 붙여넣기'}
@@ -621,6 +631,12 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
                   aria-describedby={[howOpen[feed.key] && `feed-${feed.key}-how`, errors[feed.key] && `feed-${feed.key}-err`].filter(Boolean).join(' ') || undefined}
                   aria-invalid={errors[feed.key] ? 'true' : undefined}
                 />
+                {/* 붙인 바로 밑에 누를 단추(11-28 첫사용자: 붙인 뒤 무엇을 눌러야 할지 몰랐다 — 아래 '저장'은 화면 끝에 있다) */}
+                {urls[feed.key].trim() && (
+                  <button type="button" className="btn" style={{ justifySelf: 'start' }} disabled={busy !== null} onClick={save}>
+                    {busy === 'save' ? '연결하는 중' : '연결'}
+                  </button>
+                )}
                 <div className="how-panel" id={`feed-${feed.key}-how`} hidden={!howOpen[feed.key]}>
                   <ol>
                     {feed.steps.map((text) => (
@@ -669,11 +685,18 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
             </button>
           )}
           <p className="feeds-note">이 주소를 아는 사람은 누구나 그 일정을 볼 수 있어요. 다른 사람에게 보여 주지 마세요.</p>
+          {/* 애플 · 네이버 줄에서 열면 그 칸만 보인다. 다른 캘린더는 그 칸 아래에서(11-28 첫사용자: 위에 있으면 무엇이 애플용인지 헷갈린다) */}
+          {!showAll && (
+            <button type="button" className="btn-text quiet" style={{ justifySelf: 'start' }} onClick={() => setMore('all')}>
+              다른 캘린더도 주소로 연결
+            </button>
+          )}
             </div>
           </details>
         </section>
 
         {errors.form && <p className="error" role="alert">{errors.form}</p>}
+        {!again && feedbackPart}
         <div className="actions">
           {step === 'feeds' && (
             <button
@@ -698,7 +721,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
             {primary.label}
           </button>
         </div>
-        {feedbackPart}
+        {again && feedbackPart}
         {again && onDeleted && (
           <section className="card" aria-labelledby="delete-account">
             <DeleteAccount example={example} heading onDeleted={onDeleted} />

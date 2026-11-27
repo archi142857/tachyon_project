@@ -86,7 +86,7 @@ export function planText(items, plan, when) {
   const busy = plan ? [...dayEvents(plan.events, day), ...(today ? Object.values(fixed) : [])] : [];
   const span = when && when.from != null ? [when.from, when.to] : undefined;
   const slots = plan ? daySlots([...shown, ...items.map((t) => ({ minutes: t.minutes, ready: 1, window: span }))], busy, today ? minuteOfDay(plan.now) : 0).slice(shown.length) : [];
-  const name = when && !today ? `${planLabel({ date: when.date }, plan?.now)} ` : '';
+  const name = today ? '오늘 ' : `${planLabel({ date: when.date }, plan?.now)} `; // 11-28 첫사용자: '추천 9:50~10:20'이 오늘인지 마감날인지 몰랐다
   return items.map((t, i) => {
     const time = t.minutes ? `예상 ${minutesLabel(t.minutes).replace('약 ', '')}` : '예상 시간 ?';
     if (!plan || !t.minutes) return when ? `${time} · ${planLabel(when, plan?.now)}에` : time;
@@ -208,7 +208,7 @@ function EventPopup({ popup, busy, error, onSave, onCancel, onEditing, source })
 
   return (
     <div ref={box} className={lifted ? 'popup front lifted' : 'popup front'} onFocus={onFocus} role="dialog" aria-modal="true" aria-labelledby="memo-popup-title">
-      <p className="popup-title" id="memo-popup-title">{editing ? '고쳐서 저장' : '이대로 저장할까요?'}</p>
+      <p className="popup-title" id="memo-popup-title">{editing ? '고쳐서 일정으로' : '일정으로 넣을까요?'}</p>
       <Source source={source} />
       {editing ? (
         <EventForm form={form} onChange={setForm} idPrefix="popup" />
@@ -267,7 +267,7 @@ function EventPopup({ popup, busy, error, onSave, onCancel, onEditing, source })
           disabled={busy || (editing && !formReady)}
           onClick={() => onSave(plus(editing ? formToPopup(form) : fields(popup)), changeId, weekly)}
         >
-          저장
+          넣기
         </button>
         {!editing && (
           <button type="button" className="btn-text" disabled={busy} onClick={() => setEditing(true)}>

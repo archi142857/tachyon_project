@@ -67,7 +67,7 @@ export default function TidySheet({ onClose, onDone }) {
 
   // 넣는 동안은 닫지 않는다(늦게 온 onDone이 그사이 연 다른 창을 닫거나, 실패를 못 보지 않게 — 메모 팝업 저장과 같게)
   return (
-    <Sheet title="지금 정리" onClose={busy ? () => {} : onClose} front>
+    <Sheet title="메모에서 일정 · 할 일 찾기" onClose={busy ? () => {} : onClose} front>
       {/* 기다림 글 → 결과 요약을 늘 있는 한 칸에(결과가 오면 화면 읽기가 알린다) */}
       {(res || !error) && (
         <p className={res ? 'tidy-summary' : 'hint'} role="status">

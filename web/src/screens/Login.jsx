@@ -64,8 +64,20 @@ export default function Login({ error, notice, onExample }) {
         <h1 className="wordmark">
           <Logo height={40} />
         </h1>
-        {/* 앱 목적 한 줄 + 길잡이 그림 1(사람 피드백 8, 디자인 ⑩, 문구 docs/tachyon/앱_소개_문구.md) */}
-        <p className="lead">메모 한 줄이면 일정과 할 일로 정리하고, 빈 시간에 할 일을 넣어 하루를 고르게 써요</p>
+        {/* 앱 목적 한 줄 + 해 주는 일 셋 + 길잡이 그림 1(사람 피드백 8, 디자인 ⑩, 문구 docs/tachyon/앱_소개_문구.md).
+            11-28 사람 "타키온이 뭐하는 앱인지 모르는 사람들도 쉽게": 처음 본 사람이 이 화면만 보고 무슨 앱인지 · 무엇을 해 주는지 알게 */}
+        <p className="lead">서울대 학생의 수업 · 과제 · 일정을 한곳에 모아 주는 앱이에요</p>
+        <ul className="login-points">
+          <li>
+            <b>저절로 모여요</b> eTL 과제 · 수업 시간표 · 구글 캘린더가 한 달력에 들어와요
+          </li>
+          <li>
+            <b>적기만 하세요</b> ‘내일 3시 팀플 2동’처럼 적으면 일정이나 할 일로 넣어 줘요
+          </li>
+          <li>
+            <b>빈 시간을 써요</b> 빈 시간에 할 일을 넣고, 친구와 되는 시간을 맞춰요
+          </li>
+        </ul>
         <img className="guide-pic" src={pic1} alt="메모 칸에 적으면 일정과 할 일로 나뉘는 그림" />
         {notice && (
           <p className="hint" role="status">
@@ -100,8 +112,9 @@ export default function Login({ error, notice, onExample }) {
         <a className="btn" href={LOGIN_URL} onClick={onLogin}>
           학교 구글 계정으로 로그인
         </a>
-        <button type="button" className="btn-text" onClick={onExample}>
-          예시로 둘러보기
+        {/* 처음 본 사람은 로그인 전에 써 보고 싶다 — 글 단추가 아니라 테 단추로 */}
+        <button type="button" className="btn-line" onClick={onExample}>
+          로그인 없이 예시로 둘러보기
         </button>
         <p className="hint">계정 고르는 화면에 학교 계정이 없으면 ‘다른 계정 사용’을 눌러 주세요. 구글에서는 이름과 이메일만 받아요.</p>
         {iosHomeApp() && <p className="hint">아이폰이나 아이패드의 홈 화면 앱에서 로그인이 안 되면, 사파리에서 로그인한 뒤 홈 화면에 다시 추가해 주세요</p>}

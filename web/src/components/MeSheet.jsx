@@ -2,7 +2,6 @@
 // 나 = 앱이 나에 대해 아는 것(일어나는 시각 · 집중 길이) + 이번 주 집중한 시간 · 끝낸 일. 메뉴 = 연결 · 알림 · 화면 · 도움 · 계정(MenuSheet).
 // 11-27 사람 "메뉴들이 상당히 난잡 … 간소화 · 서랍장처럼": 알림 줄(AlertRows)은 메뉴 → 알림 서랍으로, 첫 화면 · 글자 크기(ScreenRows)는
 // 메뉴 → 화면 서랍으로 옮겼다. 메뉴와 겹치던 '캘린더 가져오기 · 학과'는 뺐다(메뉴 → 연결에 있다).
-// start = 처음 길잡이 뒤 한 번 묻는 '시작 질문'(9판) 모양: 질문 넷만, 단추 '시작하기'.
 import { useEffect, useState } from 'react';
 import { FIRSTS, FOCUSES, TEXTS, WAKES, applyText, readPrefs, savePrefs } from '../prefs.js';
 import { setWake } from '../slots.js';
@@ -131,37 +130,20 @@ export function ScreenRows() {
   );
 }
 
-export default function MeSheet({ start = false, onClose, onDoneList }) {
+export default function MeSheet({ onClose, onDoneList }) {
   const [p, change] = usePrefs();
   const week = focusWeek(dateKey(new Date()));
-  const finish = () => {
-    savePrefs(readPrefs()); // 고르지 않고 '시작하기'만 눌러도 답한 것으로(다시 묻지 않게). 고른 값은 change가 이미 적었다
-    onClose();
-  };
 
   return (
-    <Sheet title={start ? '처음 설정' : '나'} onClose={finish} front>
-      {start && <p className="hint">답에 맞춰 하루 고리와 추천 시간을 정해요. 나중에 ‘나’와 ☰ 메뉴에서 바꿀 수 있어요.</p>}
+    <Sheet title="나" onClose={onClose} front>
       <Pick label="몇 시에 일어나요?" items={WAKES.map((h) => [h, `${h}시`])} value={p.wake} onChange={(v) => change('wake', v)} />
       <Pick label="한 번에 몇 분 집중해요?" items={FOCUSES.map((m) => [m, `${m}분`])} value={p.focus} onChange={(v) => change('focus', v)} />
-      {start && <ScreenRows />}
-      {!start && (
-        <>
-          <p className="hint num">이번 주 집중한 시간: {week ? `${week}분` : '아직 없어요'} (할 일을 눌러 ‘지금 집중’을 시작하면 쌓여요)</p>
-          <div className="menu-list">
-            <button type="button" onClick={onDoneList}>
-              끝낸 일
-            </button>
-          </div>
-        </>
-      )}
-      {start && (
-        <div className="sheet-actions">
-          <button type="button" className="btn" onClick={finish}>
-            시작하기
-          </button>
-        </div>
-      )}
+      <p className="hint num">이번 주 집중한 시간: {week ? `${week}분` : '아직 없어요'} (할 일을 눌러 ‘지금 집중’을 시작하면 쌓여요)</p>
+      <div className="menu-list">
+        <button type="button" onClick={onDoneList}>
+          끝낸 일
+        </button>
+      </div>
     </Sheet>
   );
 }

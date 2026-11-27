@@ -23,15 +23,15 @@ describe('하기로 한 날·때', () => {
     const busy = { ...plan, events: [{ id: 1, title: '수업', start: toKstIso(fromKst(2026, 11, 16, 9)), end: toKstIso(fromKst(2026, 11, 16, 10, 30)) }] };
     expect(planText([{ title: '국축연 전화해보기', minutes: 15 }], busy, when)).toEqual(['예상 15분 · 추천 내일 10:40~10:55']);
     // 때가 없는 할 일은 예전처럼 오늘 지금 뒤
-    expect(planText([{ title: '보고서', minutes: 15 }], plan, undefined)).toEqual(['예상 15분 · 추천 16:50~17:05']);
+    expect(planText([{ title: '보고서', minutes: 15 }], plan, undefined)).toEqual(['예상 15분 · 추천 오늘 16:50~17:05']);
   });
 
   it('오늘 화면과 같은 셈: 정한 자리는 비키고, 정한 것 · 다른 날 하기로 한 할 일은 자리를 안 잡는다', () => {
     const item = [{ title: '보고서', minutes: 15 }];
     // 오늘 16:50–17:50에 '이 시간에 넣기'로 정한 할 일이 있으면 그 뒤
-    expect(planText(item, { ...plan, fixed: { 9: { from: 1010, to: 1070 } } }, undefined)).toEqual(['예상 15분 · 추천 18:00~18:15']);
+    expect(planText(item, { ...plan, fixed: { 9: { from: 1010, to: 1070 } } }, undefined)).toEqual(['예상 15분 · 추천 오늘 18:00~18:15']);
     // 앞의 두 할 일: 하나는 저녁에 정했고 하나는 내일 하기로 했으면 지금 바로
     const two = { ...plan, tasks: [{ id: 1, minutes: 60 }, { id: 2, minutes: 60 }], fixed: { 1: { from: 1200, to: 1260 } }, plans: { 2: { date: '2026-11-16' } } };
-    expect(planText(item, two, undefined)).toEqual(['예상 15분 · 추천 16:50~17:05']);
+    expect(planText(item, two, undefined)).toEqual(['예상 15분 · 추천 오늘 16:50~17:05']);
   });
 });

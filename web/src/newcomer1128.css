@@ -1,0 +1,58 @@
+/* 11-28 처음 쓰는 사람(사람 03:12 "타키온이라는 앱을 처음 접한 사람(타키온이 뭐하는 앱인지 모르는 사람)들도 쉽게 쓸 수 있어야 해").
+   첫사용자 시험(서브에이전트, 폰 390×844)에서 나온 것: 로그인 화면이 무슨 앱인지 한 줄뿐 · 첫 설정이 몇 장인지 모름 · 단추가 화면 가운데 ·
+   고리 가운데 가장 큰 글자가 빈 시간 · 범례에 '잠'이 없음 · 길잡이 탭 지도. 모양만 이 층에서, 자리 · 기능은 각 컴포넌트. calendar1128 뒤에 import. */
+
+/* ── 로그인: 해 주는 일 셋(Login.jsx .login-points) ── */
+.login .login-points { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.login .login-points li { position: relative; padding-left: 16px; font-size: 14px; line-height: 21px; color: var(--text2); word-break: keep-all; }
+.login .login-points li::before { content: ''; position: absolute; left: 2px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--now, var(--text)); }
+.login .login-points b { display: block; font-size: 15px; line-height: 22px; font-weight: 700; color: var(--text); }
+.login .btn-line { width: 100%; }
+.login .guide-pic { width: 78%; margin: 0 auto; } /* 폰 한 화면에 안내 끝까지 들어가게(390×844에서 10px 넘쳤다) */
+html[data-theme^='입자'] .login .btn-line { color: var(--ink); font-weight: 500; border-color: var(--line-strong); box-shadow: none; } /* 입자: 보조 단추가 주 단추보다 진했다 */
+
+/* ── 첫 설정: 몇 장째인지 · 폰에서는 다음 단추를 엄지 닿는 아래에 ── */
+.setup-step { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text2); letter-spacing: 0.02em; }
+@media (max-width: 599px) {
+  .setup.first { min-height: calc(100dvh / var(--zoom, 1) - 64px); display: flex; flex-direction: column; padding-bottom: 0; }
+  .setup.first > * { flex: none; }
+  .setup.first > .btn-text { align-self: flex-start; }
+  .setup.first > .actions {
+    margin-top: auto; position: sticky; bottom: 0; z-index: 3;
+    padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+    background: var(--bg);
+  }
+  .setup.first > .actions .btn { flex: 1; height: 52px; }
+}
+
+/* ── 오늘 고리 가운데: 다음 일정 이름을 크게, 빈 시간은 작게(TodayView .mid-title.next · .mid-free) ── */
+.ring-mid .mid-title.next { font-size: clamp(15px, 7cqw, 20px); line-height: 1.3; max-width: 86%; }
+.ring-mid .mid-free { margin-top: 4px; opacity: 0.8; }
+.ring-wrap.nine .mid-title.next { font-size: 20px; line-height: 1.3; max-width: 150px; font-weight: 600; }
+.ring-wrap.nine .ring-mid:has(.mid-title.next) .mid-sub { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 입자 고리 가운데(104px)에서 '다음 일정 · 7시간 36분 뒤'가 두 줄로 꺾였다 */
+
+/* 범례 '빈 시간' = 고리 바탕 띠(feedback1114 circle.track: --fill), '잠' = 잠 띠(.sleep-band: --dot-off 35 %) — 둘이 헷갈리지 않게 빈 시간은 테 */
+.key-face.free { background: var(--fill); box-shadow: inset 0 0 0 1px var(--line-strong, var(--line)); }
+.key-face.sleep { background: var(--dot-off); opacity: 0.5; }
+
+/* ── 길잡이 탭 지도(GuideSheet .guide-map): 이름을 굵게, 한 줄씩 ── */
+.guide ul.guide-map { padding-left: 0; list-style: none; gap: 8px; }
+.guide ul.guide-map li { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 0 6px; font-size: 14px; line-height: 21px; word-break: keep-all; } /* 꺾인 둘째 줄이 이름 밑이 아니라 설명 칸에 */
+.guide ul.guide-map b { font-weight: 700; color: var(--text); }
+
+/* ── 폰 할 일 쪽: 카드 안 작은 스크롤 둘(285px · 171px 창) 대신 쪽 하나로 굴린다(첫사용자 26: 어느 창이 움직일지 몰랐다) ── */
+@media (max-width: 599.98px) {
+  .page-tasks .tasks-grid { height: auto; grid-template-rows: auto auto; }
+  .page-tasks .tasks-grid > .card { padding-bottom: 10px; }
+  .page-tasks .list-scroll { flex: none; overflow: visible; }
+}
+
+/* ── 같이: 친구 줄의 '시간 맞추기'(둘이 모임 시간표) — 이름 다음 오른쪽, '끊기'는 그 뒤에 흐리게 ── */
+.t-list li .t-name { flex: 1; }
+.t-list li .t-pair { flex: none; height: 36px; padding: 0 12px; font-size: 14px; }
+
+/* ── 폰 머리 줄: '브리핑'을 글로 바꾸며 넓어져 입자(밤 · 낮 스위치까지)에서 ☰이 화면 밖으로 14px 밀렸다 ── */
+@media (max-width: 599.98px) {
+  :is(html, html[data-theme]) .shell .topbar { gap: 4px; padding-right: 8px; }
+  :is(html, html[data-theme]) .shell .topbar > .btn-text { padding-inline: 8px; min-width: 40px; }
+}

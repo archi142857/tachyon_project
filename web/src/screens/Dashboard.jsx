@@ -24,7 +24,7 @@ import MenuSheet from '../components/MenuSheet.jsx';
 import MemoPopup from '../components/MemoPopup.jsx';
 import TaskActSheet from '../components/TaskActSheet.jsx';
 import { BACK, cancelSnooze, dueSoonOn, focusMemo, GCAL_BACK, gcalInApp, inApp, launchedForMemo, MEMO_OPEN, NOTIFY_ASKED_KEY, NOTIFY_TAP, notifyState, planReminders, snoozeNotify, syncDevice, takeNotify, tick, turnDueSoon } from '../native.js';
-import { askedPrefs, readPrefs } from '../prefs.js';
+import { readPrefs } from '../prefs.js';
 import { addFocus, arrange, fixTask, fixedOn, pinTask, planTask, plansFrom, snoozeTask, unpinTask, unsnoozeTask } from '../taskLocal.js';
 import { planLabel } from '../tasks.js';
 import MonthCalendar from '../components/MonthCalendar.jsx';
@@ -349,7 +349,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const [popWin, setPopWin] = useState(null); // 가운데 새 창(11-20 사람 "새로운 창으로 가운데에 띄워줘")
   const [busy, setBusy] = useState(false);
   const [popupError, setPopupError] = useState(null); // 팝업 저장 실패 { memoId, text } — 팝업 안에 보인다(작은 창 · 가운데 창엔 스낵바가 없다)
-  const [sheet, setSheet] = useState(null); // 'menu' | 'inbox' | 'me' | 'start' | 'done' | 'feedback' | 'install' | 'calendar' | 'etl' | 'ttw' | 'ai' | 'theme' | 'tidy' | 'delete' | 'news' | { event, edit? } | { newEvent } | { task } | { act, slot? }
+  const [sheet, setSheet] = useState(null); // 'menu' | 'inbox' | 'me' | 'done' | 'feedback' | 'install' | 'calendar' | 'etl' | 'ttw' | 'ai' | 'theme' | 'tidy' | 'delete' | 'news' | { event, edit? } | { newEvent } | { task } | { act, slot? }
   const [snack, setSnack] = useState(null);
   const [focus, setFocus] = useState(null); // 집중 타이머 { task, min, end }
   const [seed, setSeed] = useState(null); // 달력 '+ 일정' · '+ 할 일' · 날짜 누르기 → 메모 칸에 날짜를 미리 적는다
@@ -1632,8 +1632,9 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
               메신저 {chatFound.length}
             </button>
           )}
-          <button type="button" className="icon-btn" aria-label="오늘 브리핑" title="오늘 브리핑" onClick={() => setSheet('inbox')}>
-            <Icon name="inbox" />
+          {/* 11-28 첫사용자: 받은함 아이콘은 '알림 · 받은 편지'로 읽혀 브리핑인 줄 몰랐다 → 글 단추 */}
+          <button type="button" className="btn-text" title="오늘 브리핑 — 먼저 할 것 · 미뤄도 되는 것" onClick={() => setSheet('inbox')}>
+            브리핑
           </button>
           {/* 11-27 간소화: 머리의 '의견'은 메뉴 안 '의견 보내기'와 겹쳐 뺐다 */}
           <button type="button" className="btn-text" title="나" onClick={() => setSheet('me')}>
@@ -1704,7 +1705,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
               <TodayView
                 today={today}
                 events={planEvents}
-                tasks={todayTasks.slice(0, wide ? 6 : 3)}
+                tasks={todayTasks.slice(0, wide ? 6 : pane === 'tasks' ? 10 : 3)} // 폰 '할 일' 칸은 그 칸만 보이니 더(11-28 첫사용자: 3개 아래가 비어 있었다)
                 total={openTasks.length}
                 fixed={fixedToday}
                 plans={plansAhead}
@@ -1828,10 +1829,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       {/* 다른 창(TT Wizard · eTL 등)이 먼저 떠 있으면 닫은 뒤에(두 창이 겹치지 않게) */}
       {guide && !join && !sheet && (
         <GuideSheet
-          onClose={() => {
-            setGuide(false);
-            if (!askedPrefs()) setSheet('start'); // 처음이면 길잡이 뒤에 시작 질문 셋
-          }}
+          onClose={() => setGuide(false)} // 11-28: 길잡이 뒤 '처음 설정' 창은 뺐다 — 일어나는 시각은 첫 설정 1장에서 묻고, 나머지는 기본값(☰ · 나에서 바꿈)
         />
       )}
       {sheet === 'inbox' && (
@@ -1844,7 +1842,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           onChanged={loadRank}
         />
       )}
-      {(sheet === 'me' || sheet === 'start') && <MeSheet start={sheet === 'start'} onClose={() => (setSheet(null), setLocalTick((n) => n + 1))} onDoneList={() => setSheet('done')} />}
+      {sheet === 'me' && <MeSheet onClose={() => (setSheet(null), setLocalTick((n) => n + 1))} onDoneList={() => setSheet('done')} />}
       {sheet === 'news' && <NewsSheet onClose={() => setSheet(null)} />}
       {sheet?.act && (
         <TaskActSheet
@@ -1868,7 +1866,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             pinTask(id);
             setLocalTick((n) => n + 1);
             setSheet(null);
-            setSnack({ text: `‘${title}’ 맨 앞으로 당겼어요`, actionLabel: '되돌리기', onAction: () => (unpinTask(id), setLocalTick((n) => n + 1)) });
+            setSnack({ text: `‘${title}’ 오늘 맨 먼저 하기로 했어요`, actionLabel: '되돌리기', onAction: () => (unpinTask(id), setLocalTick((n) => n + 1)) });
           }}
           onSnooze={() => {
             setSheet(null);

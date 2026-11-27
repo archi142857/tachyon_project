@@ -190,6 +190,22 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
         document.getElementById('t-friends')?.focus();
       },
     );
+  // 친구와 둘이 시간 맞추기(11-28 사람 "같이 탭에서 일대일로도 웬투밋 가능하게(카톡처럼)"): 둘만 있는 그룹 '나 · 친구'를 처음 한 번 만들고
+  // (서버는 그룹 단위로 모임 시간표를 연다 — 새 표 없이), 그다음부터는 그 그룹을 연다. 열면 모임 시간표 만들기 칸이 바로 펼쳐져 있다
+  const meetWith = (f) => {
+    const pairOf = (name) => data.groups.find((g) => g.members === 2 && g.name === name);
+    // 이미 있던 둘 그룹은 그대로 연다(만들어 둔 모임 시간표가 보이게), 새로 만들었으면 모임 시간표 만들기 칸까지 펼친다
+    once(async () => {
+      const me = await api.getMe().catch(() => null);
+      const name = `${me?.name || '나'} · ${f.name}`.slice(0, 40);
+      const had = pairOf(name);
+      if (had) return { id: had.id };
+      const res = await api.createGroup(name);
+      await api.addFriendToGroup(res.group.id, f.id);
+      load();
+      return { id: res.group.id, meet: `${f.name}님과 약속` };
+    }, ({ id, meet }) => setView({ kind: 'group', id, groupId: id, meet }));
+  };
   // 한 번만 갈 요청(만들기 · 초대 · 넣기 · 이름 바꾸기): 응답 전에 또 누르면 무시. 칠하기는 막지 않게 run 그대로 쓴다
   const once = async (job, done) => {
     if (busy) return;
@@ -305,7 +321,10 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
           {data.friends.map((f) => (
             <li key={f.id}>
               <span className="t-name">{f.name}</span>
-              <TwoStep label="끊기" sure="한 번 더 누르면 끊어요" name={f.name} onGo={() => unfriend(f.id)} />
+              <button type="button" className="btn-line t-pair" disabled={busy} aria-label={`${f.name}님과 둘이 시간 맞추기`} onClick={() => meetWith(f)}>
+                시간 맞추기
+              </button>
+              <TwoStep label="끊기" sure="한 번 더 누르면 끊어요" name={f.name} className="btn-text quiet danger" onGo={() => unfriend(f.id)} />
             </li>
           ))}
         </ul>
@@ -322,8 +341,8 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
           <section className="card t-card together-empty">
             {data.groups.length === 0 ? (
               <>
-                <p className="together-lead">그룹을 만들어 다 같이 빈 시간을 골라 보세요</p>
-                <p className="hint">만든 뒤 초대 링크를 보내면 멤버의 빈 시간이 모임 시간표에 모여요. 다른 사람에게는 내 일정이 ‘바쁨’으로만 보여요.</p>
+                <p className="together-lead">친구와 둘이, 또는 그룹으로 여럿이 되는 시간을 골라 보세요</p>
+                <p className="hint">친구 옆 ‘시간 맞추기’를 누르면 둘만의 모임 시간표가 바로 열려요. 여럿이면 그룹을 만들고 초대 링크를 보내요. 다른 사람에게는 내 일정이 ‘바쁨’으로만 보여요.</p>
                 <button type="button" className="btn-line" onClick={openCreate}>
                   그룹 만들기
                 </button>
@@ -337,6 +356,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
           <GroupPanel
             key={view.id}
             id={view.id}
+            startMeet={view.meet}
             friends={data.friends}
             now={now}
             run={once}
@@ -356,13 +376,18 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
 }
 
 // run = 한 번만 갈 요청(TogetherPage once), busy = 그 요청이 가는 중, onLeft = 나간 뒤 목록으로
-function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChanged, onMeet, onSnack }) {
+function GroupPanel({ id, friends, now, startMeet = null, run: once, busy, onBack, onLeft, onChanged, onMeet, onSnack }) {
   const [g, setG] = useState(null);
   const [failed, setFailed] = useState(null); // 못 불러온 오류
   const [link, setLink] = useState(null);
   const [rename, setRename] = useState(null);
   const [pickFriend, setPickFriend] = useState('');
-  const [form, setForm] = useState(null); // 모임 시간표 만들기
+  // 모임 시간표 만들기 칸(null = 닫힘). 친구와 '시간 맞추기'로 열었으면(startMeet = 이름) 처음부터 펼쳐 둔다
+  const meetForm = (title = '모임') => {
+    const day = dayStart(now);
+    return { title, from: dateInput(day), to: dateInput(addDays(day, 6)), dayStart: '09:00', dayEnd: '22:00', slot: 30, length: 60 };
+  };
+  const [form, setForm] = useState(() => (startMeet ? meetForm(startMeet) : null));
   const load = useCallback(() => {
     api.getGroup(id).then(setG, setFailed);
   }, [id]);
@@ -420,7 +445,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
   const inGroup = new Set(g.members.map((m) => m.id));
   const addable = friends.filter((f) => !inGroup.has(f.id));
   const today = dayStart(now);
-  const openForm = () => setForm({ title: '모임', from: dateInput(today), to: dateInput(addDays(today, 6)), dayStart: '09:00', dayEnd: '22:00', slot: 30, length: 60 });
+  const openForm = () => setForm(meetForm());
   // 서버와 같은 검사(하루 시작 < 끝, 시각 · 길이는 시간 단위, 길이는 하루 범위 안) — 예시 모드는 서버가 없어 여기서만 막는다
   const unit = Number(form?.slot);
   const [startMin, endMin, len] = [minutesOf(form?.dayStart), minutesOf(form?.dayEnd), Number(form?.length)];

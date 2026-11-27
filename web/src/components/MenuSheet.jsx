@@ -25,23 +25,24 @@ export default function MenuSheet({ example, email, state, admin = false, canIns
       <div className="drawers">
         <Drawer title="연결" note={broken ? '끊김' : null} bad={broken} open={broken || none} group="menu">
           <div className="menu-list">
+            {/* 11-28 첫사용자: '캘린더와 학과' · '구글 캘린더와 폰 캘린더'가 둘 다 캘린더라 애플 · 네이버가 어디 있는지 몰랐다 → 첫 설정과 같은 목록이 첫 줄 */}
             <button type="button" onClick={onSetup}>
-              캘린더와 학과
+              캘린더 연결 · 학과(eTL · 구글 · 애플 · 네이버)
               {tag(state.feeds)}
             </button>
             <button type="button" onClick={() => onOpen('etl')}>
-              eTL과 강의자료
+              eTL 과제 · 공지 · 강의자료
               {tag(state.etl)}
             </button>
             <button type="button" onClick={() => onOpen('ttw')}>
-              TT Wizard 시간표
+              수업 시간표 가져오기(TT Wizard)
             </button>
             <button type="button" onClick={() => onOpen('calendar')}>
-              구글 캘린더와 폰 캘린더
+              구글 · 폰 캘린더 주고받기
               {tag(state.gcal)}
             </button>
             <button type="button" onClick={() => onOpen('ai')}>
-              AI 앱(Claude, ChatGPT, Gemini)
+              AI 앱에서 쓰기(Claude, ChatGPT, Gemini)
             </button>
           </div>
         </Drawer>

@@ -43,15 +43,6 @@ export function savePrefs(p) {
   }
 }
 
-// 시작 질문에 답한 적이 있는지(없으면 길잡이 뒤에 한 번 묻는다)
-export function askedPrefs() {
-  try {
-    return localStorage.getItem(KEY) !== null;
-  } catch {
-    return true;
-  }
-}
-
 // 글자 크기를 화면에 입힌다. 화면 높이(100dvh)로 잰 틀은 --zoom으로 나눠 맞춘다(feedback1114.css)
 export function applyText(v = readPrefs().text) {
   const html = document.documentElement;

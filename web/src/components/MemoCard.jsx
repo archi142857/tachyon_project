@@ -22,14 +22,15 @@ export default function MemoCard({ memos, now, activeId, waiting, loading = fals
       <div className="tasks-head">
         <h2 className="card-title">메모</h2>
         <span className="grow" />
-        {onClear && memos.length > 0 && !waiting && !activeId && !loading && !failed && (
-          <button type="button" className="btn-text" onClick={() => window.confirm('메모를 모두 삭제할까요? 되돌릴 수 없어요. 메모로 넣은 일정과 할 일은 그대로 남아요.') && onClear()}>
-            모두 삭제
-          </button>
-        )}
+        {/* 11-28 첫사용자: '지금 정리'는 무엇을 어디로 정리하는지 몰랐다 → 하는 일 그대로. 되돌릴 수 없는 '모두 삭제'는 뒤에, 흐리게 */}
         {onTidy && (
           <button type="button" className="btn-text" onClick={onTidy}>
-            지금 정리
+            일정 · 할 일 찾기
+          </button>
+        )}
+        {onClear && memos.length > 0 && !waiting && !activeId && !loading && !failed && (
+          <button type="button" className="btn-text quiet" onClick={() => window.confirm('메모를 모두 삭제할까요? 되돌릴 수 없어요. 메모로 넣은 일정과 할 일은 그대로 남아요.') && onClear()}>
+            모두 삭제
           </button>
         )}
       </div>

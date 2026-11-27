@@ -36,6 +36,7 @@ import './trail1128.css'; // 11-28 월 달력 칸 밑 로고 궤적(MonthCalenda
 import './loader.css'; // 테마를 바꿀 때 덮는 테마별 로딩 화면
 import './polish1121.css'; // 11-21 편의 · 알림 · 다듬기 층(새 요소 모양 + 바우하우스 뺀 다섯 테마 다듬기) — 맨 끝에
 import './calendar1128.css'; // 11-28 달력 개편(종류별 면 · 마감 D-day · 여러 날 막대 · 폰 월 제목 · 목록 보기) — 달력은 이 층이 마지막
+import './newcomer1128.css'; // 11-28 처음 쓰는 사람 — 로그인 소개 · 첫 설정 장 수 · 고리 가운데 다음 일정 · 길잡이 탭 지도
 import { applyTheme, currentTheme } from './themes.js';
 import { applyText } from './prefs.js';
 

@@ -44,7 +44,7 @@ export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose
       {snoozed >= 3 && <p className="hint">{snoozed}번 미뤘어요. {fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요.' : '안 해도 되는 일이면 ‘고치기’에서 삭제해도 돼요.'}</p>}
       <div className="act-row">
         <button type="button" className="btn-text" onClick={onPin}>
-          맨 앞으로
+          오늘 맨 먼저 하기
         </button>
         <button type="button" className="btn-text" onClick={onSnooze}>
           내일로 미루기

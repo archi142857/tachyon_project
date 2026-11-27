@@ -128,9 +128,9 @@ export default function TaskList({ tasks, now, plan, subjects = [], onDone, onEd
         </div>
       </section>
 
-      <section className="card share" aria-label="하루 분량">
+      <section className="card share" aria-label="날마다 할 양">
         <div className="tasks-head">
-          <h2 className="card-title">하루 분량</h2>
+          <h2 className="card-title">날마다 할 양</h2>
         </div>
         <p className="hint">마감까지 남은 날에 할 일을 고르게 나눴어요.</p>
         <div className="list-scroll">

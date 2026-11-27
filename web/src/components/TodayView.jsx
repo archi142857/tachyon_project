@@ -56,12 +56,12 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
   const allDay = events.filter((e) => (e.all_day || isAllDay(e)) && Date.parse(e.start) <= t0 && Date.parse(e.end) > t0);
   // 처음 불러오는 동안 일정이 아직 없으면 하루가 다 빈 것처럼 보이지 않게(못 받았으면 지금처럼)
   const waiting = loading && !failed && busy.length + allDay.length === 0;
-  // 고리 가운데 셋째 줄: 지금 하는 일정 · 남은 시간, 없으면 다음 일정 · 몇 분 뒤(11-21 '지금 무엇을 · 다음은 무엇').
-  // 길면 끝이 잘리니 때를 먼저: 지금 줄은 남은 시간을 이름 앞에, 다음 줄은 시작 시각이 이미 앞
+  // 고리 가운데: 지금 하는 일정, 없으면 다음 일정을 크게(이름 · 시각 · 장소), 빈 시간은 그 밑 작은 줄(11-21 '지금 무엇을 · 다음은 무엇').
+  // 11-28 첫사용자 시험: 가장 큰 글자가 '남은 빈 시간 13시간'이라 "오늘 뭐 있지?"에 30초 안에 답을 못 했다 — 남은 일정이 없을 때만 빈 시간을 크게
   const span = (m) => parts(m).map(([n, u]) => `${n}${u}`).join(' ') || '0분';
   const going = busy.find((b) => b.from <= nowMin && b.to > nowMin);
   const coming = busy.find((b) => b.from > nowMin);
-  const nextLine = going ? `지금 · ${span(going.to - nowMin)} 남음 · ${going.ev.title}` : coming ? `다음 · ${hm(coming.from)} ${coming.ev.title} · ${span(coming.from - nowMin)} 뒤` : '';
+  const head = going || coming;
   // 타임라인의 일정 · 추천 칸을 누르면 그것이 바로 열린다(카드 빈 곳은 지금처럼 달력으로). 배치를 바꾸는 중에는 안 열린다
   const open = (fn) =>
     editing
@@ -183,11 +183,21 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
               </span>
               {picked.sub && <span className="mid-sub">{picked.sub}</span>}
             </>
+          ) : head ? (
+            <>
+              <span className="mid-sub">{going ? `지금 · ${span(going.to - nowMin)} 남음` : `다음 일정 · ${span(coming.from - nowMin)} 뒤`}</span>
+              <strong className="mid-title next">{head.ev.title}</strong>
+              <span className="mid-sub num">
+                {hm(head.from)}–{hm(head.to)}
+                {head.ev.place ? ` · ${head.ev.place}` : ''}
+              </span>
+              <span className="mid-sub mid-free num">오늘 남은 빈 시간 {span(freeMinutes(busy, nowMin))}</span>
+            </>
           ) : (
             <>
               <span className="mid-sub">{waiting ? '불러오는 중' : '오늘 남은 빈 시간'}</span>
               {!waiting && <strong className="mid-big num">{bigSpan(freeMinutes(busy, nowMin))}</strong>}
-              {nextLine && <span className="mid-sub mid-next">{nextLine}</span>}
+              {!waiting && <span className="mid-sub">남은 일정이 없어요</span>}
             </>
           )}
         </DayRing>
@@ -203,23 +213,38 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
         ) : particles ? (
           <p className="ring-cap">한 바퀴 = 오늘 0~24시 · 색 = 수업과 일정 · 옅은 구간 = 할 일 추천 시간 · {theme === '입자 낮' ? '검은' : '흰'} 입자 = 지금 · 바깥 점 = 아직 정리 안 된 메모</p>
         ) : (
+          // 오늘 고리에 실제로 있는 것만(11-28 첫사용자: 없는 '수업'은 보이고 큰 회색 '잠'은 설명이 없었다)
           <p className="ring-key">
+            {items.some((a) => a.kind === 'timetable') && (
+              <span>
+                <i className="key-face timetable" />
+                수업
+              </span>
+            )}
+            {items.some((a) => a.kind !== 'timetable' && a.kind !== 'slot') && (
+              <span>
+                <i className="key-face ics" />내 일정
+              </span>
+            )}
+            {items.some((a) => a.kind === 'slot') && (
+              <span>
+                <i className="key-face slot" />할 일 추천 시간
+              </span>
+            )}
             <span>
-              <i className="key-face timetable" />
-              수업
+              <i className="key-face free" />빈 시간
             </span>
             <span>
-              <i className="key-face ics" />내 일정
-            </span>
-            <span>
-              <i className="key-face slot" />할 일 추천 시간
+              <i className="key-face sleep" />잠
             </span>
             <span>
               <i className="key-now" />지금
             </span>
-            <span>
-              <i className="key-loose" />정리 안 된 메모
-            </span>
+            {loose.length > 0 && (
+              <span>
+                <i className="key-loose" />정리 안 된 메모
+              </span>
+            )}
           </p>
         )}
       </section>
