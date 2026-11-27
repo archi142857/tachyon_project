@@ -639,3 +639,26 @@ test('받을 때 자르기: 구글 일정은 200자(이모지 가운데에서 �
   const tc = fromGoogle({ id: `tc${'0'.repeat(30)}`, summary: long, location: long, ...day });
   assert.deepEqual([tc.title, tc.place], [long, long]);
 });
+
+test('11-28 감사: 새로 받은 구글 일정의 폰 사본은 바로 치우고, 구글에 이미 있는 일정은 Tachyon이 다시 보내지 않는다(보낸 사본은 구글에서 지움)', async () => {
+  const g = fakeGoogle();
+  const { env, a, event, row } = await setup();
+  const copy = (await event('예시 구글 약속', '2026-11-21T10:00:00+09:00', null, 'device', 'p-1@1')).id;
+  const lecture = (await event('예시 공학수학 2', '2026-11-23T09:30:00+09:00', '2026-11-23T10:45:00+09:00', 'etl', 'api-class-9-20261123')).id;
+  const pushed = (await event('예시 휴강', '2026-11-24', null, 'notice', 'notice-1-0')).id;
+  const solo = (await event('예시 혼자 일정', '2026-11-25T10:00:00+09:00', null)).id;
+  await env.DB.prepare("UPDATE events SET gcal_id = 'tc0000000000000000000000000001', gcal_seen = 'x' WHERE id = ?").bind(pushed).run();
+  g.events.set('tc0000000000000000000000000001', { id: 'tc0000000000000000000000000001', status: 'confirmed', summary: '예시 휴강', start: { date: '2026-11-24' }, end: { date: '2026-11-25' } });
+  g.events.set('ga', { id: 'ga', status: 'confirmed', summary: '예시 구글 약속', start: { dateTime: '2026-11-21T01:00:00Z' }, end: { dateTime: '2026-11-21T02:00:00Z' } });
+  g.events.set('gb', { id: 'gb', status: 'confirmed', summary: '예시공학수학2', start: { dateTime: '2026-11-23T00:30:00Z' }, end: { dateTime: '2026-11-23T01:45:00Z' } });
+  g.events.set('gc', { id: 'gc', status: 'confirmed', summary: '예시 휴강', start: { dateTime: '2026-11-24T00:30:00Z' }, end: { dateTime: '2026-11-24T01:45:00Z' } });
+
+  await sync(env, a.id);
+  assert.equal(await row(copy), null, '구글 연동으로 같은 일정이 들어오면 폰 사본은 지운다');
+  assert.equal((await row(lecture)).gcal_id, null, '구글에 같은 날 · 같은 이름(띄어쓰기 무시)이 있으면 보내지 않는다');
+  assert.equal((await row(pushed)).gcal_id, null, '이미 보낸 사본은 짝을 끊고');
+  await sync(env, a.id, { now: NOW + 60000 });
+  assert.ok(!g.events.has('tc0000000000000000000000000001'), '구글에서도 지운다(gcal_gone)');
+  assert.ok((await row(pushed)), 'Tachyon 쪽 일정은 남는다');
+  assert.ok(g.events.has((await row(solo)).gcal_id), '구글에 없는 일정은 그대로 보낸다');
+});

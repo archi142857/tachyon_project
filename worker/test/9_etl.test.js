@@ -333,12 +333,12 @@ test('공지 AI: 다시 물어도 같을 실패(답 잘림)는 다시 묻지 않
   assert.equal(rows(env, "SELECT count(*) AS n FROM log WHERE action = 'llm_fail'")[0].n, 2);
 });
 
-test('공지 AI: 이번 차례에 글을 못 받은 공지는 읽지 않은 채 다음 차례에, 받는 기간(30일)이 지난 것만 끝낸다', async () => {
+test('공지 AI: 이번 차례에 글을 못 받은 공지는 읽지 않은 채 다음 차례에, 받는 기간(학기 개강부터)이 지난 것만 끝낸다', async () => {
   const { env, user } = await setup();
   await env.DB.prepare('INSERT INTO etl (user_id, token) VALUES (?, ?)').bind(user.id, await seal(env, TOKEN)).run();
   const add = env.DB.sqlite.prepare("INSERT INTO etl_items (user_id, kind, course, title, posted_at, ext_id) VALUES (?, 'notice', '예시 생물', '[휴강 안내]', ?, ?)");
   add.run(user.id, '2026-11-08T10:00:00+09:00', 'notice-601'); // 지난번에 받았는데 이번엔 eTL이 글을 주지 않은 공지(예시)
-  add.run(user.id, '2026-09-01T10:00:00+09:00', 'notice-602'); // 받는 기간보다 오래된 공지
+  add.run(user.id, '2026-08-20T10:00:00+09:00', 'notice-602'); // 받는 기간(이번 학기 개강 9/1부터)보다 오래된 공지
   const r = await collectUser(env, user.id, { force: true });
   assert.equal(r.ok, true);
   assert.equal(r.ai, 1, '글이 있는 시험 공지(501)만 AI로 읽는다');

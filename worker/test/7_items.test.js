@@ -388,3 +388,29 @@ test('합쳐 보이는 일정: 알림·중요를 끄면 묶음의 다른 줄도 
   assert.deepEqual(await day(), [[mine, null, 0]]);
   assert.deepEqual(await rings(), []);
 });
+
+test('달력에서 빼는 일정(11-28 수집 감사): 구글 연동 + 폰을 3일 넘게 못 받음 → 폰 사본, 종강 뒤 eTL 과목 이름의 바깥 반복 → 뺀다', async () => {
+  const { env, a, cookieA } = await setup();
+  const add = (title, start, source, ext, extra = '') =>
+    env.DB.prepare(`INSERT INTO events (user_id, title, start, source, ext_id${extra ? ', remind' : ''}) VALUES (?, ?, ?, ?, ?${extra ? ', ?' : ''}) RETURNING id`)
+      .bind(a.id, title, start, source, ext, ...(extra ? [extra] : []))
+      .first()
+      .then((r) => r.id);
+  const phone = await add('예시 폰 약속', '2026-11-10T10:00:00+09:00', 'device', 'p1@1');
+  const phoneMarked = await add('예시 폰 알림', '2026-11-10T12:00:00+09:00', 'device', 'p2@1', '2026-11-10T11:50:00+09:00');
+  const ids = async (from, to) => (await read(await call(env, cookieA, `/api/events?from=${from}&to=${to}`))).data.events.map((e) => e.id);
+  assert.ok((await ids('2026-11-10', '2026-11-11')).includes(phone), '구글을 잇지 않았으면 폰 사본도 보인다');
+  await env.DB.prepare("INSERT INTO gcal (user_id, refresh, hook) VALUES (?, 'x', 'https://example.invalid')").bind(a.id).run();
+  assert.deepEqual(await ids('2026-11-10', '2026-11-11'), [phoneMarked], '폰을 못 받은 지 3일 넘음 → 리마인드를 단 줄만 남는다');
+  await env.DB.prepare("INSERT INTO log (user_id, action, detail, at) VALUES (?, 'device_sync', '{}', '2026-11-08T12:00:00+09:00')").bind(a.id).run();
+  assert.deepEqual(await ids('2026-11-10', '2026-11-11'), [phone, phoneMarked], '3일 안에 받았으면 그대로');
+
+  // eTL 수업(api-class)이 12/14(월)에 끝나는 과목 · 같은 이름의 구글 매주 반복 · 다른 이름 일정
+  await add('예시 과목', '2026-12-14T10:00:00+09:00', 'etl', 'api-class-1-20261214');
+  const before = await add('예시 과목', '2026-12-10T10:00:00+09:00', 'google', 'g-1');
+  const after = await add('예시 과목', '2026-12-17T10:00:00+09:00', 'google', 'g-2');
+  const other = await add('예시 동아리', '2026-12-17T19:00:00+09:00', 'google', 'g-3');
+  const got = await ids('2026-12-08', '2026-12-20');
+  assert.ok(got.includes(before) && got.includes(other), '종강 전 수업 · 다른 일정은 보인다');
+  assert.ok(!got.includes(after), '종강(12/14) 뒤 같은 이름의 바깥 반복은 뺀다');
+});

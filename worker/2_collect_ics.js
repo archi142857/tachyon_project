@@ -25,9 +25,9 @@
 //   ext_id = ICS의 UID, 반복 일정은 'UID#몇 번째'(UTC 시각 또는 날짜).
 // - 구글 캘린더를 API로 연동한 사람(12_gcal.js)의 구글 주소는 저장만 하고(붙일 때 열리는지만 본다) 일정은 넣지 않는다.
 //   연동으로 받은 일정(ext_id = gcal_id)은 주소 칸이 지우지 않는다 — 지우면 트리거가 구글에서도 지운다.
-// - 기간은 지난 30일 ~ 앞으로 6개월(계획 1단계). 이 기간과 겹치는 일정 가운데 주소에서 사라진 것은 지운다. 기간 밖은 그대로 둔다.
+// - 기간은 이번 학기 개강(지난 30일이 더 이르면 그때) ~ 앞으로 6개월(11-28 넓힘, 계획 1단계는 지난 30일). 이 기간과 겹치는 일정 가운데 주소에서 사라진 것은 지운다. 기간 밖은 그대로 둔다.
 // - 바뀐 줄만 쓴다(D1 무료 한도: 하루 쓰기 10만 줄): 거른 내용의 지문이 지난번과 같으면 건너뛰고,
-//   다를 때도 값이 바뀐 줄만 고친다. 지문에 기간 첫날을 넣어 하루 한 번은 다시 펼친다(반복 일정 기간이 움직이므로).
+//   다를 때도 값이 바뀐 줄만 고친다. 지문에 기간 첫날 · 끝날을 넣어 하루 한 번은 다시 펼친다(반복 일정 기간이 움직이므로).
 // - 할 일의 done·minutes·ready, 일정의 important는 사용자·AI 값이라 덮어쓰지 않는다.
 // - 주소는 APP_SECRET으로 잠가 feeds.url에만 둔다. 응답·로그·오류 문장에 주소를 넣지 않는다.
 //
@@ -36,7 +36,7 @@
 import { prefilter, expandCalendar, fingerprint, isAssignment, assertIcs, IcsError, clean } from './lib/ics.js';
 import { seal, unseal } from './lib/secret.js';
 import { json, fail, readJson, UserError } from './lib/http.js';
-import { kstIso, kstDate, kstMidnight, DAY_MS } from './lib/time.js';
+import { kstIso, kstDate, kstMidnight, pastFrom, DAY_MS } from './lib/time.js';
 import { logStatement, logAction } from './lib/log.js';
 import { dbProblem, DB_PROBLEM_REPLY } from './lib/dberror.js';
 import { fetchCalDav, CalDavError, TOO_BIG as NAVER_TOO_BIG } from './lib/caldav.js';
@@ -107,9 +107,16 @@ async function saveDeviceEvents(request, env, userId, now = Date.now()) {
   }
   if (!body || !Array.isArray(body.events)) return fail(400, 'JSON 본문이 필요해요: {"events": [...]}');
   const { from, to } = syncWindow(now);
+  const range = [kstDate(from.getTime()), kstDate(to.getTime())];
+  const skip = await mirroredCalendars(env, userId, body.events, range);
+  const seen = new Set(); // 같은 이름 · 시작이 두 캘린더에(공휴일 캘린더 둘 등) → 하나만
   const inWindow = body.events
-    .filter((e) => e && Number.isFinite(e.start) && e.start >= from.getTime() && e.start < to.getTime())
-    .sort((a, b) => a.start - b.start);
+    .filter((e) => e && Number.isFinite(e.start) && e.start >= from.getTime() && e.start < to.getTime() && !skip.has(String(e.cal ?? '')))
+    .sort((a, b) => a.start - b.start)
+    .filter((e) => {
+      const k = `${clean(e.title)}\n${e.allDay ? kstDate(e.start) : e.start}`;
+      return !seen.has(k) && seen.add(k);
+    });
   const cut = Math.max(0, inWindow.length - DEVICE_MAX);
   const events = inWindow.slice(0, DEVICE_MAX).map((e) => {
     // 종일 일정 → 한국 날짜만. 폰은 UTC 0시(한국 9시)로도, 그 지역 자정(한국 0시 = UTC 전날 15시)으로도 준다(web/src/native.js ALL_DAY_SLACK)
@@ -133,8 +140,7 @@ async function saveDeviceEvents(request, env, userId, now = Date.now()) {
     await logAction(env, userId, 'device_sync', { sent: events.length, hash, count: last.count, skipped: true });
     return json({ ok: true, count: last.count, same: events.length - last.count, unchanged: true, ...extra });
   }
-  // 날짜 글자로 자른다: 기간 첫날의 하루 종일 일정('2026-10-10')도 시각 일정과 함께 기간에 든다(syncFeed와 같게)
-  const range = [kstDate(from.getTime()), kstDate(to.getTime())];
+  // 날짜 글자로 자른다(range, 위): 기간 첫날의 하루 종일 일정('2026-10-10')도 시각 일정과 함께 기간에 든다(syncFeed와 같게)
   // 폰에서 시각을 옮기면 ext_id(시작이 들어 있음)가 바뀌어 새 줄로 들어가고 옛 줄은 지워진다 → 옛 줄의 리마인드 · 중요를 새 줄에 넣는다
   // (주소 일정은 UID가 그대로라 남는다). 되풀이 일정은 id가 같으니 그 id가 이번 목록에 하나일 때만
   const { results: marked } = await env.DB.prepare(
@@ -160,11 +166,31 @@ async function saveDeviceEvents(request, env, userId, now = Date.now()) {
 }
 
 /**
+ * 구글 연동(12_gcal.js)이 이미 받는 구글 캘린더의 폰 사본 → 폰 캘린더 id 모음(통째로 받지 않는다).
+ * 11-28 감사: 같은 구글 캘린더가 연동 · 폰 두 길로 와서 한 계정에 693줄이 겹쳤고, 폰이 며칠 안 올리면 구글에서 옮기거나 지운 일정이
+ * 폰 사본으로 남았다(362줄). 일정이 3개 넘고 그 가운데 60 % 넘게가 구글 줄과 이름 · 시작이 같은 캘린더를 사본으로 본다.
+ * 화면이 캘린더 id(cal)를 안 보내면(옛 앱) 빈 모음 — 그때는 일정마다 겹침만 뺀다(skipTwins)
+ */
+async function mirroredCalendars(env, userId, list, [from, to]) {
+  const cals = new Map();
+  for (const e of list) if (e && e.cal != null) cals.set(String(e.cal), [...(cals.get(String(e.cal)) ?? []), e]);
+  if (!cals.size || !(await isLinked(env, userId))) return new Set();
+  const { results } = await env.DB.prepare("SELECT title, start FROM events WHERE user_id = ? AND source = 'google' AND start >= ? AND start < ?").bind(userId, from, to).all();
+  const google = new Set(results.map((r) => `${r.title}\n${r.start}`));
+  const out = new Set();
+  for (const [cal, evs] of cals) {
+    const same = evs.filter((e) => Number.isFinite(e.start) && google.has(`${clean(e.title) || '(제목 없음)'}\n${e.allDay ? kstDate(e.start) : kstIso(e.start)}`)).length;
+    if (evs.length > 3 && same / evs.length > 0.6) out.add(cal);
+  }
+  return out;
+}
+
+/**
  * 다른 칸(구글 등)에 이름·시작이 같은 일정이 있는 폰 일정을 지운다. 폰 캘린더를 받을 때와 주소 수집으로 일정이 바뀔 때.
  * 앱에서 고쳐 가린 원본(moved_to — 사본을 지우면 다시 보여야 한다)과 사람이 고른 리마인드 · 중요가 있는 줄은 남긴다
  * (달력 · 브리핑 · 알림 목록에서는 lib/twins.js가 하나로 합쳐 보인다).
  */
-function deviceTwinCleanup(env, userId) {
+export function deviceTwinCleanup(env, userId) {
   return env.DB.prepare(
     `DELETE FROM events WHERE user_id = ? AND source = 'device' AND moved_to IS NULL AND remind IS NULL AND important = 0
        AND EXISTS (SELECT 1 FROM events x WHERE x.user_id = events.user_id AND x.source != 'device' AND x.title = events.title AND x.start = events.start)`,
@@ -191,10 +217,9 @@ async function lastDeviceSync(env, userId, now) {
 
 // ── 기간 ─────────────────────────────────────────────────────────
 
-/** 지난 30일 ~ 앞으로 6개월. 한국 0시에 맞춰 하루 동안은 같은 값이다. */
+/** 이번 학기 개강(지난 30일이 더 이르면 그때) ~ 앞으로 6개월. 한국 0시에 맞춰 하루 동안은 같은 값이다(lib/time.js pastFrom) */
 export function syncWindow(now = Date.now()) {
-  const day = kstMidnight(now);
-  return { from: new Date(day - PAST_DAYS * DAY_MS), to: new Date(day + FUTURE_DAYS * DAY_MS) };
+  return { from: new Date(pastFrom(now, PAST_DAYS)), to: new Date(kstMidnight(now) + FUTURE_DAYS * DAY_MS) };
 }
 
 // ── 주소 저장·목록 ───────────────────────────────────────────────
@@ -517,7 +542,7 @@ export async function syncFeed(env, feed, { force = false, now = Date.now(), tex
     }
     const window = syncWindow(now);
     const pre = prefilter(text, window.from.getTime(), window.to.getTime());
-    const hash = await fingerprint(`${kstDate(window.from.getTime())}\n${pre.calendar}`);
+    const hash = await fingerprint(`${kstDate(window.from.getTime())}~${kstDate(window.to.getTime())}\n${pre.calendar}`); // 끝도 넣는다: 앞 끝은 학기 내내 같아서
     if (!force && hash === feed.last_hash) {
       await env.DB.prepare('UPDATE feeds SET last_ok_at = ?, last_error = NULL, dead_count = 0 WHERE id = ?').bind(kstIso(now), feed.id).run();
       return { kind, ok: true, same: true, count: feed.item_count ?? null };

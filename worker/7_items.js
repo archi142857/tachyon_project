@@ -35,7 +35,7 @@ import { json, fail, readJson } from './lib/http.js';
 import { kstDate, kstIso, DAY_MS } from './lib/time.js';
 import { logStatement } from './lib/log.js';
 import { isLinked } from './12_gcal.js';
-import { mergeTwins, twinGroups } from './lib/twins.js';
+import { mergeTwins, twinGroups, visibleFilter } from './lib/twins.js';
 
 const FEED_SOURCES = new Set(['etl', 'google', 'apple', 'naver', 'device']);
 const FEED_NAMES = { etl: 'eTL', google: '구글 캘린더', apple: '애플 캘린더', naver: '네이버 캘린더', device: '폰 캘린더' };
@@ -119,14 +119,17 @@ async function listEvents(url, env, user) {
   const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
   if (!(days > 0 && days <= MAX_RANGE_DAYS)) return fail(400, `기간은 1~${MAX_RANGE_DAYS}일이에요(to는 from보다 뒤)`);
   // 글자 비교: '2026-11-12' < '2026-11-12T…' 이라 종일·시각 일정이 섞여도 순서·겹침이 맞다(lib/time.js)
-  const { results } = await env.DB.prepare(
-    `SELECT ${EVENT_COLUMNS} FROM events
-      WHERE user_id = ?1 AND moved_to IS NULL AND start >= ?4 AND start < ?3 AND (COALESCE("end", start) > ?2 OR start >= ?2)
-      ORDER BY start, id`,
-  )
-    .bind(user.id, from, to, kstDate(Date.parse(`${from}T00:00:00+09:00`) - EVENT_LOOKBACK_DAYS * DAY_MS))
-    .all();
-  return json({ ok: true, events: mergeTwins(results) });
+  const [{ results }, keep] = await Promise.all([
+    env.DB.prepare(
+      `SELECT ${EVENT_COLUMNS} FROM events
+        WHERE user_id = ?1 AND moved_to IS NULL AND start >= ?4 AND start < ?3 AND (COALESCE("end", start) > ?2 OR start >= ?2)
+        ORDER BY start, id`,
+    )
+      .bind(user.id, from, to, kstDate(Date.parse(`${from}T00:00:00+09:00`) - EVENT_LOOKBACK_DAYS * DAY_MS))
+      .all(),
+    visibleFilter(env, user.id), // 오래된 폰 사본 · 종강 뒤 수업 반복은 빼고(lib/twins.js)
+  ]);
+  return json({ ok: true, events: mergeTwins(results.filter(keep)) });
 }
 
 // ── 고치기·지우기 ────────────────────────────────────────────────
@@ -401,6 +404,7 @@ async function listReminders(url, env, user) {
   const wake = Math.min(12, Math.max(4, Number(q.get('wake')) || 7));
   const now = Date.now();
   const [from, to] = [kstDate(now), kstDate(now + (REMIND_DAYS + 2) * DAY_MS)]; // 하루 전 알림까지 넉넉히 읽고 시각으로 거른다
+  const keep = await visibleFilter(env, user.id, now); // 달력에 안 보이는 일정은 울리지도 않게
   const [events, tasks, week] = await env.DB.batch([
     // source · important · 순서는 합치기(mergeTwins)에 쓴다: 여러 캘린더에서 온 같은 일정이 두 번 울리지 않게.
     // remind로 거르지 않고 다 읽어 합친 뒤 거른다: 알림이 가려지는 줄에만 있어도 달력에 보이는 줄 번호(ref)로 나가게(한 사람 16일 치라 작다)
@@ -424,7 +428,7 @@ async function listReminders(url, env, user) {
   const open = taskRows.filter((t) => t.due >= from);
   const today = Date.parse(`${from}T00:00:00+09:00`);
   const list = [
-    ...mergeTwins(usable(events.results, ['start', 'end'])).filter((r) => r.remind != null).map((r) => reminderOf('event', r)),
+    ...mergeTwins(usable(events.results, ['start', 'end']).filter(keep)).filter((r) => r.remind != null).map((r) => reminderOf('event', r)),
     ...open.filter((t) => t.remind != null).map((r) => reminderOf('task', r)),
     ...(auto ? open.filter((t) => t.remind == null && !(morning && DATE.test(t.due))).map((r) => dueSoonOf(r, wake, now)).filter(Boolean) : []),
   ]
@@ -436,7 +440,7 @@ async function listReminders(url, env, user) {
     reminders: capAuto(list, now)
       .filter((r) => r.at > now)
       .map((r) => ({ ...r, at: kstIso(r.at) })),
-    ...(morning ? { mornings: morningsOf(mergeTwins(usable(week.results, ['start', 'end'])), taskRows, now) } : {}),
+    ...(morning ? { mornings: morningsOf(mergeTwins(usable(week.results, ['start', 'end']).filter(keep)), taskRows, now) } : {}),
   });
 }
 

@@ -45,7 +45,13 @@ export const CAL_NAME = 'Tachyon';
 const CAL_COLOR = '#3b5bdb';
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 폰 캘린더를 읽는 기간: 서버 수집 기간(30일 전 ~ 183일 뒤)보다 하루씩 넓게. 넘는 것은 서버가 버린다
-const range = (now = Date.now()) => ({ startDate: now - 31 * DAY_MS, endDate: now + 184 * DAY_MS });
+// 앞 끝 = 이번 학기 개강(서버 worker/lib/time.js termStart와 같은 날 — 서버가 기간 밖은 버린다), 지난 31일이 더 이르면 그때
+const termStart = (now) => {
+  const d = new Date(now + 9 * 3600000);
+  const [y, m] = [d.getUTCFullYear(), d.getUTCMonth() + 1];
+  return Date.parse(m >= 9 ? `${y}-09-01T00:00:00+09:00` : m >= 3 ? `${y}-03-02T00:00:00+09:00` : `${y - 1}-09-01T00:00:00+09:00`);
+};
+const range = (now = Date.now()) => ({ startDate: Math.min(now - 31 * DAY_MS, termStart(now)), endDate: now + 184 * DAY_MS });
 
 let me = ''; // 지금 로그인한 계정 id(App.jsx가 열 때 알려 준다)
 export const setDeviceUser = (id) => {
@@ -139,7 +145,8 @@ export async function syncDevice(ask = false, ifChanged = false) {
   if (me) localStorage.setItem(OWNER_KEY, me);
   const { events } = await calendar.findEvents(range());
   const mine = events.filter((e) => e.calendarName !== CAL_NAME); // Tachyon이 써 넣은 일정은 다시 올리지 않는다
-  const list = mine.map((e) => ({ id: e.id, title: e.title, start: e.startDate, end: e.endDate, allDay: Boolean(e.isAllDay), place: e.location }));
+  // cal = 폰 캘린더 id: 서버가 구글 연동과 겹치는 캘린더(같은 구글 계정)를 통째로 뺀다(worker/2_collect_ics.js mirroredCalendars)
+  const list = mine.map((e) => ({ id: e.id, cal: e.calendarId ?? null, title: e.title, start: e.startDate, end: e.endDate, allDay: Boolean(e.isAllDay), place: e.location }));
   const sig = JSON.stringify(list);
   if (ifChanged && sig === sent) return null;
   const out = await sendDeviceEvents(list).catch((err) => {

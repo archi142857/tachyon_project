@@ -9,7 +9,8 @@
 // ponytail: 합친 것을 고치거나 지우면 남는 것 하나만 바뀐다 — 시각 · 제목이 달라지면 가려 있던 다른 캘린더 것이 다시 보인다.
 //   자주 그러면 합친 id들을 화면에 넘겨 같이 고치기.
 
-import { DAY_MS, kstDate } from './time.js';
+import { DAY_MS, kstDate, kstIso } from './time.js';
+import { semesterEnd } from '../3_memo_popup.js';
 
 const RANK = { etl: 1, google: 2, apple: 2, naver: 2, device: 3 };
 const WINDOW_MS = 30 * 60000;
@@ -89,4 +90,35 @@ export function mergeTwins(events) {
   return twinGroups(events)
     .map(merge)
     .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.id - b.id));
+}
+
+// ── 보이지 않게 할 일정 ──────────────────────────────────────────
+
+const STALE_DEVICE_MS = 3 * DAY_MS;
+const OUTSIDE = new Set(['device', 'google', 'apple', 'naver']);
+
+/**
+ * 달력 · 브리핑 · 알림에서 뺄 일정을 고르는 함수 → (row) => 보이면 true. DB는 그대로 둔다(다시 받으면 바로 맞는다). 11-28 수집 감사:
+ * 1. 구글을 연동했는데 폰 캘린더를 3일 넘게 못 받았으면 폰 사본(device)을 뺀다. 구글에서 옮기거나 끝낸 일정이 폰 사본으로 옛 자리에 남았다
+ *    (한 계정 362줄 — 폰은 앱을 열 때만 올린다). 구글 연동이 같은 일정을 새로 받는다.
+ * 2. eTL 수업(api-class)과 이름이 같은 바깥 캘린더(폰 · 구글 · 애플 · 네이버) 일정은 그 학기 종강 뒤면 뺀다. 그쪽 매주 반복은 종강을 몰라
+ *    5월까지 이어졌다(124줄). 종강 = 그 과목 마지막 eTL 수업 날의 학기 끝(3_memo_popup.js semesterEnd, 2026-2학기 12-14).
+ * 사람이 리마인드 · 중요를 고른 줄은 남긴다. row에는 title · start · source · remind · important가 있어야 한다
+ */
+export async function visibleFilter(env, userId, now = Date.now()) {
+  const [stale, lectures] = await env.DB.batch([
+    env.DB.prepare(
+      "SELECT EXISTS (SELECT 1 FROM gcal WHERE user_id = ?1) AND NOT EXISTS (SELECT 1 FROM log WHERE action = 'device_sync' AND at >= ?2 AND user_id = ?1) AS hide",
+    ).bind(userId, kstIso(now - STALE_DEVICE_MS)),
+    env.DB.prepare("SELECT title, max(start) AS last FROM events WHERE user_id = ? AND source = 'etl' AND ext_id LIKE 'api-class-%' GROUP BY title").bind(userId),
+  ]);
+  const hideDevice = Boolean(stale.results[0]?.hide);
+  const endOf = new Map(lectures.results.map((r) => [key(r.title), semesterEnd(r.last.slice(0, 10))]));
+  return (row) => {
+    if (row.remind != null || row.important) return true;
+    if (hideDevice && row.source === 'device') return false;
+    if (!OUTSIDE.has(row.source)) return true;
+    const end = endOf.get(key(row.title));
+    return !end || row.start.slice(0, 10) <= end;
+  };
 }

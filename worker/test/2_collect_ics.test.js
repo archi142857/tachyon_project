@@ -78,10 +78,10 @@ test('주소 저장 → 바로 받기: eTL 과제는 tasks, 나머지는 events'
   assert.equal(res.status, 200);
   assert.equal(data.results.length, 2);
   assert.ok(data.results.every((r) => r.ok && r.saved), JSON.stringify(data.results));
-  assert.deepEqual(data.results.map((r) => [r.kind, r.tasks, r.events]), [['etl', 2, 1], ['google', 0, 7]]); // 화면: '과제 2개를 찾았어요'
+  assert.deepEqual(data.results.map((r) => [r.kind, r.tasks, r.events]), [['etl', 2, 2], ['google', 0, 7]]); // 화면: '과제 2개를 찾았어요'
 
   assert.equal(await count(env, 'tasks', "source = 'etl'"), 2);
-  assert.equal(await count(env, 'events', "source = 'etl'"), 1); // 지난 시험은 기간 밖
+  assert.equal(await count(env, 'events', "source = 'etl'"), 2); // 9/20 지난 시험도 이번 학기(9/1 개강부터)라 기간 안
   assert.equal(await count(env, 'events', "source = 'google'"), 7); // 수업 11/2~12/7 월요일 6번 + 모임 1
 
   const t101 = await env.DB.prepare("SELECT due FROM tasks WHERE ext_id = 'event-assignment-101'").first();
@@ -142,10 +142,10 @@ test('기간 밖 지난 일정은 지우지 않고, 빈 캘린더(잠깐 오류)
   const { env, user } = await setup();
   await saveBoth(env, user);
   await env.DB.prepare('INSERT INTO events (user_id, title, start, "end", source, ext_id) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(user.id, '예시 지난 일정', '2026-09-01T10:00:00+09:00', '2026-09-01T11:00:00+09:00', 'google', 'gone@example')
+    .bind(user.id, '예시 지난 일정', '2026-08-20T10:00:00+09:00', '2026-08-20T11:00:00+09:00', 'google', 'gone@example')
     .run();
-  // 기간(10/10부터) 앞에 시작해 기간 안까지 이어지는 긴 일정, 10/10 0시에 끝난(기간 밖) 하루 종일 일정
-  for (const [ext, start, end] of [['long@example', '2026-09-25', '2026-10-20'], ['edge@example', '2026-10-01', '2026-10-10']]) {
+  // 기간(9/1 개강부터) 앞에 시작해 기간 안까지 이어지는 긴 일정, 9/1 0시에 끝난(기간 밖) 하루 종일 일정
+  for (const [ext, start, end] of [['long@example', '2026-08-25', '2026-09-10'], ['edge@example', '2026-08-20', '2026-09-01']]) {
     await env.DB.prepare('INSERT INTO events (user_id, title, start, "end", source, ext_id) VALUES (?, ?, ?, ?, ?, ?)').bind(user.id, '예시 긴 일정', start, end, 'google', ext).run();
   }
   web.set(GOOGLE_URL, googleCalendar({ withParty: false }));
@@ -338,7 +338,9 @@ test('FEEDS_PER_RUN만큼만, 오래 안 받은 것부터', async () => {
 
 test('기간·힌트 도우미', () => {
   const w = syncWindow(NOW);
-  assert.equal(w.from.toISOString(), '2026-10-09T15:00:00.000Z'); // 한국 10/10 0시
+  assert.equal(w.from.toISOString(), '2026-08-31T15:00:00.000Z'); // 한국 9/1 0시(이번 학기 개강이 지난 30일보다 이르다)
+  assert.equal(syncWindow(Date.parse('2026-09-15T03:00:00Z')).from.toISOString(), '2026-08-15T15:00:00.000Z'); // 개강 직후엔 지난 30일(8/16)
+  assert.equal(syncWindow(Date.parse('2027-01-10T03:00:00Z')).from.toISOString(), '2026-08-31T15:00:00.000Z'); // 1월은 지난해 2학기 개강부터
   assert.equal(w.to.toISOString(), '2027-05-10T15:00:00.000Z'); // 한국 2027-05-11 0시
   assert.equal(urlHint('https://calendar.google.com/calendar/ical/x/private-abcdef/basic.ics'), 'calendar.google.com/…cdef');
   assert.equal(urlHint('https://myetl.snu.ac.kr/feeds/calendars/user_abc123.ics'), 'myetl.snu.ac.kr/…c123');
@@ -883,4 +885,24 @@ test('받기: 다른 주소로 넘기면 그 칸 모양일 때만 3번까지 따
     assert.equal(asked.length, tries); // 다른 곳: 넘긴 곳에 요청 안 함. 제자리로 넘기기: 처음 1번 + 따라간 3번
     assert.ok(!asked.includes('https://evil.example/published/2/x.ics'));
   }
+});
+
+test('폰 캘린더(11-28 감사): 구글 연동이 받는 구글 캘린더의 폰 사본은 캘린더째 빼고, 두 캘린더에 같은 일정(공휴일 둘)은 하나만', async () => {
+  const { env, user } = await setup();
+  const at = (iso) => Date.parse(iso);
+  const send = async (events) => (await handle(req('/api/feeds/device', { method: 'POST', body: JSON.stringify({ events }) }), env, makeCtx(), user)).json();
+  env.DB.sqlite.prepare("INSERT INTO gcal (user_id, refresh, hook) VALUES (?, 'x', 'https://example.invalid')").run(user.id);
+  const google = env.DB.sqlite.prepare("INSERT INTO events (user_id, title, start, source, ext_id, gcal_id) VALUES (?, ?, ?, 'google', ?, ?)");
+  for (let d = 10; d <= 14; d++) google.run(user.id, `예시 구글 ${d}`, `2026-11-${d}T09:00:00+09:00`, `g${d}`, `g${d}`);
+  const mirror = [10, 11, 12, 13].map((d) => ({ id: `m${d}`, cal: '3', title: `예시 구글 ${d}`, start: at(`2026-11-${d}T00:00:00Z`) }));
+  // 구글에서 옮겨 이름 · 시작이 달라진 옛 사본도 같은 캘린더라 같이 빠진다
+  mirror.push({ id: 'm-old', cal: '3', title: '예시 구글 옮기기 전', start: at('2026-11-15T00:00:00Z') });
+  const mine = [
+    { id: 'h1', cal: '7', title: '예시 공휴일', start: at('2026-12-25T00:00:00Z'), allDay: true },
+    { id: 'h2', cal: '8', title: '예시 공휴일', start: at('2026-12-25T00:00:00Z'), allDay: true },
+    { id: 'x1', cal: '9', title: '예시 폰에만', start: at('2026-11-20T03:00:00Z') },
+  ];
+  assert.equal((await send([...mirror, ...mine])).count, 2);
+  const titles = env.DB.sqlite.prepare("SELECT title FROM events WHERE source = 'device' ORDER BY start").all().map((r) => r.title);
+  assert.deepEqual(titles, ['예시 폰에만', '예시 공휴일']);
 });

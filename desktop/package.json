@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "description": "Tachyon 데스크톱 앱: 배포 사이트를 창 하나에 띄우고 빠른 메모 · eTL 원터치 · 브라우저 로그인을 붙인다",
   "main": "main.js",
+  "homepage": "https://tachyon.tachyon-project.workers.dev",
+  "author": { "name": "Tachyon Project", "email": "tachyon@tachyon-project.invalid" },
   "private": true,
   "scripts": {
     "start": "electron .",

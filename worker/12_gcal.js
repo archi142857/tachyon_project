@@ -30,8 +30,8 @@ import { getCookie, cookie } from './lib/auth.js';
 import { readFlow, signFlow } from './1_login.js';
 import { json, fail } from './lib/http.js';
 import { dbProblem } from './lib/dberror.js';
-import { kstIso, kstDate, DAY_MS } from './lib/time.js';
-import { syncWindow } from './2_collect_ics.js';
+import { kstIso, kstDate, kstMidnight, DAY_MS } from './lib/time.js';
+import { syncWindow, deviceTwinCleanup } from './2_collect_ics.js';
 
 const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
@@ -44,6 +44,10 @@ const APP_RETURN = 'tachyon://gcal'; // 앱(app/README.md)이 받는 주소 — 
 const TICKET_SECONDS = 120;
 const now = () => Math.floor(Date.now() / 1000);
 export const SKIP = ['google', 'apple', 'naver', 'device']; // 넣지 않는 출처(그 캘린더에 이미 있음). 8_calendar_feed 구독 주소도 이것을 뺀다
+// 이 일정(events)과 같은 일이 구글 연동으로 받은 구글 일정에 있다: 같은 날 + 이름이 서로를 품음(띄어쓰기 무시). (user_id, start) 색인으로 그날만 본다
+const GOOGLE_TWIN = `EXISTS (SELECT 1 FROM events x WHERE x.user_id = events.user_id AND x.source = 'google'
+    AND x.start >= substr(events.start, 1, 10) AND x.start < date(substr(events.start, 1, 10), '+1 day')
+    AND (instr(replace(x.title, ' ', ''), replace(events.title, ' ', '')) > 0 OR instr(replace(events.title, ' ', ''), replace(x.title, ' ', '')) > 0))`;
 const TC_ID = /^tc[0-9a-f]{30}(_|$)/; // Tachyon이 정한 구글 id('tc' + 16진 30자, push)와 그 반복 회차. 구글이 만든 id도 'tc'로 시작할 수 있어 모양 전체로 본다
 const PER_RUN = 200; // 한 번에 보내는 넣기·고치기·지우기(batch 4번). ponytail: 나머지는 다음 쓰기·30분 Cron이 잇는다
 const USERS_PER_CRON = 3; // 한 사람에 외부 요청 3~12개·DB 질의 약 14개 → 무료 요금제 한 번 50개 안. ponytail: 사람이 많아지면 Cron을 자주
@@ -266,7 +270,7 @@ export async function scheduled(event, env) {
 
 // ── 맞추기 ───────────────────────────────────────────────────────
 
-/** 보내기 → (pull이면) 받아 오기 → 알림 채널이 하루 안에 끝나면 새로. 실패는 gcal.error에 적는다. 받았으면 바뀐 일정 수를 돌려준다.
+/** 보내기 → (pull이면) 받아 오기(처음엔 받기 → 보내기) → 알림 채널이 하루 안에 끝나면 새로. 실패는 gcal.error에 적는다. 받았으면 바뀐 일정 수를 돌려준다.
  *  gap(ms): 그 안에 받은 적이 있으면 아무것도 안 한다(화면의 '지금 맞추기'를 자주 불러도 구글 · D1을 마구 쓰지 않게) */
 export async function sync(env, userId, { pull = true, token = null, now = Date.now(), gap = 0 } = {}) {
   const row = await env.DB.prepare('SELECT * FROM gcal WHERE user_id = ?').bind(userId).first();
@@ -274,9 +278,13 @@ export async function sync(env, userId, { pull = true, token = null, now = Date.
   if (gap && row.pulled_at > now - gap) return;
   const auth = async () => (token ??= await accessToken(env, row));
   try {
-    await push(env, userId, auth, now);
+    // 처음(다시 연결 포함)은 받기 먼저: 구글에 이미 있는 일정을 알고 나서 보내야 같은 일정을 한 번 더 넣지 않는다(push의 GOOGLE_TWIN, 11-28)
+    const first = pull && !row.pulled_at;
+    const daily = !row.full_at || row.full_at < now - DAY_MS; // 받기가 기간 전체를 받는 차례(하루 한 번)
+    if (!first) await push(env, userId, auth, now, daily);
     if (!pull) return;
     const changed = await pullChanges(env, row, auth, now);
+    if (first) await push(env, userId, auth, now, true);
     // 알림 채널은 못 열어도 맞추기는 된 것: 오류로 적지 않고 다음 맞추기 · Cron이 다시 연다
     if (!row.channel_exp || row.channel_exp < now + DAY_MS) await watch(env, row, await auth()).catch((err) => console.error('구글 캘린더: 알림 채널 열기 실패', err && err.message));
     return changed;
@@ -293,15 +301,29 @@ function range(now) {
 }
 
 /** Tachyon → 구글 */
-async function push(env, userId, auth, now) {
+async function push(env, userId, auth, now, daily = false) {
   const { fromDay, toDay } = range(now);
-  const [, rows, gone] = await env.DB.batch([
+  // 새로 보내는 것은 지난 30일부터(수집 기간은 학기 개강부터지만 지난 일정을 구글에 새로 채우지는 않는다)
+  const sendFrom = kstDate(kstMidnight(now) - 30 * DAY_MS);
+  const [, , , rows, gone] = await env.DB.batch([
+    // 11-28 감사: 구글에 이미 있는 일정(같은 날 · 이름이 서로를 품음, 띄어쓰기 무시)을 Tachyon이 한 번 더 넣어 구글 · 노션 캘린더에 두 번 보였다
+    // (보낸 40줄 중 25줄) → 이미 보낸 그런 사본은 구글에서 지우고(gcal_gone) 짝을 끊는다(그 사람의 보낸 일정을 다 훑어서 하루 한 번, daily).
+    // 아래 id 정하기도 그런 일정은 건너뛴다
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO gcal_gone (user_id, gcal_id) SELECT user_id, gcal_id FROM events
+        WHERE ?6 AND user_id = ?1 AND gcal_id LIKE 'tc%' AND source NOT IN (${SKIP.map((_, i) => `?${i + 2}`).join(', ')}) AND ${GOOGLE_TWIN}`,
+    ).bind(userId, ...SKIP, daily ? 1 : 0),
+    env.DB.prepare(
+      `UPDATE events SET gcal_id = NULL, gcal_seen = NULL
+        WHERE ?6 AND user_id = ?1 AND gcal_id LIKE 'tc%' AND source NOT IN (${SKIP.map((_, i) => `?${i + 2}`).join(', ')}) AND ${GOOGLE_TWIN}`,
+    ).bind(userId, ...SKIP, daily ? 1 : 0),
     // 아직 짝이 없는 일정에 구글 id를 먼저 정해 둔다(보내다 끊겨도 다음에 같은 id로 → 두 번 안 들어감). base32hex 32자.
     // gcal_seen 'off' = 구글에서 지운 eTL 일정(pullChanges) → 다시 넣지 않는다
     env.DB.prepare(
       `UPDATE events SET gcal_id = 'tc' || lower(hex(randomblob(15)))
-        WHERE user_id = ? AND gcal_id IS NULL AND gcal_seen IS NULL AND moved_to IS NULL AND source NOT IN (${SKIP.map(() => '?').join(', ')}) AND start >= ? AND start < ?`,
-    ).bind(userId, ...SKIP, fromDay, toDay),
+        WHERE user_id = ?1 AND gcal_id IS NULL AND gcal_seen IS NULL AND moved_to IS NULL AND source NOT IN (${SKIP.map((_, i) => `?${i + 4}`).join(', ')})
+          AND start >= ?2 AND start < ?3 AND NOT ${GOOGLE_TWIN}`,
+    ).bind(userId, sendFrom, toDay, ...SKIP),
     // 기간 안 일정 + 맞춘 뒤 기간 뒤(6개월 넘어)로 옮긴 일정(맞춘 시작과 다름). ponytail: 기간 앞(30일 전)으로 옮긴 것은 못 봄 — 지난 일정을 다 읽어야 해서
     env.DB.prepare(
       `SELECT id, title, start, "end", place, source, moved_to, gcal_id, gcal_seen FROM events
@@ -440,8 +462,11 @@ async function pullChanges(env, row, auth, now) {
     env.DB.prepare("DELETE FROM events WHERE ?1 AND user_id = ?2 AND gcal_seen = 'gone'").bind(dead.length || whole ? 1 : 0, userId),
     env.DB.prepare('UPDATE gcal SET pulled_at = ?, full_at = ?, error = NULL WHERE user_id = ?').bind(now, full ? now : row.full_at, userId),
   ]);
+  // 11-28 감사: 새로 받은 구글 일정과 이름 · 시작이 같은 폰 사본이 폰이 다시 올릴 때까지 남아 693줄이 겹쳤다 → 새 줄이 들어왔으면 바로 치운다
+  // (폰 일정 전체를 훑으니 새 줄이 있을 때 · 하루 한 번 전체 받기 때만 — 전체 받기가 그전에 쌓인 사본도 치운다)
+  const cleaned = done[2].meta?.changes || full ? await deviceTwinCleanup(env, userId).run() : null;
   // 바뀐 일정 줄 수(gcal 줄을 고치는 맨 끝 질의는 빼고, 0이면 화면이 다시 받지 않는다). 한 일정이 두 번 셀 수는 있다
-  return done.slice(0, -1).reduce((n, r) => n + (r.meta?.changes ?? 0), 0);
+  return done.slice(0, -1).reduce((n, r) => n + (r.meta?.changes ?? 0), cleaned?.meta?.changes ?? 0);
 }
 
 async function listEvents(token, from, to, updatedMin) {

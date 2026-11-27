@@ -43,7 +43,7 @@ import { askJson } from './llm.js';
 import { SCHEMA, SYSTEM, mightHaveDates, noticeText, userMessage } from './prompts/etl_notice.js';
 import { seal, unseal } from './lib/secret.js';
 import { fail, json, readJson } from './lib/http.js';
-import { DAY_MS, KST_MS, kstDate, kstIso, kstMidnight } from './lib/time.js';
+import { DAY_MS, KST_MS, kstDate, kstIso, kstMidnight, pastFrom } from './lib/time.js';
 import { logStatement } from './lib/log.js';
 import { expandWeekly, semesterEnd } from './5_timetable_photo.js';
 import { addFeed } from './2_collect_ics.js';
@@ -60,7 +60,8 @@ const MANUAL_GAP_MS = 60 * 1000;
 const MANUAL_BUDGET = 45; // 연결 · 지금 받기 한 번에 쓰는 eTL·AI 요청 수(무료 요금제 한 번 50개 안)
 const FETCH_TIMEOUT_MS = 15000;
 const DOWNLOAD_TIMEOUT_MS = 60000; // 강의자료 내려받기: eTL이 첫 답(머리글)을 줄 때까지만
-const PAST_DAYS = 30; // 공지·과목 일정을 보는 기간: 지난 30일 ~ 앞으로 6개월
+const PAST_DAYS = 30; // 공지·과목 일정을 보는 기간: 이번 학기 개강(지난 30일이 더 이르면 그때, lib/time.js pastFrom) ~ 앞으로 6개월.
+// 11-28: 지난 30일만 보아서 연결 30일 넘게 전(9월 · 10월 초)에 올라온 기말 · 휴강 공지가 일정이 되지 않았다
 const FUTURE_DAYS = 183;
 const AI_PER_USER = 3; // 한 번에 AI로 읽는 새 공지 수(나머지는 다음 차례)
 const FILES_PER_COURSE = 30;
@@ -449,7 +450,7 @@ export async function collectUser(env, userId, { force = false, minGapMs = 0, no
   }
   const get = canvas(token, budget, doFetch);
   const terms = row.term ? [row.term] : termNames(now);
-  const from = new Date(kstMidnight(now) - PAST_DAYS * DAY_MS).toISOString();
+  const from = new Date(pastFrom(now, PAST_DAYS)).toISOString();
   const to = new Date(kstMidnight(now) + FUTURE_DAYS * DAY_MS).toISOString();
 
   try {
@@ -480,7 +481,7 @@ export async function collectUser(env, userId, { force = false, minGapMs = 0, no
 
     const notices = [];
     const noticeBody = new Map();
-    const askNotices = (codes) => perCourse(get, '/announcements', { 'context_codes[]': codes, start_date: from, end_date: new Date(now + DAY_MS).toISOString(), per_page: 50 });
+    const askNotices = (codes) => perCourse(get, '/announcements', { 'context_codes[]': codes, start_date: from, end_date: new Date(now + DAY_MS).toISOString(), per_page: 100 }); // 학기 내내 → 한 쪽 100개
     for (let i = 0; i < contexts.length; i += 10) {
       const codes = contexts.slice(i, i + 10);
       let part = await askNotices(codes);
@@ -760,7 +761,7 @@ async function readNotices(env, userId, { noticeBody, budget, now, doFetch, toke
     .bind(userId)
     .all();
   const writes = [];
-  const since = kstIso(kstMidnight(now) - PAST_DAYS * DAY_MS); // 공지를 받는 기간의 시작(collectUser from과 같은 때)
+  const since = kstIso(pastFrom(now, PAST_DAYS)); // 공지를 받는 기간의 시작(collectUser from과 같은 때)
   let asked = 0;
   for (const n of results) {
     // 이번 차례에 글을 못 받은 공지(그 과목 공지를 못 받음 · 한도)는 읽지 않은 채 다음 차례에 — 받는 기간이 지난 것만 아래에서 'none'
@@ -835,7 +836,7 @@ export const tagOf = (items) => KIND_ORDER.find((k) => items.some((it) => it && 
 
 /** AI가 찾은 칸 → 일정. 제목은 '과목 + 공지에 쓴 말'(예: '생명과학 중간고사', '생명과학 휴강'). 날짜 모름·기간 밖은 뺀다 */
 export function noticeEvents(notice, items, now = Date.now()) {
-  const first = kstDate(kstMidnight(now) - PAST_DAYS * DAY_MS);
+  const first = kstDate(pastFrom(now, PAST_DAYS));
   const last = kstDate(kstMidnight(now) + FUTURE_DAYS * DAY_MS);
   const out = [];
   items.forEach((it, i) => {
