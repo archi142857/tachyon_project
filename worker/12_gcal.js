@@ -63,12 +63,14 @@ export async function handle(request, env, ctx, user) {
   }
   if (path === '/api/gcal/sync' && request.method === 'POST') {
     // 맞춘 뒤의 상태를 그대로 돌려준다(11-21): 끊긴 연결(error)이 '연결됨'으로 보이지 않게 — 화면이 한 줄로 알린다.
-    // 실패는 sync가 gcal.error에 적어 두니 500 대신 그 상태로. changed = 받아서 바뀐 일정 수(0이면 화면이 다시 받지 않는다)
+    // 실패는 sync가 gcal.error에 적어 두니 500 대신 그 상태로. changed = 받아서 바뀐 일정 수.
+    // prev = 맞추기 전 받은 시각 — 그 사이 구글 알림 · 다른 기기가 받아 둔 것이 있는지 화면이 본다(Dashboard, 11-27)
     let changed;
-    if (await isLinked(env, user.id)) {
+    const before = await status(env, user.id);
+    if (before.linked) {
       changed = await sync(env, user.id, { gap: 30000 }).catch((err) => console.error('구글 캘린더: 지금 맞추기 실패', err && err.message));
     }
-    return json({ ...(await status(env, user.id)), ...(changed != null && { changed }) });
+    return json({ ...(await status(env, user.id)), prev: before.pulled_at, ...(changed != null && { changed }) });
   }
   if (path === '/api/gcal' && request.method === 'GET') return json(await status(env, user.id));
   if (path === '/api/gcal' && request.method === 'DELETE') return json(await disconnect(env, user.id));
@@ -101,11 +103,13 @@ export async function afterWrite(env, userId) {
 async function status(env, userId) {
   const ready = !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
   try {
-    const row = await env.DB.prepare('SELECT error, pulled_at FROM gcal WHERE user_id = ?').bind(userId).first();
+    const row = await env.DB.prepare('SELECT error, pulled_at, channel_exp FROM gcal WHERE user_id = ?').bind(userId).first();
     const error = !row?.error ? null : row.error === 'reconnect' ? 'reconnect' : 'failed'; // 오류 원문(구글 HTTP 번호 · D1 글)은 내보내지 않는다
-    return { ok: true, ready, linked: !!row, error, pulled_at: row?.pulled_at ? kstIso(row.pulled_at) : null };
+    // live = 구글 알림 채널이 열려 있다(구글에서 고치면 몇 초 안에 받는다). 아니면 화면에 돌아올 때 · 30분마다만
+    const live = !!row && row.channel_exp > Date.now();
+    return { ok: true, ready, linked: !!row, live, error, pulled_at: row?.pulled_at ? kstIso(row.pulled_at) : null };
   } catch (err) {
-    if (noTable(err)) return { ok: true, ready: false, linked: false, error: null, pulled_at: null };
+    if (noTable(err)) return { ok: true, ready: false, linked: false, live: false, error: null, pulled_at: null };
     throw err;
   }
 }

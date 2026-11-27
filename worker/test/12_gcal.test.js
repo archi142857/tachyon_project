@@ -218,8 +218,8 @@ test('연동 안 하면 예전 그대로: 구글 일정 지우기 409, 상태 li
   const { env, event, cookie } = await setup({ link: false });
   const id = (await event('예시 구글', '2026-11-19T10:00:00+09:00', null, 'google', 'uid-2@google.com')).id;
   assert.equal((await call(env, cookie, `/api/events/${id}`, { method: 'DELETE' })).status, 409);
-  assert.deepEqual(await (await call(env, cookie, '/api/gcal')).json(), { ok: true, ready: true, linked: false, error: null, pulled_at: null });
-  assert.deepEqual(await (await call(env, cookie, '/api/gcal/sync', { method: 'POST' })).json(), { ok: true, ready: true, linked: false, error: null, pulled_at: null });
+  assert.deepEqual(await (await call(env, cookie, '/api/gcal')).json(), { ok: true, ready: true, linked: false, live: false, error: null, pulled_at: null });
+  assert.deepEqual(await (await call(env, cookie, '/api/gcal/sync', { method: 'POST' })).json(), { ok: true, ready: true, linked: false, live: false, error: null, pulled_at: null, prev: null });
 });
 
 test('연결: state가 맞아야 하고, refresh 토큰은 잠가 둔다 → 끊으면 Tachyon이 넣은 구글 일정을 지운다', async () => {
@@ -335,11 +335,14 @@ test('지금 맞추기: 바뀐 수(changed)를 주고, 30초 안엔 구글에 �
   const first = await (await call(env, cookie, '/api/gcal/sync', { method: 'POST' })).json();
   assert.equal(first.changed, 1);
   assert.equal(first.error, null);
+  assert.equal(first.live, true, '맞추며 알림 채널을 연다');
+  assert.notEqual(first.prev, first.pulled_at, 'prev = 맞추기 전 받은 시각');
 
   g.calls.length = 0;
   const again = await (await call(env, cookie, '/api/gcal/sync', { method: 'POST' })).json();
   assert.deepEqual(g.calls, [], '30초 안엔 구글에 다시 안 묻는다');
   assert.equal(again.changed, undefined);
+  assert.equal(again.prev, again.pulled_at, '안 받았으면 prev = pulled_at → 그 사이 다른 받기가 없었는지 화면이 이것으로 본다');
 
   await env.DB.prepare('UPDATE gcal SET pulled_at = ?').bind(NOW - 60000).run();
   globalThis.fetch = async () => new Response('', { status: 503 });

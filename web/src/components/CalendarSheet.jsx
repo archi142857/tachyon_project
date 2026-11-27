@@ -215,6 +215,9 @@ export function GoogleSync({ app }) {
           {!broken && st.pulled_at && (
             <span className="hint">
               마지막 동기화 {shortDate(st.pulled_at)} {hhmm(st.pulled_at)}
+              {/* live = 구글 알림 채널이 열림(12_gcal status) — 아니면 화면에 돌아올 때 · 30분마다만 맞춘다 */}
+              {st.live === true && ' · 실시간'}
+              {st.live === false && ' · 돌아올 때 · 30분마다'}
             </span>
           )}
         </div>

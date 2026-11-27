@@ -464,15 +464,33 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   // 화면에 돌아올 때: 앱이면 폰 캘린더를 다시 읽어 바뀐 것만 올리고(돌아올 때마다 — 폰 캘린더에 넣고 곧 돌아와도 보이게, 11-21),
   // 구글 캘린더(12_gcal.js, 11-18)와 맞춘다(30초에 한 번까지). 그 뒤 일정 · 할 일 · 메모를 다시 받는다 — 다른 기기에서 넣은 것이 보이게
   // (맞춘 것이 있으면 바로, 아니면 2분에 한 번까지. 앱은 30초 — 홈 화면 위젯에서 끝낸 할 일은 앱에 알려 주지 않는다). 연결이 돌아오면 막음 없이 바로.
-  // ponytail: 화면을 보는 동안 계속 바뀌게 하려면 주기 받기
+  // 화면을 보는 동안에도(11-27 사람 "캘린더 수정하면 타키온에 실시간 반영"): 구글 연동 중이면 15초마다 서버가 구글에서 받은 시각(pulled_at)만 본다
+  // (D1 한 줄). 구글 알림 채널이 고친 것을 몇 초 안에 받아 두니, 그 시각이 바뀌면 일정을 다시 받는다. 10분 동안 손대지 않으면 쉰다.
+  // ponytail: 15초 주기 살펴보기 — 사람이 많아져 요청 수가 문제면 서버가 밀어 주기(Durable Objects 웹소켓)로
   useEffect(() => {
     let last = 0;
     let lastPhone = 0;
     let loaded = Date.now(); // 처음 받기는 위 effect들이 한다
     let first = true;
+    let seen; // 지금 화면 일정에 들어 있는 구글 받기 시각(pulled_at)
+    let linked = false;
+    let active = Date.now();
+    // 구글 상태 답(맞춤 · 살펴봄)으로 일정을 다시 받을지: 이번 맞추기가 바꿨거나(changed), 그 전에 다른 받기(구글 알림 · 다른 기기 · Cron)가 있었으면
+    const stale = (r) => {
+      linked = r.linked && !r.error;
+      const out = linked && (r.changed > 0 || (seen !== undefined && (r.prev ?? r.pulled_at) !== seen));
+      seen = r.pulled_at;
+      if (out) api.widgetsChanged(); // 앱 위젯 · 리마인드도
+      return out;
+    };
+    const reload = () => {
+      loaded = Date.now();
+      reloadRef.current();
+    };
     const back = () => {
       if (document.hidden) return;
       const t = Date.now();
+      active = t;
       const readPhone = inApp() && !api.isExample() && t - lastPhone >= 5000; // focus · visibilitychange가 같이 와도 한 번
       const syncG = t - last >= 30000;
       if (!readPhone && !syncG) return;
@@ -490,16 +508,20 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       first = false;
       const gcal = syncG
         ? api.syncGcal().then(
-            (r) => (setConn((c) => (c ? { ...c, gcal: r } : c)), r.linked && !r.error && r.changed !== 0),
+            (r) => (setConn((c) => (c ? { ...c, gcal: r } : c)), stale(r)),
             () => false,
           )
         : null;
-      Promise.all([gcal, phone]).then(([linked, sentPhone]) => {
-        if (!linked && !sentPhone && Date.now() - loaded < (inApp() ? 30000 : 120000)) return;
-        loaded = Date.now();
-        reloadRef.current();
+      Promise.all([gcal, phone]).then(([fromGoogle, sentPhone]) => {
+        if (!fromGoogle && !sentPhone && Date.now() - loaded < (inApp() ? 30000 : 120000)) return;
+        reload();
       });
     };
+    const look = setInterval(() => {
+      if (!linked || document.hidden || Date.now() - active > 600000) return;
+      api.getGcal().then((r) => stale(r) && (setConn((c) => (c ? { ...c, gcal: r } : c)), reload()), () => {});
+    }, 15000);
+    const touch = () => (active = Date.now());
     const onOnline = () => {
       last = 0;
       loaded = 0;
@@ -509,10 +531,13 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     window.addEventListener('focus', back);
     document.addEventListener('visibilitychange', back);
     window.addEventListener('online', onOnline);
+    for (const k of ['pointermove', 'pointerdown', 'keydown']) window.addEventListener(k, touch, { passive: true });
     return () => {
+      clearInterval(look);
       window.removeEventListener('focus', back);
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('online', onOnline);
+      for (const k of ['pointermove', 'pointerdown', 'keydown']) window.removeEventListener(k, touch);
     };
   }, []);
   // PC eTL 북마크의 작은 창(EtlLink.jsx, 11-23)이 다른 창에서 연결을 마치면 → 달력 · 할 일을 다시 읽고 한 줄로 알린다
