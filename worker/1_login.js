@@ -6,8 +6,8 @@
 //   GET  /api/login?app=<확인값>     안드로이드 앱의 로그인(아래 '앱 로그인')
 //   GET  /api/login/ticket?t=&v=     앱 로그인의 마지막: 표를 로그인 쿠키로 바꾼다
 //   GET  /api/login/callback        구글이 돌려보내는 곳. users 행을 만들고(google_sub로 찾음, 있으면 이메일·이름만 고침) 로그인 쿠키를 준다
-//   GET  /api/login/me              내 정보 {id, email, name, dept, year} + needsSetup(학과·학년이 비었으면 true)
-//   PUT  /api/login/me              첫 설정: {"dept": "동물생명공학전공", "year": 2}
+//   GET  /api/login/me              내 정보 {id, email, name, dept, year(이번 학년도 학년), entry(학번)} + needsSetup(학과·학번이 비었으면 true)
+//   PUT  /api/login/me              첫 설정: {"dept": "동물생명공학전공", "entry": 2025}(학번 = 입학 연도. 옛 화면의 {"year": 2}도 받는다)
 //   POST /api/login/logout          로그아웃(쿠키 지움)
 //   DELETE /api/login/me            계정 지우기 {"confirm": true}: 내 주소·일정·할 일·메모·브리핑·기록·시간표 사진, eTL·구글 캘린더·AI 앱 연결·공부방,
 //                                   같이 쓰기(친구·그룹·초대 링크)를 모두 지우고 로그아웃 → { ok, gcalLeft? }(true = 구글에 Tachyon 일정이 남았을 수 있음)
@@ -62,11 +62,19 @@ export async function handle(request, env, ctx, user) {
   return fail(404, '없는 주소예요');
 }
 
-export function publicUser(user) {
-  return { id: user.id, email: user.email, name: user.name || null, dept: user.dept || null, year: user.year ?? null };
+export function publicUser(user, now = new Date()) {
+  return { id: user.id, email: user.email, name: user.name || null, dept: user.dept || null, year: gradeOf(user, now), entry: user.entry ?? null };
 }
 
-const needsSetup = (user) => !user.dept || !user.year;
+const needsSetup = (user) => !user.dept || !(user.entry || user.year);
+
+// 학년도: 3월에 바뀐다(한국 시간, 1~2월은 앞 해) — web/src/setup.js schoolYear와 같은 셈
+function schoolYear(now) {
+  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  return kst.getUTCMonth() < 2 ? kst.getUTCFullYear() - 1 : kst.getUTCFullYear();
+}
+// 학번(입학 연도)이 있으면 학년은 부를 때마다 센다(11-28: 학년만 저장해 해가 바뀌면 보이는 학번이 1씩 밀렸다). 8 = '8학년 이상'
+const gradeOf = (user, now) => (user.entry ? Math.min(8, Math.max(1, schoolYear(now) - user.entry + 1)) : (user.year ?? null));
 
 // ── 로그인 시작: 구글로 보낸다 ───────────────────────────────────
 
@@ -222,13 +230,25 @@ export async function exchangeCode(env, code, verifier, redirect) {
 
 async function saveProfile(request, env, user) {
   const body = await readJson(request);
-  if (!body || typeof body !== 'object') return fail(400, 'JSON 본문이 필요해요: {"dept": "…", "year": 2}');
+  if (!body || typeof body !== 'object') return fail(400, 'JSON 본문이 필요해요: {"dept": "…", "entry": 2025}');
   // 글 · 숫자가 아닌 값(객체 · true 등)은 받지 않는다('[object Object]' · 1로 저장되지 않게)
   const dept = body.dept == null ? user.dept : typeof body.dept === 'string' ? body.dept.trim().slice(0, 60) : '';
-  const year = body.year == null ? user.year : ['number', 'string'].includes(typeof body.year) ? Number(body.year) : NaN;
+  const num = (v) => (['number', 'string'].includes(typeof v) ? Number(v) : NaN);
+  const now = new Date();
   if (!dept) return fail(400, '학과를 적어 주세요');
-  if (!Number.isInteger(year) || year < 1 || year > 8) return fail(400, '학년은 1~8 사이 숫자로 적어 주세요');
-  const row = await env.DB.prepare('UPDATE users SET dept = ?, year = ? WHERE id = ? RETURNING *').bind(dept, year, user.id).first();
+  // 학번(entry, 11-28)을 먼저 받는다. 학년(year)만 보낸 옛 화면이면 이번 학년도로 학번을 거꾸로 센다
+  let entry;
+  if (body.entry != null) {
+    entry = num(body.entry);
+    const top = new Date(now.getTime() + 9 * 60 * 60 * 1000).getUTCFullYear(); // 1~2월에는 3월에 들어올 새 학번도 고를 수 있다
+    if (!Number.isInteger(entry) || entry < 1950 || entry > top) return fail(400, '학번은 입학 연도(예: 2025)로 적어 주세요');
+  } else {
+    const year = body.year == null ? gradeOf(user, now) : num(body.year);
+    if (!Number.isInteger(year) || year < 1 || year > 8) return fail(400, '학년은 1~8 사이 숫자로 적어 주세요');
+    entry = body.year == null && user.entry ? user.entry : schoolYear(now) - year + 1;
+  }
+  const year = gradeOf({ entry }, now); // year 칸도 같이 둔다(그 칸을 읽는 옛 코드 · 수치 뽑기)
+  const row = await env.DB.prepare('UPDATE users SET dept = ?, year = ?, entry = ? WHERE id = ? RETURNING *').bind(dept, year, entry, user.id).first();
   if (!row) return fail(401, '로그인이 필요해요'); // 그 사이 계정을 지웠다
   return json({ ok: true, user: publicUser(row), needsSetup: needsSetup(row) });
 }

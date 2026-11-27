@@ -1,7 +1,7 @@
 // 첫 설정: 학과·학번 + 캘린더(ICS) 주소 칸 3개(eTL·구글·애플) + 네이버 캘린더(아이디·애플리케이션 비밀번호, components/NaverFeed.jsx). 모두 건너뛸 수 있다.
 // 캘린더 칸은 한눈에 보이게 이름과 칸만 두고, 찾는 법은 이름 옆 '찾는 법'을 눌러야 펼친다(11-13 사람 "설명이 너무 난잡").
 // 처음에는 두 장이다(11-11 사람 요청): ① 학과·학번만 있는 화면(학과는 칸 밑 목록에서 찾아 고르기, 학번은 목록) → ② 캘린더 연결.
-// 학번은 서버 칸(users.year = 학년)에 맞춰 학년으로 셈해 보낸다(setup.js gradeOf).
+// 학번(입학 연도)을 그대로 보낸다(users.entry, 11-28). 학번이 없는 옛 계정은 학년(year)으로 거꾸로 센다(setup.js entryOf).
 // 메뉴에서 다시 열면(again) 한 장에 둘 다, '건너뛰기' 대신 '닫기'. 넣어 둔 학과·학번은 그대로 채워져 있고,
 // 이미 연결한 캘린더는 빈칸 대신 '연결됨 · 주소 끝 4자'로 보인다(다시 넣을 필요 없음, '주소 바꾸기'를 눌러야 칸이 열린다).
 // '복사한 주소 붙여넣기' 한 번이면 어느 캘린더 주소인지 알아서 맞춰 바로 연결한다(클립보드를 못 읽는 브라우저는 칸에 직접 붙인다).
@@ -28,13 +28,13 @@ import Sheet from '../components/Sheet.jsx';
 import { Pick } from '../components/MeSheet.jsx';
 import { WAKES, readPrefs, savePrefs } from '../prefs.js';
 import { setWake } from '../slots.js';
-import { FEEDS, detectFeed, entryOf, entryYears, feedResult, gradeOf, normalizeIcs, resultLine, unsavedErrors } from '../setup.js';
+import { FEEDS, detectFeed, entryOf, entryYears, feedResult, normalizeIcs, resultLine, unsavedErrors } from '../setup.js';
 
 const EMPTY = { etl: '', google: '', apple: '' };
 
 export default function Setup({ user, example, again, onDone, onDeleted, onLogout }) {
   const [dept, setDept] = useState(user.dept || '');
-  const [entry, setEntry] = useState(entryOf(user.year)); // 학번(입학 연도)
+  const [entry, setEntry] = useState(user.entry ?? entryOf(user.year)); // 학번(입학 연도)
   // 구글 동의 화면에서 돌아옴(/?gcal=…, GoogleSync가 페이지를 옮긴다): 첫 설정이면 캘린더 장을 다시 열고 결과를 한 줄로
   const [gcal, setGcal] = useState(() => (again ? null : new URLSearchParams(window.location.search).get('gcal')));
   const [gcalTurn, setGcalTurn] = useState(0); // 앱에서 구글 연결을 마치고 돌아올 때마다 하나씩 — 구글 칸(GoogleSync)을 새로 그려 연결 상태를 다시 읽게
@@ -241,8 +241,8 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
     setBusy(Object.keys(clean).length ? 'save' : 'me');
     try {
       // 메뉴에서 다시 열면 넣어 둔 학과·학번이 채워져 있다 — 안 바꿨으면 다시 보내지 않는다
-      const changed = dept.trim() !== (user.dept || '') || entry !== entryOf(user.year);
-      if (profile.wants && changed) await saveProfile({ dept: dept.trim(), year: gradeOf(entry) });
+      const changed = dept.trim() !== (user.dept || '') || entry !== (user.entry ?? entryOf(user.year));
+      if (profile.wants && changed) await saveProfile({ dept: dept.trim(), entry });
       else if (!again && !profileSaved) markSetupSkipped(user.id);
       if (!Object.keys(clean).length) {
         onDone();
@@ -279,7 +279,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
     }
     setBusy('me');
     try {
-      await saveProfile({ dept: dept.trim(), year: gradeOf(entry) });
+      await saveProfile({ dept: dept.trim(), entry });
       setProfileSaved(true);
       setStep('feeds');
     } catch (err) {

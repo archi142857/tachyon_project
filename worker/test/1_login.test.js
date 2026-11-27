@@ -101,7 +101,7 @@ test('구글에서 돌아오면 users 행을 만들고 로그인 쿠키를 주�
   // 내 정보 → 첫 설정 필요
   const session = cookies.find((c) => c.startsWith('tachyon_session='));
   const me = await (await call(e, '/api/login/me', { headers: { cookie: session } })).json();
-  assert.deepEqual(me, { ok: true, user: { id: user.id, email: 'student@example.invalid', name: '예시 학생', dept: null, year: null }, needsSetup: true });
+  assert.deepEqual(me, { ok: true, user: { id: user.id, email: 'student@example.invalid', name: '예시 학생', dept: null, year: null, entry: null }, needsSetup: true });
 });
 
 test('다시 로그인하면 같은 사람(google_sub로 찾음), 이메일·이름만 새로', async () => {
@@ -140,6 +140,25 @@ test('첫 설정(학과·학년) 저장, 잘못된 값은 400', async () => {
   assert.equal(ok.needsSetup, false);
   assert.equal(ok.user.dept, '예시학과');
   assert.equal(ok.user.year, 2);
+  const kst = new Date(Date.now() + 9 * 3600e3);
+  const schoolYear = kst.getUTCMonth() < 2 ? kst.getUTCFullYear() - 1 : kst.getUTCFullYear();
+  assert.equal(ok.user.entry, schoolYear - 2 + 1); // 옛 화면이 보낸 학년 → 학번을 거꾸로 센다
+
+  // 학번(11-28): 그대로 두고 학년은 부를 때마다 센다 — 해가 바뀌어도 학번이 밀리지 않는다
+  assert.equal((await put({ dept: '예시학과', entry: 1949 })).status, 400);
+  assert.equal((await put({ dept: '예시학과', entry: '스물다섯' })).status, 400);
+  const byEntry = await (await put({ dept: '예시학과', entry: 2025 })).json();
+  assert.equal(byEntry.user.entry, 2025);
+  const row = await e.DB.prepare('SELECT entry, year FROM users').first();
+  assert.equal(row.entry, 2025);
+  const { publicUser } = await import('../1_login.js');
+  assert.equal(publicUser(row, new Date('2026-11-28T00:00:00+09:00')).year, 2);
+  assert.equal(publicUser(row, new Date('2027-02-28T00:00:00+09:00')).year, 2); // 학년도는 3월에 바뀐다
+  assert.equal(publicUser(row, new Date('2027-03-02T00:00:00+09:00')).year, 3);
+  assert.equal(publicUser({ ...row, entry: 2010 }, new Date('2027-03-02T00:00:00+09:00')).year, 8);
+  assert.equal(publicUser({ ...row, entry: null, year: 3 }).year, 3); // 학번이 없는 옛 줄은 저장한 학년 그대로
+  const keep = await (await put({ dept: '다른학과' })).json(); // 학과만 바꾸면 학번은 그대로
+  assert.equal(keep.user.entry, 2025);
 });
 
 test('실패하면 화면으로 돌려보내며 login_error를 붙인다', async () => {

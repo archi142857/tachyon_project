@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
   email      TEXT NOT NULL,
   name       TEXT,
   dept       TEXT,                        -- 학과
-  year       INTEGER,                     -- 학년
+  year       INTEGER,                     -- 학년(저장한 해 기준). 화면에 보내는 학년은 entry로 그때그때 센다
+  entry      INTEGER,                     -- 학번 = 입학 연도(2025). 11-28 추가: worker/migrations/15_entry_indexes.sql
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+09:00', 'now', '+9 hours'))
   -- 로그인 세션은 표 없이 서명 쿠키(APP_SECRET HMAC, 30일) — worker/lib/auth.js
   -- eTL 토큰은 아래 etl 표(3단계, 11-10)
@@ -31,6 +32,8 @@ CREATE TABLE IF NOT EXISTS feeds (
   dead_count  INTEGER NOT NULL DEFAULT 0, -- 다시 넣어야 하는 실패(401·403·404·410·캘린더 아님·5MB 넘음·네이버 로그인 실패 등)가 마지막 성공 뒤 몇 번인지. 2번이면 Cron이 멈춤
   UNIQUE (user_id, kind)
 );
+-- Cron이 오래 안 본 주소부터 고를 때 feeds 표 전체를 훑지 않게(11-28)
+CREATE INDEX IF NOT EXISTS feeds_due ON feeds (last_try_at);
 
 CREATE TABLE IF NOT EXISTS events (
   id        INTEGER PRIMARY KEY,
@@ -72,6 +75,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   UNIQUE (user_id, source, ext_id)
 );
 CREATE INDEX IF NOT EXISTS tasks_remind ON tasks (user_id, due) WHERE remind IS NOT NULL;
+-- 구독 주소 · 앱 목록의 열린 할 일(8_calendar_feed)이 그 사람 할 일 전부를 읽고 정렬하지 않게(11-28)
+CREATE INDEX IF NOT EXISTS tasks_open_due ON tasks (user_id, due) WHERE done = 0 AND due IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS memos (
   id         INTEGER PRIMARY KEY,
@@ -80,6 +85,8 @@ CREATE TABLE IF NOT EXISTS memos (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S+09:00', 'now', '+9 hours')),
   handled    INTEGER NOT NULL DEFAULT 0   -- 1 = 처리 끝(즉시 팝업에서 저장했거나 밤 정리가 읽음) → 밤 정리가 다시 안 읽는다
 );
+-- 밤 정리 · 메모 목록이 사람마다 메모 표 전체를 훑지 않게(11-28)
+CREATE INDEX IF NOT EXISTS memos_user ON memos (user_id, handled, id);
 
 CREATE TABLE IF NOT EXISTS briefings (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -98,6 +105,8 @@ CREATE TABLE IF NOT EXISTS log (
 );
 -- 의견 한도·같은 오류 찾기(6_feedback)와 수치 뽑기가 action으로 찾는다. 없으면 부를 때마다 log 전체를 읽는다.
 CREATE INDEX IF NOT EXISTS log_action_at ON log (action, at);
+-- 끝낸 할 일 목록(7_items task_done) · 폰 캘린더 받기(device_sync)가 모든 사람의 기록을 훑지 않게(11-28)
+CREATE INDEX IF NOT EXISTS log_user_action_at ON log (user_id, action, at);
 
 -- eTL API(학생 개인 액세스 토큰, 선택). 사용자마다 한 줄. 담당 worker/9_etl.js (소통판 11-10 제안)
 CREATE TABLE IF NOT EXISTS etl (

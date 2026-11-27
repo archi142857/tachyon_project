@@ -7,6 +7,7 @@ import { ME, groupDetail, groupFree, makeTogether, meetView, summary } from './t
 import { CROWDED, dueThisWeek, topThree } from './tasks.js';
 import { clearTaskLocal, forgetTask, keepInMemory } from './taskLocal.js';
 import { addDays, dayStartKst, endOrHour, isDateOnly, repeatEnd, toKstIso, weekStart, weeksLater } from './time.js';
+import { gradeOf } from './setup.js';
 
 // 웹은 같은 주소(/api/...)로 부른다. 안드로이드 앱도 배포된 사이트를 그대로 띄워(app/capacitor.config.json server.url) 같은 주소다.
 // 다른 주소에서 화면을 띄울 때만 VITE_API_BASE에 서버 주소를 넣는다.
@@ -242,13 +243,13 @@ export async function getAdminSummary(days = 14) {
   }
 }
 
-// 학과·학년 저장(빠진 칸은 서버가 지금 값으로 채운다. 합친 결과에 학과 · 학년 1~8이 있어야 받는다)
-export async function saveProfile({ dept, year }) {
+// 학과·학번 저장(entry = 입학 연도, 11-28). 서버가 학번을 두고 학년(year)은 부를 때마다 센다 — 해가 바뀌어도 학번이 밀리지 않게
+export async function saveProfile({ dept, entry }) {
   if (ex) {
-    Object.assign(ex.user, { dept, year, setup_done: true });
+    Object.assign(ex.user, { dept, entry, year: gradeOf(entry), setup_done: true });
     return reply(ex.user);
   }
-  const { user } = await call('PUT', '/api/login/me', { dept, year });
+  const { user } = await call('PUT', '/api/login/me', { dept, entry });
   return { ...user, setup_done: true };
 }
 
