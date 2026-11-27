@@ -329,6 +329,9 @@ describe('초대 앱 링크(11-28, https://…/j/<코드>)', () => {
     const replace = vi.fn();
     const launch = { url: 'https://tachyon.tachyon-project.workers.dev/j/abcd1234' };
     vi.stubGlobal('window', { Capacitor: { Plugins: { App: { addListener: (_n, fn) => (opened = fn), getLaunchUrl: async () => launch } } }, location: { replace } });
+    // Node 22(CI)에는 sessionStorage가 없다(로컬 Node 25+에만 있어 로컬에서만 통과했다) — 시험이 직접 둔다
+    const kept = new Map();
+    vi.stubGlobal('sessionStorage', { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) });
     native.listenAppLogin();
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/?join=abcd1234'));
     native.listenAppLogin(); // 주소를 바꿔 다시 읽힌 화면: 같은 처음 주소로 또 가지 않는다
