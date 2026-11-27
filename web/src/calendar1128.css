@@ -25,7 +25,7 @@ html .cal.wk .cal-grid > .col.today { background: none; }
 /* ── 주간 · 하루: 일정 칸 ── */
 html .cal.wk .cal-grid .ev { z-index: var(--z, auto); }
 html .cal.wk .cal-grid .ev:hover { z-index: 3; }
-html .cal.wk .cal-grid .ev .ev-t { word-break: keep-all; overflow-wrap: normal; } /* 좁아도 낱말 가운데서 끊지 않는다(넘치면 잘림) */
+html .cal.wk .cal-grid .ev .ev-t { word-break: keep-all; overflow-wrap: anywhere; } /* 낱말 가운데서 끊지 않고, 한 낱말이 칸보다 길 때만 끊는다(11-28 테마 점검: '동아ㄹ'처럼 글자 반쪽이 잘렸다) */
 @container (max-width: 56px) { html .cal.wk .cal-grid .ev .ev-t { word-break: keep-all; } }
 html .cal.wk .cal-grid .ev .ev-m .tm:not(:last-child)::after { content: ' · '; }
 
@@ -172,8 +172,8 @@ html[data-theme='오선지'] .page-cal > .card { background: var(--paper); }
 @media (min-width: 900px) { .agenda .ag-scroll > * { max-width: 760px; } } /* 넓은 화면에서 한 줄이 너무 길어 시각과 제목이 멀어지지 않게 */
 
 /* 공휴일(11-28, holidays.js): 일요일처럼 빨간 날짜 + 이름 한 줄. 월 칸도 토 파랑 · 일 빨강(주 · 목록과 같게) */
-html .month-grid .mcell:is(.sun, .hol) .mdn { color: var(--cal-sun); }
-html .month-grid .mcell.sat .mdn { color: var(--cal-sat); }
+html .month-grid .mcell:not(.today):is(.sun, .hol) .mdn { color: var(--cal-sun); } /* 오늘은 색 동그라미 위라 테마 글자색 그대로(11-28 테마 점검: 토요일 오늘 '28'이 파랑 위 파랑) */
+html .month-grid .mcell.sat:not(.today) .mdn { color: var(--cal-sat); }
 html .month-grid .mcell .mhol { display: block; max-width: 100%; overflow: hidden; font-size: 10px; line-height: 1.25; color: var(--cal-sun); text-overflow: ellipsis; white-space: nowrap; }
 .ag-date-btn .ag-hol { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--cal-sun, var(--text2)); }
 
@@ -216,3 +216,27 @@ html[data-theme^='입자'] .month-grid .mline.deadline:is(.hot, .warm)::before {
 html[data-theme^='입자'] .month-grid .mline.deadline.hot { --dl: var(--dl-hot); color: var(--dl-hot); font-weight: 700; }
 html[data-theme^='입자'] .month-grid .mline.deadline.warm { --dl: var(--dl-warm); }
 html .day .ev.slot.short { padding-block: 0; line-height: 16px; font-size: 13px; } html .day .ev.slot.short::before { line-height: 12px; vertical-align: 0; } /* 30분 추천 칸: '추천' 표가 아래로 잘리던 것(11-28 첫사용자 2 · 19) — 한 줄로 */
+
+/* ── 월: 여러 날 일정 = 주(줄)마다 막대 하나(MonthCalendar.jsx barRows, 11-28 재확인: 날마다 같은 칩이 되풀이돼 다른 일정이 '+4'로 밀렸다) ──
+   막대는 시작 칸 안의 한 줄이고, 너비만 그 주의 끝 칸까지 늘린다: (칸 안 너비 100% + 칸 안쪽 여백 둘 + 칸 사이 틈) × 날 수 − 여백 둘 − 틈.
+   지나가는 칸엔 같은 높이의 빈 줄(.mgap)이 있어 막대가 곧게 지나간다. 칸은 옆으로 넘친 것만 보이고(위아래는 그대로 자른다),
+   막대는 뒤 칸 바탕보다 위에 그린다(z-index). --mpad = 칸 안쪽 옆 여백(shell.css 3px · 폰 1px, 입자 9px · 폰 4px) — 여백을 바꾸면 여기도 */
+html .month-grid .mcell { --mpad: 3px; overflow: visible clip; }
+html[data-theme^='입자'] .month-grid .mcell { --mpad: 9px; }
+@media (max-width: 599.98px) {
+  html .month-grid .mcell { --mpad: 1px; }
+  html[data-theme^='입자'] .month-grid .mcell { --mpad: 4px; }
+}
+html .month-grid .mcell > .mline.mbar { position: relative; z-index: 1; flex: none; width: calc(var(--span) * (100% + 2 * var(--mpad) + var(--mgap)) - 2 * var(--mpad) - var(--mgap)); max-width: none; text-overflow: ellipsis; }
+html .month-grid .mcell > .mline.mbar.from { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+html .month-grid .mcell > .mline.mbar.to { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+html .month-grid .mcell > .mline.mgap { visibility: hidden; }
+html[data-theme^='입자'] .month-grid .mcell > .mline.mbar { display: block; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--c) 24%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
+html[data-theme^='입자'] .month-grid .mcell > .mline.mbar::before { content: none; }
+/* 폰 월 칸은 51 px라 이름이 네 글자쯤에서 잘린다(11-28 재확인: 28개 중 14개). 칸에 두 줄 이하만 있고 두 줄 이름이 칸 높이에 들어가면
+   (MonthCalendar.jsx가 재서 .roomy를 붙인다) 이름을 두 줄로 — '생명과학 / 실험'. 줄 높이 13px = MonthCalendar WRAP_LINE. 입자 테마는 한 줄 그대로.
+   칸 안 줄은 눌리지 않는다(flex-shrink 0): 넘치면 아래가 잘릴 뿐 글자 위쪽만 남지 않게 — 들어갈 줄 수는 MonthCalendar useFit이 맞춘다 */
+html .month-grid .mcell > :is(.mline, .mmore, .mhol, .mtop) { flex-shrink: 0; }
+@media (max-width: 599.98px) {
+  html:not([data-theme^='입자']) .month-grid .mcell.roomy > .mline:not(.mbar, .mgap) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 13px; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+}

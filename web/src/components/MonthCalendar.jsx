@@ -7,16 +7,46 @@
 //   오른쪽으로 가며 띠를 남긴다. 지난날 = 띠만 끝까지(점은 지나감), 오늘 = 지금까지 띠 + 빨간 점(1분마다 useNow), 남은 날 = 없음.
 //   같은 날 02:12 사람 "아 이게 아니지 다 이어져야지 저게": 칸마다 따로 그리던 띠를 주(줄)마다 하나로(trailRows → .mtrail) — 칸 사이 틈까지
 //   이어 그리고, 진하기는 시간을 따라 이어진다(줄 끝 = 다음 줄 처음). 그래서 지난 4주가 하나의 궤적이 되어 오늘의 점에서 끝난다.
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hoursText } from '../density.js';
-import { categoryOf, dDay, endOf, isAllDay, kindOf } from '../layout.js';
+import { categoryOf, dDay, endOf, isAllDay, kindOf, packLanes } from '../layout.js';
 import { WEEKDAYS, addDays, dateInput, dayStart, dayStartKst, dueAt, hhmm, kst, minuteOfDay, monthGrid, sameDay } from '../time.js';
 import { holidayOf } from '../holidays.js';
 import DensityRing from './DensityRing.jsx';
 import Icon from './Icon.jsx';
-import { tint } from '../themeName.js';
+import { tint, useThemeName } from '../themeName.js';
 
-const MAX_LINES = 3;
+const MAX_LINES = 3; // 칸 높이를 재기 전(첫 그림 · 시험)에 쓰는 줄 수
+const WRAP_LINE = 13; // 폰에서 이름을 두 줄로 쓸 때 한 줄 높이(calendar1128.css .mcell.roomy와 같은 값)
+
+// 칸에 들어가는 줄 수를 잰다(11-28 재확인: 작은 폰 · 입자 테마에서 셋째 줄과 '+N'이 칸 밑으로 잘리거나 줄이 눌려 글자 위쪽만 보였다).
+// all = '+N' 없이 들어가는 줄 수, more = '+N' 한 줄과 같이 들어가는 줄 수. 판 크기 · 테마가 바뀌면 다시 잰다
+function useFit(ref, theme) {
+  const [fit, setFit] = useState(null);
+  useLayoutEffect(() => {
+    const g = ref.current;
+    if (!g || typeof ResizeObserver !== 'function') return undefined;
+    const measure = () => {
+      const cell = g.querySelector('.mcell');
+      const top = cell?.querySelector('.mtop');
+      const line = g.querySelector('.mcell:not(.roomy) > .mline');
+      if (!top || !line) return;
+      const cs = getComputedStyle(cell);
+      const gap = parseFloat(cs.rowGap) || 0;
+      const room = cell.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - top.offsetHeight;
+      const step = line.offsetHeight + gap;
+      const moreH = (g.querySelector('.mmore')?.offsetHeight || step - gap) + gap;
+      const all = Math.max(1, Math.floor(room / step));
+      const next = { all, more: Math.max(0, Math.floor((room - moreH) / step)), room, step, gap }; // more = 0이면 '+N'만
+      setFit((f) => (f && f.all === next.all && f.more === next.more && Math.abs(f.room - room) < 1 && f.step === step ? f : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(g);
+    return () => ro.disconnect();
+  }, [ref, theme]);
+  return fit;
+}
 
 // 궤적(로고 띠)의 진하기를 시간에 맞춘다: 로고 띠 14% → 41%(60% 자리) → 75%(점 앞). 지금 = 75%, TRAIL_DAYS 전부터는 가장 옅은 14%
 export const TRAIL_DAYS = 28;
@@ -40,13 +70,29 @@ export function trailRows(cells, now) {
   return rows;
 }
 
+// 여러 날 일정(종일 이틀 넘게 · 24시간 넘는 일정)은 칸마다 따로 그리지 않고 주(줄)마다 막대 하나로 잇는다(11-28 재확인: 날마다 같은 칩이
+// 되풀이돼 다른 일정이 '+4'로 밀렸다 — 구글 · 애플 월 보기처럼). 줄 안 자리(lane)는 주간 머리와 같은 packLanes.
+export function isLong(ev) {
+  const len = endOf(ev) - Date.parse(ev.start);
+  return isAllDay(ev) ? len > DAY_MS : len >= DAY_MS;
+}
+export function barRows(cells, events) {
+  const longs = events.filter(isLong);
+  const rows = [];
+  for (let r = 0; r * 7 < cells.length; r++) rows.push(packLanes(longs, cells.slice(r * 7, r * 7 + 7)));
+  return rows;
+}
+
 export default function MonthCalendar({ anchor, events, tasks, now, density, onPrev, onNext, onToday, onJump, onDay, tools }) {
   const cells = monthGrid(anchor.y, anchor.m);
   const t = kst(now);
   const isCurrent = anchor.y === t.y && anchor.m === t.m;
 
   // 일정 · 할 일은 바뀔 때만 한 번 읽어 시작순으로 둔다(42칸마다 다시 읽고 정렬하지 않게)
-  const evs = useMemo(() => events.map((e) => ({ e, s: Date.parse(e.start), end: endOf(e) })).sort((a, b) => a.s - b.s), [events]);
+  const evs = useMemo(() => events.filter((e) => !isLong(e)).map((e) => ({ e, s: Date.parse(e.start), end: endOf(e) })).sort((a, b) => a.s - b.s), [events]);
+  const bars = useMemo(() => barRows(cells, events), [events, anchor.y, anchor.m]);
+  const gridRef = useRef(null);
+  const fit = useFit(gridRef, useThemeName()) || { all: MAX_LINES, more: MAX_LINES }; // cells는 그릴 때마다 새로 만들어 anchor로 대신 본다
   const dues = useMemo(() => tasks.filter((x) => x.due).map((x) => ({ x, at: dueAt(x.due).getTime() })), [tasks]); // 날짜만 마감은 그날 23:59(바로 읽으면 9:00)
 
   const linesOf = (day) => {
@@ -108,32 +154,55 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
           <span key={w}>{w}</span>
         ))}
       </div>
-      <div className="month-grid">
-        {cells.map((day) => {
+      <div className="month-grid" ref={gridRef}>
+        {cells.map((day, i) => {
           const p = kst(day);
+          const c = i % 7;
+          const row = bars[Math.floor(i / 7)];
+          const over = row.filter((b) => b.col <= c && c < b.col + b.span); // 이 칸을 지나는 막대
+          const slots = over.length ? Math.max(...over.map((b) => b.lane)) + 1 : 0; // 막대 자리 수(빈 자리도 맞춰 둔다 — 줄 높이가 같아야 막대가 곧다)
           const lines = linesOf(day);
-          const shown = lines.slice(0, MAX_LINES);
+          const hol = holidayOf(dateInput(day)); // 공휴일(11-28): 날짜 빨강 + 이름 한 줄
+          // 막대 자리는 모든 칸이 같은 수만(fit.more) — 칸마다 다르면 이어 그린 막대가 옆 칸의 줄 위에 겹친다
+          const vs = Math.min(slots, fit.more);
+          const hiddenBars = over.filter((b) => b.lane >= fit.more).length;
+          const holN = hol ? 1 : 0;
+          const fitsAll = !hiddenBars && vs + holN + lines.length <= fit.all;
+          const shown = fitsAll ? lines : lines.slice(0, Math.max(0, fit.more - holN - vs));
+          const hidden = hiddenBars + lines.length - shown.length;
+          // 두 줄 이하이고 이름을 두 줄로 써도 칸에 들어가면 폰에서 두 줄로(calendar1128.css .roomy)
+          const roomy = !hidden && !hol && vs + lines.length <= 2 && fit.step > 0 && vs * fit.step + lines.length * (2 * WRAP_LINE + fit.gap) <= fit.room;
           const out = p.m !== anchor.m;
           const today = sameDay(day, now);
           const past = !today && day < new Date(now);
           const d = density(day);
           const busy = d ? d.eventMin + d.taskMin + d.over : 0;
-          const hol = holidayOf(dateInput(day)); // 공휴일(11-28): 날짜 빨강 + 이름 한 줄
           return (
             <button
               key={day.toISOString()}
               type="button"
-              className={`mcell${out ? ' out' : ''}${today ? ' today' : ''}${past ? ' past' : ''}${hol ? ' hol' : ''}${p.wd === 6 ? ' sun' : p.wd === 5 ? ' sat' : ''}`}
+              className={`mcell${out ? ' out' : ''}${today ? ' today' : ''}${past ? ' past' : ''}${hol ? ' hol' : ''}${p.wd === 6 ? ' sun' : p.wd === 5 ? ' sat' : ''}${roomy ? ' roomy' : ''}`}
               onClick={() => onDay(day)}
             >
               {/* 이름 = 화면 읽기용 날짜 한 줄(오늘 · 밀도 고리 몫 포함) + 보이는 글자(보이는 글자가 이름 안에 있어야 한다). 누르면 그날부터 주간 달력 */}
-              <span className="sr-only">{`${today ? '오늘, ' : ''}${p.m}월 ${p.d}일 ${WEEKDAYS[p.wd]}요일, ${hol ? `${hol}, ` : ''}${lines.length ? `일정과 마감 ${lines.length}개` : '일정과 마감 없음'}${busy ? `, ${hoursText(busy)}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}, 이 날부터 보기. `}</span>
+              <span className="sr-only">{`${today ? '오늘, ' : ''}${p.m}월 ${p.d}일 ${WEEKDAYS[p.wd]}요일, ${hol ? `${hol}, ` : ''}${lines.length + over.length ? `일정과 마감 ${lines.length + over.length}개` : '일정과 마감 없음'}${busy ? `, ${hoursText(busy)}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}, 이 날부터 보기. `}</span>
               <span className="mtop">
                 <span className="mdn num" aria-hidden="true">
                   {p.d}
                 </span>
                 <DensityRing day={d} size={18} />
               </span>
+              {Array.from({ length: vs }, (_, lane) => {
+                const b = over.find((x) => x.lane === lane);
+                if (!b || b.col !== c) return <span key={`g${lane}`} className="mline allday mgap" aria-hidden="true">&nbsp;</span>;
+                const from = Date.parse(b.ev.start) < day.getTime(); // 앞 주에서 이어짐
+                const to = endOf(b.ev) > addDays(day, b.span).getTime(); // 다음 주로 이어짐
+                return (
+                  <span key={`b${b.ev.id}`} className={`mline allday mbar cat-${categoryOf(b.ev)}${from ? ' from' : ''}${to ? ' to' : ''}`} style={{ '--c': tint(b.ev.title), '--span': b.span }}>
+                    {b.ev.title}
+                  </span>
+                );
+              })}
               {hol && (
                 <span className="mhol" aria-hidden="true">
                   {hol}
@@ -146,7 +215,7 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
                   {l.time && <b className="num">{l.time}</b>} {l.text}
                 </span>
               ))}
-              {lines.length > MAX_LINES && <span className="mmore num">+{lines.length - MAX_LINES}</span>}
+              {hidden > 0 && <span className="mmore num">+{hidden}</span>}
             </button>
           );
         })}

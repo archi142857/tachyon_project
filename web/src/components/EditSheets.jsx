@@ -17,7 +17,7 @@ const FEED_NAME = { etl: 'eTL', google: '구글 캘린더', apple: '애플 캘�
 
 // 체크 줄(중요 · 수업·자료 뒤). 누를 곳 높이 44px(알림 줄과 같게)
 const CHECK_ROW = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44 };
-const CHECK_BOX = { width: 20, height: 20, accentColor: 'var(--accent)' };
+const CHECK_BOX = { width: 20, height: 20, margin: 0, accentColor: 'var(--accent)' };
 
 function ImportantToggle({ value, onChange }) {
   return (
