@@ -3,7 +3,7 @@
 // 타임라인은 하루가 한눈에 보이게 그리고(낮은 칸이면 카드 안에서 굴며 처음엔 지금 시각을 보인다), 누르면 주간 달력으로 간다(onWeek).
 // 옅은 점선 칸은 빈 시간에 할 일을 넣어 본 '추천 시간'이다(slots.js). 저장하지 않는다.
 import { useLayoutEffect, useRef, useState } from 'react';
-import { categoryOf, isAllDay, kindOf, layoutDay } from '../layout.js';
+import { categoryOf, dDay, isAllDay, kindOf, layoutDay } from '../layout.js';
 import { dayEvents, daySlots, freeMinutes, hm } from '../slots.js';
 import { planLabel } from '../tasks.js';
 import { daysUntil, deadlineShort, dueAt, minuteOfDay } from '../time.js';
@@ -163,6 +163,22 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
                 <span className="place">마감 {deadlineShort(task.due, now)}</span>{/* 앞의 '추천' 표와 같은 말을 두 번 쓰지 않는다 */}
               </div>
             ))}
+            {/* 오늘 마감 = 그 시각의 빛나는 줄(11-29 사람 "마감 … 빛나는 줄로 달력 타임라인에", 주간 달력과 같은 .dl). 눈금 끝(20시 등)보다 늦으면 끝에 두고 시각을 쓴다 */}
+            {tasks
+              .filter((t) => t.due && daysUntil(dueAt(t.due), now) === 0)
+              .map((t, k) => {
+                const at = dueAt(t.due);
+                const dd = dDay(at.getTime(), now);
+                return (
+                  <div key={`d${t.id}`} className={`dl ${dd ? dd.level : 'over'}`} style={{ height: top(Math.min(minuteOfDay(at), last * 60)), '--k': k }}>
+                    <span className="dl-tag" {...open(() => onTask(t))}>
+                      <span className="sr-only">마감 </span>
+                      <span className="dl-t">{t.title}</span>
+                      <b className="num">{hm(minuteOfDay(at))}</b>
+                    </span>
+                  </div>
+                );
+              })}
             <div className="now-line" role="img" style={{ top: top(nowMin) }} aria-label={`지금 ${hm(nowMin)}`}>
               <span className="now-at num">{hm(nowMin).padStart(5, '0')}</span>
             </div>

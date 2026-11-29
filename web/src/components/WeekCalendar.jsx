@@ -9,8 +9,10 @@
 //   아래 끝 손잡이로 길이(마우스는 늘, 손가락은 잡은 일정만). 밤을 넘는 일정은 걸친 날마다 그날 몫만 그리고, 앞날에서 이어지는 조각은 누르면 열기만.
 // 지금 선은 오늘이 보이면 늘 보인다(축이 0~24시라 밤에도 — 11-14 '실시간 선이 안 뜸').
 // 날짜 숫자를 그날 밀도 고리(DensityRing)가 감싸고(11-13 사람 '바쁨도 밀도 고리가 날짜 숫자를 감싸도록'), 밑에 쓰는 시간. 날짜를 누르면 그날로 메모 칸을 연다(onDay). ('고르게' 막대 줄과 설명은 11-12 사람 "없어도 될 듯"으로 뺐다 — 고르게 나눈 것은 고리와 할 일 쪽 '나눠 둔 몫'에 보인다.)
-// 맨 위 줄은 과제 마감(시각을 붙여서)과 하루 종일 일정, 아래는 시간 칸. 중요한 일정은 굵은 테두리.
-// 모든 테마가 같은 달력(사람 11-15 16:52, 기본 테마 기준): 1시간 눈금 · 맨 위 '마감' 줄 · 오늘 칸의 지금 선 + 칸을 가로지르는 옅은 점선과 시각(예전 입자 9판 .nl) ·
+// 맨 위 줄은 하루 종일 일정, 아래는 시간 칸. 중요한 일정은 굵은 테두리.
+// 마감은 맨 위에 띄우지 않고 시간 칸 안 그 시각에 빛나는 줄(11-29 사람 "마감인 것들 상단에 띄우기보다 빛나는 줄로 달력 타임라인에 표시").
+//   이름표는 줄 바로 위에 붙고, 줄이 화면 아래 밖이면 화면 아래 끝에 붙어 따라온다(sticky) — 23:59 마감도 굴리지 않고 보인다.
+// 모든 테마가 같은 달력(사람 11-15 16:52, 기본 테마 기준): 1시간 눈금 · 오늘 칸의 지금 선 + 칸을 가로지르는 옅은 점선과 시각(예전 입자 9판 .nl) ·
 // 일정 칸에 시각과 장소 · 지난 일정은 옅게 · 이번 주가 오늘부터면 제목 옆 '오늘부터'. 모양(색 · 글꼴 · 날짜 고리 그림)만 테마 몫.
 // 앞 수업에서 걸어오는 시간이 쉬는 시간보다 길면 칸 안에 빨간 'N분 지각'(TT Wizard 말투, legs = campus.js dayLegs).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -340,16 +342,17 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
   });
   const ghostOf = (i) => drag.ghost && drag.ghost.day === i && drag.ghost;
 
-  // 맨 위: 종일 막대(여러 날은 이어진 막대 하나, 11-28 달력 개편) 다음 줄에 마감(그날 칸마다)
+  // 맨 위: 종일 막대(여러 날은 이어진 막대 하나, 11-28 달력 개편). 마감은 시간 칸 안의 빛나는 줄(그날 칸마다, 시각 순)
   const lanes = useMemo(() => packLanes(allDay, days), [allDay, days]);
-  const dues = useMemo(() => days.map((_, i) => tasks.filter((t) => t.due && dayIndex(days[0], t.due, total) === i)), [days, tasks, total]);
+  const dues = useMemo(
+    () => days.map((_, i) => tasks.filter((t) => t.due && dayIndex(days[0], t.due, total) === i).sort((a, b) => dueAt(a.due) - dueAt(b.due))),
+    [days, tasks, total],
+  );
   const laneRows = lanes.reduce((m, x) => Math.max(m, x.lane + 1), 0);
-  const hasDue = dues.some((d) => d.length);
-  const hasTop = laneRows > 0 || hasDue;
+  const hasTop = laneRows > 0;
   // 줄 이름은 보이는 칸에 있는 것으로(화면 밖 날은 보지 않는다)
   const seen = (col, span = 1) => col < Math.max(0, at) + n && col + span > Math.max(0, at);
   const seeAll = lanes.some((x) => seen(x.col, x.span));
-  const seeDue = dues.some((d, i) => d.length && seen(i));
 
   return (
     <section
@@ -462,35 +465,6 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
               <span className="lane-t">{ev.title}</span>
             </button>
           ))}
-          {hasDue && (
-            <span className="axis-label" style={{ gridRow: laneRows + 1 }}>
-              {seeDue ? '마감' : ''}
-            </span>
-          )}
-          {hasDue &&
-            dues.map((items, i) => (
-              <div className="day" key={days[i].toISOString()} inert={off(i)} role="group" aria-label={`${dayName(days[i])} 마감`} style={{ gridColumn: i + 2, gridRow: laneRows + 1 }}>
-                {items.map((item) => {
-                  const dueMs = dueAt(item.due).getTime();
-                  const dd = dDay(dueMs, now);
-                  const tm = hhmm(dueMs);
-                  return (
-                    // 마감 칩: 급할수록 진하게(오늘 · 내일 = hot, 3일 안 = warm), D-day 알약. 23:59는 정보가 아니라 시각을 쓰지 않는다(eTL 과제는 거의 다 23:59)
-                    <button key={`t${item.id}`} type="button" className={`chip deadline${dd ? ` ${dd.level}` : ' over'}`} title={`${item.title} — ${deadlineLabel(item.due, now)}`} onClick={() => onTask(item)}>
-                      <span className="sr-only">마감 </span>
-                      <span className="dl-t">{item.title}</span>
-                      {/* 둘째 줄: D-day(3일 안) · 시각(23:59가 아니면) — 좁은 칸에서도 제목이 먼저 두 줄을 쓴다 */}
-                      {((dd && dd.level !== 'calm') || tm !== '23:59') && (
-                        <span className="dl-m">
-                          {dd && dd.level !== 'calm' && <span className="dd num">{dd.text}</span>}
-                          {tm !== '23:59' && <b className="num">{tm}</b>}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
         </div>
       )}
       </div>
@@ -625,6 +599,24 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                   </span>
                 </div>
               )}
+              {dues[i].map((item, k) => {
+                const dueMs = dueAt(item.due).getTime();
+                const dd = dDay(dueMs, now);
+                const tm = hhmm(dueMs);
+                const y = Math.min(Math.max(hourAt(new Date(dueMs)), 0), last - first);
+                // 칸(.dl)은 그날 0시 → 마감 시각. 아래 끝이 빛나는 줄, 그 위에 이름표(sticky). 같은 날 마감이 여럿이면 이름표를 위로 한 칸씩(--k)
+                return (
+                  <div key={`d${item.id}`} className={`dl ${dd ? dd.level : 'over'}`} style={{ height: `calc(var(--hour) * ${y})`, '--k': k }}>
+                    <button type="button" className="dl-tag" title={`${item.title} — ${deadlineLabel(item.due, now)}`} onClick={() => onTask(item)}>
+                      <span className="sr-only">마감 </span>
+                      <span className="dl-t">{item.title}</span>
+                      {dd && dd.level !== 'calm' && <span className="dd num">{dd.text}</span>}
+                      {/* 23:59는 정보가 아니라 시각을 쓰지 않는다(eTL 과제는 거의 다 23:59) — 줄 자리가 시각이다 */}
+                      {tm !== '23:59' && <b className="num">{tm}</b>}
+                    </button>
+                  </div>
+                );
+              })}
               {i === todayIdx && nowTop >= 0 && nowTop <= last - first && (
                 <div className="now-line" role="img" style={{ top: `calc(var(--hour) * ${nowTop})` }} aria-label={`지금 ${hhmm(now)}`} />
               )}

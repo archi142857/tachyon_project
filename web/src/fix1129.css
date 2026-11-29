@@ -1,0 +1,53 @@
+/* 11-29 층. 맨 끝에 불러 앞 층을 이긴다.
+   ① 마감 = 타임라인 안의 빛나는 줄(사람 11-29 "마감인 것들 상단에 띄우기보다 빛나는 줄로 달력 타임라인에 표시하라는거 왜 무시해").
+      .dl = 그날 0시(또는 눈금 처음) → 마감 시각인 투명 칸. 아래 끝(::after)이 빛나는 줄, 그 위로 번지는 옅은 빛(::before),
+      이름표(.dl-tag)는 칸 아래 끝에 붙고 sticky라 줄이 화면 아래 밖이면 화면 아래 끝에 붙어 따라온다(주간 · 하루 달력).
+      색 = 급한 정도: 오늘 · 내일 빨강(숨 쉬듯 밝아짐), 3일 안 주황, 그 밖 테마의 할 일 색, 지난 마감은 회색 */
+.cal-grid .col > .dl {
+  container-type: inline-size;
+  --dl-c: var(--mark-task);
+  position: absolute; left: 0; right: 0; top: 0; z-index: 3;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  pointer-events: none;
+}
+.cal-grid .col > .dl.warm { --dl-c: var(--dl-warm); }
+.cal-grid .col > .dl.hot { --dl-c: var(--dl-hot); }
+.cal-grid .col > .dl.over { --dl-c: color-mix(in srgb, var(--text3) 80%, transparent); }
+.cal-grid .col > .dl::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px;
+  background: var(--dl-c);
+  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--dl-c) 75%, transparent), 0 0 16px 3px color-mix(in srgb, var(--dl-c) 35%, transparent);
+}
+.cal-grid .col > .dl::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: min(22px, 100%);
+  background: linear-gradient(to top, color-mix(in srgb, var(--dl-c) 20%, transparent), transparent);
+}
+.cal-grid .col > .dl.over::after { box-shadow: none; }
+.cal-grid .col > .dl.over::before { display: none; }
+.cal-grid .col > .dl.hot::after { animation: dl-breathe 2.6s ease-in-out infinite; }
+@keyframes dl-breathe {
+  50% { box-shadow: 0 0 10px 2px color-mix(in srgb, var(--dl-c) 85%, transparent), 0 0 26px 6px color-mix(in srgb, var(--dl-c) 40%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .cal-grid .col > .dl.hot::after { animation: none; } }
+
+.cal-grid .col > .dl > .dl-tag {
+  pointer-events: auto; position: sticky; bottom: calc(6px + var(--k, 0) * 26px); z-index: 1;
+  display: flex; align-items: center; gap: 4px; align-self: flex-end;
+  max-width: calc(100% - 4px); height: 22px; margin: 0 2px calc(5px + var(--k, 0) * 26px) 2px; padding: 0 7px;
+  border: 0; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--dl-c) 16%, var(--card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dl-c) 60%, transparent), 0 0 10px color-mix(in srgb, var(--dl-c) 28%, transparent);
+  color: var(--heading); font: inherit; font-size: 12px; line-height: 22px; font-weight: 600; white-space: nowrap;
+}
+.cal-grid .col > .dl > .dl-tag .dl-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cal-grid .col > .dl > .dl-tag .dd { flex: none; padding: 0 5px; border-radius: 999px; font-size: 10px; line-height: 16px; font-weight: 700; }
+.cal-grid .col > .dl > .dl-tag b { flex: none; font-weight: 600; color: var(--text2); }
+.cal-grid .col > .dl.over > .dl-tag { opacity: 0.6; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dl-c) 60%, transparent); }
+.cal-grid .col > .dl > .dl-tag:focus-visible { outline: 2px solid var(--dl-c); outline-offset: 1px; }
+/* 좁은 칸(폰 7일 등): 이름 줄이고 알약 · 시각은 뺀다 — 줄 자리 · 색이 급한 정도를 말한다 */
+@container (max-width: 70px) {
+  .cal-grid .col > .dl > .dl-tag { padding: 0 5px; font-size: 11px; }
+  .cal-grid .col > .dl > .dl-tag :is(.dd, b) { display: none; }
+}
+/* 오늘 쪽 타임라인(눈금이 화면 안에 다 들어감): sticky 없이 줄 위에 */
+.cal-grid.one .col > .dl > .dl-tag { position: static; margin-bottom: calc(4px + var(--k, 0) * 26px); }
