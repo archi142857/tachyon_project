@@ -78,7 +78,7 @@ export default function CalendarSheet({ onClose }) {
                 <ul className="hint" style={{ paddingLeft: 18, display: 'grid', gap: 4 }}>
                   {webcal && <li>{pc ? '맥 캘린더, 아웃룩' : '아이폰'}: ‘{addLabel}’를 누르면 구독 창이 떠요.</li>}
                   {!app && !webcal && <li>안드로이드: Tachyon 앱에서 ‘이 폰 캘린더에 바로 넣기’를 켜 주세요.</li>}
-                  <li>구글 캘린더: 컴퓨터에서 ‘구글 캘린더에 추가’를 누르면 추가할지 물어요. 주소를 붙여 넣지 않아도 돼요. 바뀐 일정은 구글 캘린더에 최대 12시간쯤 늦게 보여요.</li>
+                  <li>구글 캘린더: 맨 위 ‘구글 캘린더 연결’을 쓰면 바로 반영돼요. 연결하지 않으려면 컴퓨터에서 ‘구글 캘린더에 추가’로 구독해도 되는데, 바뀐 일정이 12시간까지 늦게 보여요.</li>
                 </ul>
               </>
             )}

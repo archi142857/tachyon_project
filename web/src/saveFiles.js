@@ -81,7 +81,7 @@ export async function saveFiles(files, onProgress = () => {}) {
           writeSaved(seen);
           r.saved++;
         } catch (err) {
-          if (err?.code === 'UNIMPLEMENTED' || /not implemented/i.test(err?.message)) throw new Error('지금 설치된 앱에서는 저장할 수 없어요. 지금 앱을 삭제하고 새 앱(Releases의 tachyon.apk)을 설치해 주세요. Releases 주소: github.com/archi142857/tachyon_project/releases');
+          if (err?.code === 'UNIMPLEMENTED' || /not implemented/i.test(err?.message)) throw new Error('지금 설치된 앱에서는 저장할 수 없어요. 지금 앱을 삭제하고 새 앱을 설치해 주세요(받는 곳: tachyon.tachyon-project.workers.dev/app). 일정과 할 일은 서버에 있어 그대로 남아요.');
           r.failed++;
         }
       }

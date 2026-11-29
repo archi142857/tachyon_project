@@ -165,6 +165,6 @@ describe('saveFiles', () => {
   it('옛 폰 앱(download 없음)이면 새로 깔라고', async () => {
     const err = Object.assign(new Error('not implemented'), { code: 'UNIMPLEMENTED' });
     window.Capacitor = { isNativePlatform: () => true, Plugins: { TachyonWidget: { download: async () => Promise.reject(err) } } };
-    await expect(saveFiles(files)).rejects.toThrow('새 앱(Releases의 tachyon.apk)을 설치해 주세요');
+    await expect(saveFiles(files)).rejects.toThrow('새 앱을 설치해 주세요(받는 곳: tachyon.tachyon-project.workers.dev/app)');
   });
 });

@@ -114,7 +114,15 @@ export function AlertRows({ onNews }) {
       <NewsRow onNews={onNews} />
       {/* 메신저에서 일정 찾기(11-26, ChatFindRow): 안드로이드 앱에서만. 그 전 APK(플러그인 없음)에는 새 앱을 깔라는 한 줄 */}
       {canChat() && <ChatFindRow />}
-      {inApp() && !canChat() && <p className="hint">메신저(카톡, 문자)에서 일정 찾기는 새 앱에서 쓸 수 있어요. GitHub Releases ‘앱-시험판’의 새 APK를 설치해 주세요.</p>}
+      {inApp() && !canChat() && (
+        <p className="hint">
+          메신저(카톡, 문자)에서 일정 찾기는 새 앱에서 돼요. 지금 앱을 삭제하고{' '}
+          <a href="/app" target="_blank" rel="noopener noreferrer">
+            새 앱
+          </a>
+          을 설치해 주세요. 일정과 할 일은 그대로 남아요.
+        </p>
+      )}
     </>
   );
 }

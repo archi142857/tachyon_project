@@ -29,7 +29,7 @@ export default function EtlLink() {
   useEffect(() => {
     const from = window.opener;
     if (!from) {
-      setView({ state: 'error', text: 'eTL 창의 즐겨찾기에서 ‘Tachyon eTL 연결’을 누르면 열리는 창이에요.' });
+      setView({ state: 'error', text: 'eTL 창의 북마크바에서 ‘Tachyon eTL 연결’을 누르면 열리는 창이에요.' });
       return undefined;
     }
     let used = false; // 한 번만(북마크를 두 번 눌러도 토큰 하나로만 연결)

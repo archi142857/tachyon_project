@@ -115,10 +115,10 @@ export default function InboxSheet({ tasks, events = [], now = new Date(), warni
           <p className="inbox-line">
             ‘{postpone.title}’, 여유가 가장 많아요{' '}
             {snoozed === postpone.id ? (
-              '내일로 미뤘어요'
+              '내일 하기로 했어요'
             ) : (
               <button type="button" className="btn-text" onClick={() => (onSnooze(postpone), setSnoozed(postpone.id))}>
-                내일로 미루기
+                내일 하기
               </button>
             )}
           </p>

@@ -47,7 +47,7 @@ export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose
           오늘 맨 먼저 하기
         </button>
         <button type="button" className="btn-text" onClick={onSnooze}>
-          내일로 미루기
+          내일 하기
         </button>
         <button type="button" className="btn-text" onClick={onEdit}>
           고치기

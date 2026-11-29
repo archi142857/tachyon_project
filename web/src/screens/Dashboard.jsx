@@ -156,6 +156,8 @@ const countOffer = (now, used) => {
   }
 };
 // 알림 한 줄의 '언제': 오늘이면 '15:00에' · '오늘 종일로', 다른 날이면 '12/3(목) 15:00에' · '12/3(목) 종일로'
+// 매주 반복: '매주 목요일 15:00에 15주 동안'(11-29 써 보기: '매주 15번'은 무엇이 15번인지 몰랐다)
+const weeklyText = (ev, allDay, n) => `매주 ${WEEKDAYS[kst(ev.start).wd]}요일${allDay ? '' : ` ${hhmm(ev.start)}에`} ${n}주 동안`;
 const whenText = (ev, allDay, now) => (sameDay(ev.start, now) ? (allDay ? '오늘 종일로' : `${hhmm(ev.start)}에`) : `${shortDate(ev.start)}${allDay ? ' 종일로' : ` ${hhmm(ev.start)}에`}`);
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || !!window.Capacitor?.isNativePlatform?.();
 
@@ -214,10 +216,11 @@ const PAGES = [
   ['together', '같이'],
   ['activities', '활동'], // 11-19 사람 "서울대 비교과 … 활동 / 행사 안내 … 모아볼 수 있는 섹션"(ActivitiesPage.jsx)
 ];
+// 이름이 아래 탭 '할 일' · 달력 보기 '하루'와 겹치지 않게(11-29 써 보기). 고리 = 길잡이의 '하루 고리'
 const PANES = [
-  ['ring', '하루'],
+  ['ring', '고리'],
   ['day', '일정'],
-  ['tasks', '할 일'],
+  ['tasks', '오늘 할 일'],
 ];
 
 // 보던 쪽을 새로 고쳐도 그대로(이 탭에만, 11-21). 홈 화면 바로가기는 /?page=cal처럼 온다(manifest shortcuts)
@@ -1060,7 +1063,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       // 넣은 날 · 시각을 말해 주고 한 번에 되돌린다(11-21 오늘 일정 → 11-28 친절 시험 1: 다른 날 · 매주 넣은 것도. 함께 넣은 '그 전에 할 일'도).
       // 옮긴 일정(changeId)은 되돌릴 옛 일정이 가려져 있어 되돌리기 대신, 다른 날이면 '달력에서 보기'
       const today = sameDay(shown.start, now);
-      const when = repeat ? `매주 ${repeat}번` : whenText(shown, shown.all_day, now);
+      const when = repeat ? weeklyText(shown, shown.all_day, repeat) : whenText(shown, shown.all_day, now);
       setSnack({
         text: `‘${shown.title}’ ${when} 넣었어요${prepText}`,
         ...(changeId
@@ -1267,7 +1270,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     loadEvents();
     tick();
     // 매주 반복이면 넣은 줄을 다 되돌린다. 언제 넣었는지도 말한다(11-28 친절 점검 9: 빈 칸을 눌러 넣으면 시각이 누른 자리로 정해지는데 확인할 길이 없었다)
-    setSnack({ text: `‘${event.title}’ ${repeat ? `매주 ${repeat}번` : whenText(event, isAllDay(event), now)} 넣었어요`, actionLabel: '되돌리기', onAction: () => Promise.all(ids.map((id) => api.deleteEvent(id))).then(() => ids.forEach(forgetEvent), undoFailed(loadEvents)) });
+    setSnack({ text: `‘${event.title}’ ${repeat ? weeklyText(event, isAllDay(event), repeat) : whenText(event, isAllDay(event), now)} 넣었어요`, actionLabel: '되돌리기', onAction: () => Promise.all(ids.map((id) => api.deleteEvent(id))).then(() => ids.forEach(forgetEvent), undoFailed(loadEvents)) });
   }
 
   // 일정 끌어 옮기기 · 길이 바꾸기(11-14): 바로 옮겨 보이고, 실패하면 되돌린다. '되돌리기'는 옛 시각으로 다시 보낸다
@@ -1320,7 +1323,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     const n = snoozeTask(task.id, dateKey(addDays(today, 1)));
     setLocalTick((k) => k + 1);
     setSnack({
-      text: n >= 3 ? `‘${task.title}’ ${n}번 미뤘어요. ${api.fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요' : '안 해도 되는 일이면 ‘고치기’에서 삭제해도 돼요'}` : `‘${task.title}’ 내일로 미뤘어요`,
+      text: n >= 3 ? `‘${task.title}’ ${n}번 미뤘어요. ${api.fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요' : '안 해도 되는 일이면 ‘고치기’에서 삭제해도 돼요'}` : `‘${task.title}’ 내일 하기로 했어요 · 마감은 그대로예요`,
       actionLabel: '되돌리기',
       onAction: () => (unsnoozeTask(task.id), setLocalTick((k) => k + 1)),
     });

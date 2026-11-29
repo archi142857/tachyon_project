@@ -132,7 +132,7 @@ function OneTouch({ kind, busy, onGift, auto }) {
           {/* 11-23 사람 "세 줄 설명 저대로 놔두지 말고 그냥 버튼만 남겨줘. 특히 etl열기 버튼은 버튼인 줄도 몰랐음": 설명은 그림이 하고 단추 둘만.
               지금 그림 단계의 단추를 채운 모양으로. 같은 설명은 화면 읽기용 글로만(그림은 aria-hidden) */}
           <p className="sr-only" id="etl-pc-how">
-            처음 한 번만 ‘Tachyon eTL 연결’ 버튼을 즐겨찾기 줄로 끌어다 놓아요. 줄이 안 보이면 Ctrl+Shift+B를 눌러요. ‘eTL 열기’로 eTL에 로그인한 뒤, 그 eTL 창에서 즐겨찾기의 ‘Tachyon eTL 연결’을 누르면 과제, 공지,
+            처음 한 번만 ‘Tachyon eTL 연결’ 버튼을 북마크바로 끌어다 놓아요. 북마크바가 안 보이면 Ctrl+Shift+B를 눌러요. ‘eTL 열기’로 eTL에 로그인한 뒤, 그 eTL 창에서 북마크바의 ‘Tachyon eTL 연결’을 누르면 과제, 공지,
             강의자료와 eTL 캘린더까지 연결돼요. eTL 창은 그대로 있어요.
           </p>
           <div className="etl-pc-acts">
@@ -141,11 +141,11 @@ function OneTouch({ kind, busy, onGift, auto }) {
               className={`${demo.step === 1 ? 'btn' : 'btn-line'} bookmarklet`}
               draggable
               aria-describedby="etl-pc-how"
-              onClick={(e) => (e.preventDefault(), setNote('누르지 말고 즐겨찾기 줄로 끌어다 놓아 주세요. 줄이 안 보이면 Ctrl+Shift+B(맥은 ⌘+Shift+B)'))}
+              onClick={(e) => (e.preventDefault(), setNote('누르지 말고 북마크바로 끌어다 놓아 주세요. 북마크바가 안 보이면 Ctrl+Shift+B(맥은 ⌘+Shift+B)'))}
             >
               Tachyon eTL 연결
             </a>
-            {/* 'popup' 창에는 즐겨찾기 줄이 없어 북마크를 못 누른다 → 보통 새 탭(이름은 옛 북마크용) */}
+            {/* 'popup' 창에는 북마크바가 없어 북마크를 못 누른다 → 보통 새 탭(이름은 옛 북마크용) */}
             <button
               type="button"
               className={demo.step === 2 ? 'btn' : 'btn-line'}
@@ -504,7 +504,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
           </p>
           <p className="hint">eTL 창에서 ‘Tachyon eTL 연결’을 직접 누르지 않았다면 닫아 주세요.</p>
           {/* #etl=은 옛 북마크(11-20~23판)만 보낸다 — 새 북마크는 eTL 창을 그대로 둔다 */}
-          <p className="hint">즐겨찾기의 ‘Tachyon eTL 연결’이 예전 것이라 eTL 창이 Tachyon으로 바뀌었어요. 그 북마크를 삭제하고 이 창의 버튼을 새로 끌어다 놓으면 다음부터는 eTL 창이 그대로 있어요.</p>
+          <p className="hint">북마크바의 ‘Tachyon eTL 연결’이 예전 것이라 eTL 창이 Tachyon으로 바뀌었어요. 그 북마크를 삭제하고 이 창의 버튼을 새로 끌어다 놓으면 다음부터는 eTL 창이 그대로 있어요.</p>
           <div className="sheet-actions">
             <button type="button" className="btn-text" onClick={() => setPending(null)}>
               닫기
@@ -607,7 +607,7 @@ export default function EtlSheet({ onClose, onChanged, gift, autoLogin }) {
                 sure
                   ? run(
                       () => api.disconnectEtl(),
-                      () => '연결을 끊고 강의자료와 공지 목록, eTL에서 불러온 수업과 과목 일정을 삭제했어요. eTL 캘린더 주소가 연결돼 있으면 과제와 일정은 계속 들어와요. 메뉴의 ‘캘린더와 학과’에서 끊을 수 있어요',
+                      () => '연결을 끊고 강의자료와 공지 목록, eTL에서 불러온 수업과 과목 일정을 삭제했어요. eTL 캘린더 주소가 연결돼 있으면 과제와 일정은 계속 들어와요. 그것도 끊으려면 메뉴 → ‘애플 · 네이버 캘린더 · 학과’에서 eTL 주소를 지워요',
                     )
                   : setSure(true)
               }

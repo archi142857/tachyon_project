@@ -52,7 +52,7 @@ export default function NewsRow({ onNews }) {
   const canHere = canNativeNews() || (st.ready && !iosNeedsHome());
   const where = canNativeNews()
     ? st.here
-      ? '이 폰으로 알려요. 30분쯤마다 확인해요.'
+      ? '이 폰으로 알려요. eTL은 한 시간쯤마다 확인해서, 새 소식은 늦으면 1시간 반쯤 뒤에 와요.'
       : '이 폰에서는 아직 알림을 받지 않아요.'
     : iosNeedsHome()
       ? '아이폰은 사파리 공유 → ‘홈 화면에 추가’로 연 Tachyon에서 알림을 받을 수 있어요. 지금은 Tachyon을 열 때 보여요.'
