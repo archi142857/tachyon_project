@@ -262,6 +262,9 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
               <i className="key-face sleep" />잠
             </span>
             <span>
+              <i className="key-face past" />지난 시간
+            </span>
+            <span>
               <i className="key-now" />지금
             </span>
             {loose.length > 0 && (

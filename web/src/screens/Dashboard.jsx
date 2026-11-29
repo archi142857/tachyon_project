@@ -1109,7 +1109,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
               actionLabel: '되돌리기',
               onAction: () =>
                 Promise.all([...ids.map((id) => api.deleteEvent(id)), ...prepTasks.map((t) => api.deleteTask(t.id))]).then(
-                  () => (ids.forEach(forgetEvent), prepTasks.length && loadRank(), loadMemos()),
+                  () => (forgetEvent(ids), prepTasks.length && loadRank(), loadMemos()),
                   undoFailed(() => (loadEvents(), loadRank())),
                 ),
             }),
@@ -1318,7 +1318,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     // 서버가 종일을 날짜만('2026-12-01')으로 돌려주면 그대로는 '9:00에'로 읽혔다(11-29 점검) → 화면과 같은 꼴로 바꿔 읽는다
     const shown = api.normalizeEvent(event);
     const allDay = shown.all_day || isAllDay(shown);
-    setSnack({ text: `‘${event.title}’ ${repeat ? weeklyText(shown, allDay, repeat) : whenText(shown, allDay, now)} 넣었어요`, actionLabel: '되돌리기', onAction: () => Promise.all(ids.map((id) => api.deleteEvent(id))).then(() => ids.forEach(forgetEvent), undoFailed(loadEvents)) });
+    setSnack({ text: `‘${event.title}’ ${repeat ? weeklyText(shown, allDay, repeat) : whenText(shown, allDay, now)} 넣었어요`, actionLabel: '되돌리기', onAction: () => Promise.all(ids.map((id) => api.deleteEvent(id))).then(() => forgetEvent(ids), undoFailed(loadEvents)) });
   }
 
   // 일정 끌어 옮기기 · 길이 바꾸기(11-14): 바로 옮겨 보이고, 실패하면 되돌린다. '되돌리기'는 옛 시각으로 다시 보낸다
@@ -1395,10 +1395,12 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   }
 
   /* 지우기(메모·시간표에서 온 것만). 직접 넣은 것은 지운 뒤 [되돌리기]로 같은 내용을 다시 넣는다(11-21 — 그래서 지울 때 두 번 묻지 않는다) */
-  function forgetEvent(id) {
-    setPlanEvents((list) => list.filter((e) => e.id !== id));
-    setCalEvents((list) => list.filter((e) => e.id !== id));
-    setMemos((m) => m.map((x) => (x.event_id === id ? { ...x, event_id: null } : x)));
+  // id 하나 또는 여럿(매주 반복 되돌리기). 목록은 한 번만 다시 받는다(11-29 점검: 반복 횟수 × 2번 받았다)
+  function forgetEvent(idOrIds) {
+    const gone = new Set([].concat(idOrIds));
+    setPlanEvents((list) => list.filter((e) => !gone.has(e.id)));
+    setCalEvents((list) => list.filter((e) => !gone.has(e.id)));
+    setMemos((m) => m.map((x) => (gone.has(x.event_id) ? { ...x, event_id: null } : x)));
     loadEvents();
   }
   async function deleteEvent(event) {

@@ -202,3 +202,7 @@ html .cal.wk .cal-grid .ev.stack.front > :is(.ev-t, .ev-m) { max-width: calc(100
 .cal-grid.one .ev > .ev-tt { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .cal-grid.one .ev.short > .ev-tt { display: inline; } /* 짧은 칸은 한 줄(actions1113: block · 말줄임) 그대로 */
 .cal-grid.one .ev:not(.sel) { outline: 1px solid var(--card); }
+/* 하루 고리(바우하우스 등): '잠'과 '빈 시간'이 같은 색으로 보였다 → 잠 띠를 진하게, 범례 견본도 같은 세기. 흐린 앞부분은 '지난 시간'으로 범례에 */
+.ring-wrap:not(.nine) .ring .sleep-band { opacity: 0.75; }
+.key-face.sleep { opacity: 0.75; }
+.key-face.past { background: var(--card); box-shadow: none; outline: 1px dashed var(--line-strong, var(--line)); outline-offset: -1px; }

@@ -103,9 +103,12 @@ function ShapeRing({ arcs, nowMin, sel, onPick, loose, children }) {
           {hm(nowMin)}
         </text>
         <Loose loose={loose} />
-        {arcs.map((a) => (
-          <path key={a.key} className="hit" d={arcPath(a)} onClick={() => onPick(a.key)} />
-        ))}
+        {/* 누름 띠는 긴 것부터 — 짧은 일정이 위에 와서 겹쳐도 고를 수 있다(11-29 점검: 겹친 일정 4개는 못 골랐다) */}
+        {[...arcs]
+          .sort((x, y) => y.to - y.from - (x.to - x.from))
+          .map((a) => (
+            <path key={a.key} className="hit" d={arcPath(a)} onClick={() => onPick(a.key)} />
+          ))}
       </svg>
       <div className="ring-mid">{children}</div>
     </div>
@@ -182,9 +185,12 @@ function ParticleRing({ arcs, nowMin, sel, onPick, loose = [], children }) {
             </g>
           );
         })}
-        {arcs.map((a) => (
-          <path key={a.key} className="hit" d={arcPath(a)} onClick={() => onPick(a.key)} />
-        ))}
+        {/* 누름 띠는 긴 것부터 — 짧은 일정이 위에 와서 겹쳐도 고를 수 있다(11-29 점검: 겹친 일정 4개는 못 골랐다) */}
+        {[...arcs]
+          .sort((x, y) => y.to - y.from - (x.to - x.from))
+          .map((a) => (
+            <path key={a.key} className="hit" d={arcPath(a)} onClick={() => onPick(a.key)} />
+          ))}
       </svg>
       {/* 고른 것: 커진 입자 · 센 빛 · (추천 자리면) 섬유와 타고 도는 점을 따로 얇은 그림에 얹어 떠오르게(합성기만 움직임). 바꾸면 새로 떠오른다 */}
       {picked && (
