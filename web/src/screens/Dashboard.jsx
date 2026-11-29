@@ -38,7 +38,7 @@ import WidgetGrid from '../components/WidgetGrid.jsx';
 import { DEFAULT_ORDER, FIRST, LAYOUTS, readLayout, swapOrder, writeLayout } from '../todayLayout.js';
 import WeekCalendar, { calPad } from '../components/WeekCalendar.jsx';
 import AgendaList from '../components/AgendaList.jsx';
-import { dropDeadlineTwins, isAllDay } from '../layout.js';
+import { dropDeadlineTwins, endOf, isAllDay } from '../layout.js';
 import { setCourses, useThemeName } from '../themeName.js';
 import { PARTICLE, applyTheme } from '../themes.js';
 import { PLAN_DAYS, dateKey, eventOnlyDay, fromServerPlan, planDensity } from '../density.js';
@@ -1383,8 +1383,11 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       const day = sameDay(to.start, ev.start) ? '' : `${shortDate(to.start)} `; // 다른 날로 옮겼으면 날짜도
       const end = !sameDay(to.start, to.end) && hhmm(to.end) === '0:00' ? '24:00' : hhmm(to.end); // 자정까지 끌어 놓으면 끄는 중 표시처럼 24:00
       // 되돌리기: 캘린더 일정이라 사본(새 id)이 생겼으면 사본을 지워 원본을 되살린다(서버가 가림을 푼다). 아니면 옛 시각으로
+      // 시작은 그대로 끝만 바꿨으면 '늘렸어요 · 줄였어요'(3차 점검 T63: 길이를 바꿔도 '놓았어요'였다)
+      const resized = Date.parse(to.start) === Date.parse(ev.start);
+      const longer = resized && Date.parse(to.end) > endOf(ev);
       setSnack({
-        text: `‘${ev.title}’ ${day}${hhmm(to.start)}~${end}에 놓았어요`,
+        text: `‘${ev.title}’ ${day}${hhmm(to.start)}~${end}${resized ? (longer ? '로 늘렸어요' : '로 줄였어요') : '에 놓았어요'}`,
         actionLabel: '되돌리기',
         onAction: () => (event.id !== ev.id ? api.deleteEvent(event.id) : api.updateEvent(event.id, back)).then(loadEvents, undoFailed(loadEvents)),
       });
@@ -1717,7 +1720,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             type="button"
             className="together-key"
             aria-pressed={overlayOn && calDays > 0}
-            title={overlayOn && !calDays ? '누르면 7일 보기에서 보여요' : freeNow && freeNow.known < freeNow.members ? `일정이 있는 ${freeNow.known}명 기준(${freeNow.members}명 중)` : undefined}
+            title={overlayOn && !calDays ? '누르면 7일 보기에서 보여요' : freeNow && freeNow.known < freeNow.members ? `일정이 있는 ${freeNow.known}명 기준(${freeNow.members}명 중)` : `${overlayGroup.name} 사람들이 다 같이 빈 시간을 이 달력에 띠로 겹쳐 보기(켜고 끄기)`}
             onClick={() => toggleOverlay(overlayGroup.id)}
           >
             <span className="only-wide">다 같이 빈 시간 ·</span>
@@ -2120,9 +2123,21 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             setSheet(null);
             setSnack({ text: `‘${title}’ 오늘 맨 먼저 하기로 했어요`, actionLabel: '되돌리기', onAction: () => (unpinTask(id), setLocalTick((n) => n + 1)) });
           }}
+          onUnpin={() => {
+            unpinTask(sheet.act.id);
+            setLocalTick((n) => n + 1);
+            setSheet(null);
+            setSnack({ text: `‘${sheet.act.title}’ 맨 먼저 하기를 풀었어요` });
+          }}
           onSnooze={() => {
             setSheet(null);
             snooze(sheet.act);
+          }}
+          onUnsnooze={() => {
+            unsnoozeTask(sheet.act.id);
+            setLocalTick((n) => n + 1);
+            setSheet(null);
+            setSnack({ text: `‘${sheet.act.title}’ 오늘 목록에 다시 넣었어요` });
           }}
           onEdit={() => setSheet({ task: sheet.act })}
           onDone={() => {

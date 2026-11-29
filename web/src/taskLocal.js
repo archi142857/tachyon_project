@@ -122,3 +122,6 @@ export function arrange(tasks, today) {
   return [...shown.filter((t) => pin[t.id]).sort((a, b) => pin[b.id] - pin[a.id]), ...shown.filter((t) => !pin[t.id])];
 }
 export const snoozeCount = (id) => read().snooze[id]?.n ?? 0;
+// 할 일 창이 지금 상태를 보이게(3차 점검 T33: '내일 하기' · '오늘 맨 먼저'를 누른 뒤 상태가 안 보였고 스낵이 지나면 풀 수 없었다)
+export const isPinned = (id) => !!read().pin[id];
+export const snoozedPast = (id, today) => read().snooze[id]?.until > today;

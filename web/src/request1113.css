@@ -20,7 +20,7 @@
 .together-key { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 10px; border: 1.5px solid var(--together); border-radius: var(--r-btn); background: var(--card); color: var(--together); font-size: 13px; line-height: 18px; font-weight: 700; white-space: nowrap; }
 .together-key::before { content: ''; flex: none; width: 14px; height: 10px; background: var(--together-bg); border-top: 1.5px dashed var(--together); border-bottom: 1.5px dashed var(--together); }
 .together-key[aria-pressed='false'] { border-color: var(--line); color: var(--text2); }
-.together-key[aria-pressed='false']::before { opacity: 0.4; }
+.together-key[aria-pressed='false']::before { border-color: var(--text3); background: transparent; } /* 꺼짐: 흐린 견본이 깨진 그림처럼 보였다(3차 점검 T57) → 점선 색만 낮춘다 */
 /* '같이' 쪽: 그룹 만들기를 맨 위 검은 알약으로(사람 "그룹 만드는 기능은 눈에 잘 안 들어와"), 그룹 줄마다 '달력에 겹쳐 보기' 칩(같은 .together-key) */
 .together .make-group { min-height: var(--tap); padding: 0 20px; border: 0; border-radius: var(--r-btn); background: var(--accent); color: var(--on-accent); font-size: 15px; font-weight: 700; }
 

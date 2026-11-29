@@ -146,7 +146,7 @@ export default function MeSheet({ user, onSetup, onClose, onDoneList }) {
   return (
     <Sheet title="나" onClose={onClose} front>
       {onSetup && (
-        <div className="menu-list">
+        <div className="menu-list me-links">
           <button type="button" onClick={onSetup}>
             <span className="menu-name">
               학과 · 학번
@@ -158,7 +158,7 @@ export default function MeSheet({ user, onSetup, onClose, onDoneList }) {
       <Pick label="몇 시에 일어나요?" items={WAKES.map((h) => [h, `${h}시`])} value={p.wake} onChange={(v) => change('wake', v)} />
       <Pick label="한 번에 몇 분 집중해요?" items={FOCUSES.map((m) => [m, `${m}분`])} value={p.focus} onChange={(v) => change('focus', v)} />
       <p className="hint num">이번 주 집중한 시간: {week ? `${week}분` : '아직 없어요'} (할 일을 눌러 ‘지금 집중’을 시작하면 쌓여요)</p>
-      <div className="menu-list">
+      <div className="menu-list me-links">
         <button type="button" onClick={onDoneList}>
           끝낸 일
         </button>

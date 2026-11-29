@@ -5,11 +5,13 @@ import { fromFeed } from '../api.js';
 import { hm } from '../slots.js';
 import { minutesLabel } from '../tasks.js';
 import { dateInput, deadlineLabel, minuteOfDay } from '../time.js';
-import { snoozeCount } from '../taskLocal.js';
+import { isPinned, snoozeCount, snoozedPast } from '../taskLocal.js';
 import Sheet from './Sheet.jsx';
 
-export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose, onPlace, onFocus, onPin, onSnooze, onEdit, onDone }) {
+export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose, onPlace, onFocus, onPin, onUnpin, onSnooze, onUnsnooze, onEdit, onDone }) {
   const snoozed = snoozeCount(task.id);
+  const pinned = isPinned(task.id);
+  const later = snoozedPast(task.id, dateInput(now));
   // 추천 자리는 창을 연 때 오늘 화면이 셈한 것 — 그 시각이 지나거나 날이 바뀌면 보이지 않는다
   const [day] = useState(() => dateInput(now));
   const fresh = slot && dateInput(now) === day && slot[0] >= minuteOfDay(now);
@@ -18,6 +20,7 @@ export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose
       <p className="hint num">
         {deadlineLabel(task.due, now)}
         {` · ${minutesLabel(task.minutes)}`}
+        {pinned ? ' · 오늘 맨 먼저' : later ? ' · 내일로 미룸' : ''}
       </p>
       {fixed && (
         <p className="act-slot fixed num">
@@ -43,11 +46,11 @@ export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose
       </div>
       {snoozed >= 3 && <p className="hint">{snoozed}번 미뤘어요. {fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요.' : '안 해도 되는 일이면 ‘고치기’에서 삭제해도 돼요.'}</p>}
       <div className="act-row">
-        <button type="button" className="btn-text" onClick={onPin}>
-          오늘 맨 먼저 하기
+        <button type="button" className="btn-text" onClick={pinned ? onUnpin : onPin}>
+          {pinned ? '맨 먼저 풀기' : '오늘 맨 먼저 하기'}
         </button>
-        <button type="button" className="btn-text" onClick={onSnooze}>
-          내일 하기
+        <button type="button" className="btn-text" onClick={later ? onUnsnooze : onSnooze}>
+          {later ? '미룸 풀기' : '내일 하기'}
         </button>
         <button type="button" className="btn-text" onClick={onEdit}>
           고치기

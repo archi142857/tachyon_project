@@ -455,6 +455,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
               inert={off(i)}
               className={`cal-day${i === todayIdx ? ' today' : ''}${weekend(day)}`}
               aria-label={`${i === todayIdx ? '오늘, ' : ''}${dayName(day)}${hol ? `, ${hol}` : ''}${used(d) ? `, ${hoursText(used(d))}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}. 이 날 하루 보기`}
+              title={used(d) ? `이 날 찬 시간 ${hoursText(used(d))} — 일정 ${hoursText(d.eventMin)} · 할 일 ${hoursText(d.taskMin + d.over)}` : undefined}
               onClick={() => onDay?.(day)}
             >
               <span className="wd" title={hol}>{WEEKDAYS[p.wd]}</span>

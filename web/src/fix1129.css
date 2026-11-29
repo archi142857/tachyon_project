@@ -310,3 +310,6 @@ html .month-grid .mdn { white-space: nowrap; } /* 달의 첫날 '12.1'이 두 �
   html .cal.wk .cal-grid .ev.stack .ev-m .tm { white-space: normal; }
   html .cal.wk .cal-grid .ev.stack .ev-m .pl { display: none; }
 }
+/* '나' 창의 '학과 · 학번' · '끝낸 일'이 누르는 줄인지 안 보였다(T58) → ☰ 메뉴와 같은 › 표시 */
+.me-links button { position: relative; padding-right: 28px; }
+.me-links button::after { content: ''; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; border-top: 1.5px solid var(--text3); border-right: 1.5px solid var(--text3); transform: translateY(-50%) rotate(45deg); pointer-events: none; }
