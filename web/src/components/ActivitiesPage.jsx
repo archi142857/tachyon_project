@@ -99,7 +99,7 @@ function ActivityCard({ item, me, events, tasks, until, now, starred, onStar, on
           {starred ? '★' : '☆'}
         </button>
       </div>
-      <h3 className="act-title">
+      <h3 className="act-title" id={`act-${item.id}`}>{/* 단추들이 어느 활동 것인지 화면 읽기에 같이 읽힌다(11-29 T45) */}
         <a href={item.url} target="_blank" rel="noopener noreferrer">
           {item.title}
         </a>
@@ -139,22 +139,22 @@ function ActivityCard({ item, me, events, tasks, until, now, starred, onStar, on
       </dl>
       <div className="act-actions">
         {task && (
-          <button type="button" className="btn-text" disabled={!!taskIn} onClick={onTask}>
+          <button type="button" className="btn-text" disabled={!!taskIn} onClick={onTask} aria-describedby={`act-${item.id}`}>
             {added.task === 'busy' ? '넣는 중' : taskIn ? '할 일에 넣음' : '마감을 할 일에 넣기'}
           </button>
         )}
         {event && (
-          <button type="button" className="btn-text" disabled={!!eventIn} onClick={onEvent}>
+          <button type="button" className="btn-text" disabled={!!eventIn} onClick={onEvent} aria-describedby={`act-${item.id}`}>
             {added.event === 'busy' ? '넣는 중' : eventIn ? '일정에 넣음' : '일정에 넣기'}
           </button>
         )}
         <span className="grow" />
-        <button type="button" className="btn-text quiet" onClick={(e) => (focusNear(e.currentTarget, 'article', 'h3 a'), onHide())}>
+        <button type="button" className="btn-text quiet" aria-describedby={`act-${item.id}`} onClick={(e) => (focusNear(e.currentTarget, 'article', 'h3 a'), onHide())}>
           숨기기
         </button>
       </div>
       <p className="act-src">
-        {item.src} · <a href={item.url} target="_blank" rel="noopener noreferrer">원문 보기</a>
+        {item.src} · <a href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`${item.title} 원문 보기`}>원문 보기</a>
       </p>
     </article>
   );

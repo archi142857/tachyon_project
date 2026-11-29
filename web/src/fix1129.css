@@ -366,3 +366,9 @@ html .input:disabled { border-style: dashed; color: var(--text3); -webkit-text-f
 .memo-card .tasks-head > .btn-text.quiet.nowrap:not(.danger) { margin-left: 12px; color: var(--text3); }
 /* T83 왼쪽 메뉴 단추의 초점 테가 화면 끝에서 잘렸다 */
 .side-nav button:focus-visible { outline-offset: -2px; }
+/* T16 12 px보다 작던 글자를 한 단계씩 올린다(D-day 알약 11 → 12, 7일 이름표 속 D-day 10 → 11, 입자 월 '+N' 10 → 11, 메모 시각 · 저장 표시 → 12) */
+.dd { font-size: 12px; }
+.cal-grid .col > .dl > .dl-tag .dd { font-size: 11px; }
+html[data-theme^='입자'] .mmore { font-size: 11px; }
+html .memo-log time { font-size: 12px; }
+html[data-theme^='입자'] .memo-saved { font-size: 12px; }
