@@ -279,7 +279,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
               </button>
               {onOverlay && (
                 <button type="button" className="together-key" aria-pressed={overlay === g.id} aria-label={`${g.name} 다 같이 빈 시간을 달력에 겹쳐 보기`} onClick={() => onOverlay(g.id)}>
-                  달력에 겹쳐 보기
+                  {overlay === g.id ? '달력에 겹쳐 보는 중' : '달력에 겹쳐 보기'}{/* 켰는지 글로도(11-29 50명 점검 E35) */}
                 </button>
               )}
             </div>
@@ -427,7 +427,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
   const inGroup = new Set(g.members.map((m) => m.id));
   const addable = friends.filter((f) => !inGroup.has(f.id));
   const today = dayStart(now);
-  const openForm = () => setForm(meetForm());
+  const openForm = () => setForm(meetForm(g?.name && g.name !== '나 · 친구' ? `${g.name} 모임` : '모임')); // 이름이 다 '모임'이 되지 않게 그룹 이름을 붙인다(11-29 50명 점검 E67, 1:1 '나 · 친구'는 그대로)
   // 서버와 같은 검사(하루 시작 < 끝, 시각 · 길이는 시간 단위, 길이는 하루 범위 안) — 예시 모드는 서버가 없어 여기서만 막는다
   const unit = Number(form?.slot);
   const [startMin, endMin, len] = [minutesOf(form?.dayStart), minutesOf(form?.dayEnd), Number(form?.length)];

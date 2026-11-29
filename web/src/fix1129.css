@@ -352,3 +352,13 @@ html dialog.sheet.nudge { animation: sheet-nudge 0.24s ease-in-out 2; }
 .task .body { position: relative; }
 .task .body > .title::after { content: ''; position: absolute; inset: 0; }
 .task .body .due-track { pointer-events: none; }
+
+/* E24 창 머리: 제목이 길어도 '닫기'는 한 줄 */
+.sheet-head h2 { flex: 1 1 auto; min-width: 0; }
+.sheet-head > .btn-text { flex: none; white-space: nowrap; }
+/* E34 같이 '← 그룹 이름'을 40 %에서 자르던 것을 60 %까지 */
+.t-back { max-width: 60%; }
+/* E43 찾기 결과: 줄마다 날짜 열 폭이 달라 글이 어긋났다 → 날짜 열 폭을 한 값으로 */
+.search-row { grid-template-columns: 9em minmax(0, 1fr); }
+/* E21 eTL에서 온 할 일의 막힌 칸이 쓸 수 있는 칸처럼 보였다 → 점선 테 · 흐린 글 */
+html .input:disabled { border-style: dashed; color: var(--text3); -webkit-text-fill-color: var(--text3); cursor: not-allowed; opacity: 1; }
