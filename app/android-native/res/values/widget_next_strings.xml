@@ -20,6 +20,7 @@
     <string name="quick_memo_sending">보내는 중</string>
     <string name="quick_memo_close">닫기</string>
     <string name="quick_memo_saved">메모했어요</string>
+    <string name="quick_memo_unsure">보냈는지 확인하지 못했어요. 앱의 메모에서 확인해 주세요</string>
     <string name="quick_memo_failed">보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요</string>
     <string name="quick_memo_ask_event">일정에 넣을까요?</string>
     <string name="quick_memo_ask_task">할 일에 넣을까요?</string>

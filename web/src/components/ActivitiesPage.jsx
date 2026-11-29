@@ -312,10 +312,10 @@ export default function ActivitiesPage({ events = [], tasks = [], eventsReady = 
             {key !== 'all' && counts[key] > 0 && <span className="count num">{counts[key]}</span>}
           </button>
         ))}
-        <label className="act-free-toggle">
-          <input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} />
+        {/* 기본 체크 상자(13 px)가 손가락보다 작았다(3차 점검 T12) → 같은 줄 알약과 같은 모양의 켜고 끄는 단추 */}
+        <button type="button" className="act-chip act-free-toggle" aria-pressed={free} onClick={() => setFree(!free)}>
           시간 되는 것만
-        </label>
+        </button>
       </nav>
       <div className="act-chips act-kinds" role="group" aria-label="종류">
         <button type="button" className="act-chip" aria-pressed={!kind} onClick={() => setKind(null)}>

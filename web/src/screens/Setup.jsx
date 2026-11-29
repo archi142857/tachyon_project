@@ -379,7 +379,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   const profileCard = (
     <section className="card" aria-labelledby="setup-me">
       <h2 id="setup-me" tabIndex={-1}>학과와 학번</h2>
-      {step === 'me' && <p className="setup-intro">학과 · 학년에 맞는 비교과 활동과 행사를 골라 보여 줘요. 나중에 ☰ 메뉴 → 연결 → 애플 · 네이버 캘린더 · 학과에서 바꿀 수 있어요.</p>}
+      {step === 'me' && <p className="setup-intro">학과 · 학번에 맞는 비교과 활동과 행사를 골라 보여 줘요. 나중에 오른쪽 위 ‘나’에서 바꿀 수 있어요.</p>}
       <div className="field">
         <span>학과</span>
         <DeptPicker value={dept} onChange={setDept} invalid={Boolean(errors.profile) && !dept.trim()} describedBy={errors.profile ? 'setup-profile-err' : undefined} />

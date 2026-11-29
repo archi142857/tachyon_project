@@ -7,7 +7,7 @@
 //   3. 빠른 메모: 트레이 메뉴 · 단축키(Ctrl+Alt+M, 맥 ⌘+Alt+M)로 작은 창(memo.html)을 띄워 바로 적는다
 //   4. 창을 닫아도 트레이에 남는다(단축키 메모가 늘 되게). 끝내기는 트레이 메뉴에서
 // 바깥 주소는 기본 브라우저로 연다.
-const { app, BrowserWindow, Menu, Tray, globalShortcut, ipcMain, nativeImage, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, globalShortcut, ipcMain, nativeImage, screen, session, shell } = require('electron');
 const crypto = require('node:crypto');
 const path = require('node:path');
 
@@ -42,10 +42,12 @@ app.on('open-url', (e, url) => {
   else pendingUrl = url;
 });
 
+let memoKeyOk = false;
 app.whenReady().then(() => {
   createWindow();
+  // 다른 앱이 이미 쓰면 false — 그때는 트레이 메뉴에 단축키를 적지 않는다(3차 점검 T19: 안 되는 단축키를 계속 안내했다)
+  memoKeyOk = globalShortcut.register(MEMO_KEY, quickMemo);
   createTray();
-  globalShortcut.register(MEMO_KEY, quickMemo); // 다른 앱이 이미 쓰면 false(트레이 메뉴로는 된다)
   if (pendingUrl) win.webContents.once('did-finish-load', () => openTachyonUrl(pendingUrl));
 });
 app.on('activate', show); // 맥: 독 아이콘을 누르면
@@ -54,9 +56,11 @@ app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => {}); // 트레이에 남는다
 
 function createWindow() {
+  // 흔한 노트북 화면(1366×768 · 1280×720)보다 창이 컸다(3차 점검 T30) → 작업 영역의 90 %까지만
+  const area = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({
-    width: 1280,
-    height: 860,
+    width: Math.min(1280, Math.round(area.width * 0.9)),
+    height: Math.min(860, Math.round(area.height * 0.9)),
     minWidth: 380,
     minHeight: 560,
     title: 'Tachyon',
@@ -66,6 +70,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   guard(win.webContents);
+  if (process.platform !== 'darwin') win.removeMenu(); // Alt를 누르면 영어 기본 메뉴줄이 나왔다(T91). 맥은 편집 단축키 때문에 둔다
   win.loadURL(SITE);
   win.on('close', (e) => {
     if (quitting || !tray) return;
@@ -92,7 +97,7 @@ function createTray() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Tachyon 열기', click: show },
-      { label: `빠른 메모 (${process.platform === 'darwin' ? '⌘+Alt+M' : 'Ctrl+Alt+M'})`, click: quickMemo },
+      { label: memoKeyOk ? `빠른 메모 (${process.platform === 'darwin' ? '⌘+Alt+M' : 'Ctrl+Alt+M'})` : '빠른 메모', click: quickMemo },
       { type: 'separator' },
       { label: '끝내기', click: () => app.quit() },
     ]),
@@ -199,6 +204,7 @@ function quickMemo() {
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'memo-preload.js') },
   });
+  if (process.platform !== 'darwin') memoWin.removeMenu();
   memoWin.loadFile(path.join(__dirname, 'memo.html'));
   memoWin.on('closed', () => (memoWin = null));
 }

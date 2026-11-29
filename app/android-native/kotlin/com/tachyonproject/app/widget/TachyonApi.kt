@@ -31,9 +31,11 @@ object TachyonApi {
 
     fun patch(c: Context, path: String, body: JSONObject): JSONObject = request(c, "PATCH", path, body)
 
-    fun post(c: Context, path: String, body: JSONObject): JSONObject = request(c, "POST", path, body)
+    // readMs: 빠른 메모 창은 broadcast가 아니라 기다려도 된다. 긴 메모는 서버 AI가 8초까지 보므로(wrangler.toml POPUP_AI_LONG_MS) 4초면
+    // 저장됐는데 '보내지 못했어요'가 떠 다시 보내면 메모가 둘 생겼다(11-29 3차 점검 T06)
+    fun post(c: Context, path: String, body: JSONObject, readMs: Int = 4000): JSONObject = request(c, "POST", path, body, readMs)
 
-    private fun request(c: Context, method: String, path: String, body: JSONObject?): JSONObject {
+    private fun request(c: Context, method: String, path: String, body: JSONObject?, readMs: Int = 4000): JSONObject {
         val root = base(c)
         val cookie = CookieManager.getInstance().getCookie(root)
         if (cookie == null || !cookie.contains("tachyon_session=")) throw NotLoggedIn()
@@ -42,7 +44,7 @@ object TachyonApi {
             conn.requestMethod = method // 안드로이드 HttpURLConnection은 PATCH도 받는다
             // 짧게: 위젯은 broadcast 시간(goAsync) 안에 끝나야 한다. 늦으면 저장된 목록 + 'HH:MM에 받음'
             conn.connectTimeout = 3000
-            conn.readTimeout = 4000
+            conn.readTimeout = readMs
             conn.setRequestProperty("Cookie", cookie)
             conn.setRequestProperty("Accept", "application/json")
             if (body != null) {

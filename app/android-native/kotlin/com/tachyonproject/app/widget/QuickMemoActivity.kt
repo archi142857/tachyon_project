@@ -45,6 +45,7 @@ class QuickMemoActivity : Activity() {
             .setOnDismissListener { if (!moved) finish() }
             .create()
         d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        d.setCanceledOnTouchOutside(false) // 바깥을 한 번 건드려 적던 글이 사라졌다(3차 점검 T22). 닫기 · 뒤로는 그대로
         d.show()
         box.requestFocus()
         val send = d.getButton(DialogInterface.BUTTON_POSITIVE)
@@ -53,9 +54,18 @@ class QuickMemoActivity : Activity() {
             if (text.isEmpty()) return@setOnClickListener
             send.isEnabled = false
             send.setText(R.string.quick_memo_sending)
+            // 보내는 동안에는 닫지 못하게: 닫힌 창 위에 '넣을까요?'를 띄우다 앱이 죽었다(3차 점검 T09)
+            val close = d.getButton(DialogInterface.BUTTON_NEGATIVE)
+            d.setCancelable(false)
+            close.isEnabled = false
             Thread {
-                val result = runCatching { TachyonApi.post(this, "/api/memo", JSONObject().put("text", text)) }
+                val result = runCatching { TachyonApi.post(this, "/api/memo", JSONObject().put("text", text), 15000) }
                 runOnUiThread {
+                    if (isFinishing || isDestroyed) {
+                        if (result.isSuccess) toast(R.string.quick_memo_saved)
+                        WidgetRefresh.start(applicationContext)
+                        return@runOnUiThread
+                    }
                     result.onSuccess { r ->
                         moved = true
                         d.dismiss()
@@ -68,10 +78,19 @@ class QuickMemoActivity : Activity() {
                             toast(R.string.widget_login)
                             startActivity(WidgetRefresh.openAppIntent(this))
                             finish()
+                        } else if (e is java.net.SocketTimeoutException) {
+                            // 서버가 받았는지 모른다 → 다시 보내기를 살리지 않는다(중복 메모 방지)
+                            Toast.makeText(applicationContext, R.string.quick_memo_unsure, Toast.LENGTH_LONG).show()
+                            WidgetRefresh.start(this)
+                            moved = true
+                            d.dismiss()
+                            finish()
                         } else {
                             toast(R.string.quick_memo_failed)
                             send.isEnabled = true
                             send.setText(R.string.quick_memo_send)
+                            d.setCancelable(true)
+                            close.isEnabled = true
                         }
                     }
                 }
@@ -105,7 +124,7 @@ class QuickMemoActivity : Activity() {
 
     private fun call(path: String, body: JSONObject, ok: Int) {
         Thread {
-            val r = runCatching { TachyonApi.post(this, path, body) }
+            val r = runCatching { TachyonApi.post(this, path, body, 15000) }
             runOnUiThread { done(if (r.isSuccess) ok else R.string.quick_memo_saved_only) }
         }.start()
     }

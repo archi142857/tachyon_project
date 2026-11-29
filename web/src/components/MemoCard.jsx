@@ -54,10 +54,12 @@ export default function MemoCard({ memos, now, activeId, jump, waiting, loading 
   // 글을 끌어 고르는 중(복사하려고)이면 창을 열지 않는다
   const tap = (memo) => onEdit && !String(window.getSelection?.() || '') && setOpen(memo);
 
+  // 새 메모가 붙을 때만 맨 아래로(옛 메모를 지워도 목록이 맨 아래로 튀었다, 3차 점검 T26)
+  const lastId = memos.at(-1)?.id;
   useEffect(() => {
     const log = logRef.current;
     if (log) log.scrollTop = log.scrollHeight;
-  }, [memos.length, waiting, activeId]);
+  }, [lastId, waiting, activeId]);
   useEffect(() => {
     const log = logRef.current;
     const hit = jump && log?.querySelector(`[data-memo="${jump}"]`);

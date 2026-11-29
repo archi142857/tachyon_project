@@ -122,6 +122,16 @@
           send();
         }
       });
-      document.addEventListener('keydown', (e) => e.key === 'Escape' && window.memo.close());
+      // Esc 한 번에 적던 글이 사라졌고, 한글 조합 중 Esc도 창을 닫았다(3차 점검 T23) → 조합 중은 무시, 글이 있으면 한 번 더 눌러야 닫는다
+      let escOnce = false;
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || e.isComposing) return;
+        if ($('box').value.trim() && !escOnce) {
+          escOnce = true;
+          say('Esc를 한 번 더 누르면 적은 글 없이 닫아요');
+          return;
+        }
+        window.memo.close();
+      });
     </script>
   </body>

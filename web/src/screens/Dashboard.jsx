@@ -1880,7 +1880,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             브리핑
           </button>
           {/* 11-27 간소화: 머리의 '의견'은 메뉴 안 '의견 보내기'와 겹쳐 뺐다 */}
-          <button type="button" className="btn-text" title="나" onClick={() => setSheet('me')}>
+          <button type="button" className="btn-text" title="나 — 학과 · 일어나는 시각 · 집중 길이 · 끝낸 일" onClick={() => setSheet('me')}>
             나
           </button>
           <button type="button" className={connLine?.bad ? 'icon-btn has-dot' : 'icon-btn'} aria-label={connLine?.bad ? '메뉴, 끊긴 연결이 있어요' : '메뉴'} title="메뉴" onClick={() => setSheet('menu')}>
