@@ -387,6 +387,12 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const [popupError, setPopupError] = useState(null); // 팝업 저장 실패 { memoId, text } — 팝업 안에 보인다(작은 창 · 가운데 창엔 스낵바가 없다)
   const [memoJump, setMemoJump] = useState(null); // 찾기에서 누른 메모 id(MemoCard가 그 말풍선으로 굴려 잠깐 칠한다)
   const [sheet, setSheet] = useState(null); // 'menu' | 'inbox' | 'me' | 'done' | 'feedback' | 'install' | 'calendar' | 'etl' | 'ttw' | 'ai' | 'theme' | 'tidy' | 'delete' | 'news' | { event, edit? } | { newEvent } | { task } | { act, slot? }
+  // 메뉴에서 연 창(eTL · 구글 · 시간표 · AI · 테마 · 의견 · 계정 삭제)은 닫으면 메뉴로 돌아간다(11-29 50명 점검: 줄마다 ☰ → 서랍 → 줄을 다시 눌러야 했다)
+  const fromMenu = useRef(false);
+  const backToMenu = () => setSheet(fromMenu.current ? 'menu' : null);
+  useEffect(() => {
+    if (!sheet || sheet === 'menu') fromMenu.current = false;
+  }, [sheet]);
   const [snack, setSnack] = useState(null);
   const [focus, setFocus] = useState(null); // 집중 타이머 { task, min, end }
   const [seed, setSeed] = useState(null); // 달력 '+ 일정' · '+ 할 일' · 날짜 누르기 → 메모 칸에 날짜를 미리 적는다
@@ -773,6 +779,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   // 켜고 끄기(달력 머리 칩 · '같이' 쪽 그룹 줄 칩). 다른 그룹을 켜면 그 그룹으로 바뀐다. → 켰으면 true
   // (내 그룹 목록은 달력 쪽에서만 받으니 여기서는 보지 않는다 — 없어진 그룹은 위 overlayOn이 꺼진 채로 다룬다)
   function toggleOverlay(groupId) {
+    // 월 · 목록에서 켜진 칩을 누르면 끄지 않고 7일 보기로 간다(띠는 7일 보기에만 그려진다, 11-29 50명 점검: 켜진 색인데 아무것도 안 보이고 누르면 꺼졌다)
+    if (overlay.on && overlay.groupId === groupId && !calDays && page === 'cal') return setCal({ month: false, list: false }), true;
     const on = !(overlay.on && overlay.groupId === groupId);
     setOverlay({ groupId, on });
     if (on && !calDays) setCal({ month: false, list: false });
@@ -1636,8 +1644,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           <button
             type="button"
             className="together-key"
-            aria-pressed={overlayOn}
-            title={freeNow && freeNow.known < freeNow.members ? `일정이 있는 ${freeNow.known}명 기준(${freeNow.members}명 중)` : undefined}
+            aria-pressed={overlayOn && calDays > 0}
+            title={overlayOn && !calDays ? '누르면 7일 보기에서 보여요' : freeNow && freeNow.known < freeNow.members ? `일정이 있는 ${freeNow.known}명 기준(${freeNow.members}명 중)` : undefined}
             onClick={() => toggleOverlay(overlayGroup.id)}
           >
             <span className="only-wide">다 같이 빈 시간 ·</span>
@@ -1946,7 +1954,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             </div>
           )}
           {page === 'memo' && <div className="memo-page">{memoCardOf()}</div>}
-          {page === 'together' && <TogetherPage key={togetherKey} example={example} now={now} onSnack={(text) => setSnack({ text })} startCreate={togetherStart} onStartUsed={doneTogetherStart} openGroup={joinedGroup} onOpenUsed={doneJoinedGroup} overlay={overlay.on ? overlay.groupId : null} onOverlay={(groupId) => {
+          {page === 'together' && <TogetherPage key={togetherKey} example={example} now={now} onSnack={(text) => setSnack({ text })} startCreate={togetherStart} onStartUsed={doneTogetherStart} openGroup={joinedGroup} onOpenUsed={doneJoinedGroup} overlay={overlay.on ? overlay.groupId : null} onPlan={(title, span, group) => planAt(title, span, { together: group })} onOverlay={(groupId) => {
                 if (toggleOverlay(groupId)) setSnack({ text: '달력에 다 같이 빈 시간을 겹쳐 보여요', actionLabel: '달력 보기', onAction: () => setPage('cal') });
               }} />}
           {page === 'activities' && (
@@ -2077,7 +2085,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             installPrompt.prompt();
           }}
           onSetup={onOpenSetup}
-          onOpen={(kind) => setSheet(kind)}
+          onOpen={(kind) => ((fromMenu.current = true), setSheet(kind))}
           // 오늘 쪽 위젯 배치는 넓은 화면에만 있다 — 메뉴를 닫고 오늘 쪽으로 가서 바꾸기 시작(도구는 머리 줄에)
           onArrange={
             wide
@@ -2108,17 +2116,17 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           }}
         />
       )}
-      {sheet === 'feedback' && <FeedbackSheet screen={`대시보드 · ${PAGES.find(([k]) => k === page)[1]}`} onClose={() => setSheet(null)} onSent={(text) => setSnack({ text })} />}
+      {sheet === 'feedback' && <FeedbackSheet screen={`대시보드 · ${PAGES.find(([k]) => k === page)[1]}`} onClose={backToMenu} onSent={(text) => setSnack({ text })} />}
       {sheet === 'install' && <InstallSheet prompt={installPrompt} onClose={() => setSheet(null)} />}
       {/* 닫으면 일정도 다시 받는다 — '연결 끊기'는 구글에서 온 일정을 지우고 '지금 동기화'는 새 일정을 받는다(TT Wizard · eTL 창처럼) */}
-      {sheet === 'calendar' && <CalendarSheet onClose={() => (setSheet(null), loadEvents())} />}
-      {sheet === 'ai' && <AiSheet onClose={() => setSheet(null)} />}
-      {sheet === 'admin' && <AdminSheet onClose={() => setSheet(null)} />}
+      {sheet === 'calendar' && <CalendarSheet onClose={() => (backToMenu(), loadEvents())} />}
+      {sheet === 'ai' && <AiSheet onClose={backToMenu} />}
+      {sheet === 'admin' && <AdminSheet onClose={backToMenu} />}
       {sheet === 'ttw' && (
         <TtwSheet
           initialLink={ttwFrom}
           onClose={() => {
-            setSheet(null);
+            backToMenu();
             setTtwFrom(null);
           }}
           onSaved={(r) => {
@@ -2129,7 +2137,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           }}
         />
       )}
-      {sheet === 'theme' && <ThemeSheet onClose={() => setSheet(null)} />}
+      {sheet === 'theme' && <ThemeSheet onClose={backToMenu} />}
       {sheet === 'tidy' && (
         <TidySheet
           onClose={() => setSheet(null)}
@@ -2142,7 +2150,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         />
       )}
       {sheet === 'delete' && (
-        <Sheet title="계정 삭제" onClose={() => setSheet(null)}>
+        <Sheet title="계정 삭제" onClose={backToMenu}>
           <DeleteAccount example={example} onDeleted={onDeleted} />
         </Sheet>
       )}
@@ -2150,7 +2158,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         <EtlSheet
           gift={etlGift}
           onClose={() => {
-            setSheet(null);
+            backToMenu();
             setEtlGift(null);
           }}
           onChanged={() => {

@@ -339,7 +339,13 @@ export default function ActivitiesPage({ events = [], tasks = [], eventsReady = 
         </section>
       ) : shown.length === 0 ? (
         <section className="card act-empty">
-          <p>{items.length ? (tab === 'star' && !counts.star ? '별표한 활동이 없어요. 카드의 ☆을 누르면 여기 모여요.' : '여기에 맞는 활동이 없어요. 필터를 바꿔 보세요.') : data.refreshing && !stalled ? '서울대 게시판에서 활동을 모으는 중이에요. 잠시 뒤 채워져요.' : '아직 모은 활동이 없어요'}</p>
+          <p>{items.length ? (tab === 'star' && !counts.star ? '별표한 활동이 없어요. 카드의 ☆을 누르면 여기 모여요.' : `여기에 맞는 활동이 없어요. 켠 필터: ${[TABS.find(([k]) => k === tab)?.[1], kind, free && '시간 되는 것만'].filter(Boolean).join(' · ')}`) : data.refreshing && !stalled ? '서울대 게시판에서 활동을 모으는 중이에요. 잠시 뒤 채워져요.' : '아직 모은 활동이 없어요'}</p>
+          {/* 켠 필터를 한 번에 풀기(11-29 50명 점검: 무엇을 켰는지 안 보이고 하나씩 찾아 눌러야 했다) */}
+          {items.length > 0 && !(tab === 'star' && !counts.star) && (tab !== 'all' || kind || free) && (
+            <button type="button" className="btn-line" onClick={() => (setTab('all'), setKind(null), setFree(false))}>
+              필터 모두 풀기
+            </button>
+          )}
         </section>
       ) : (
         <div className="act-list">

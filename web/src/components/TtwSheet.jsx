@@ -93,14 +93,35 @@ export default function TtwSheet({ initialLink, onClose, onSaved }) {
   const missing = preview ? preview.classes.filter((c) => !c.times.length) : [];
   return (
     <Sheet title="TT Wizard 시간표" onClose={saving ? () => {} : onClose}>
-      <p className="hint">TT Wizard에서 만든 시간표를 달력에 넣어요. TT Wizard에서 공유 → 링크 복사를 누른 뒤 붙여 넣어 주세요.</p>
+      <p className="hint">TT Wizard에서 만든 시간표를 달력에 넣어요. TT Wizard에서 공유 → 링크 복사를 누른 뒤 여기서 ‘붙여넣기’를 눌러 주세요.</p>
+      {/* 11-29 50명 점검: TT Wizard를 여는 길도, 붙여넣기 단추도 없어 앱을 오가며 칸을 길게 눌러야 했다 */}
+      <div className="sheet-actions">
+        <a className="btn-line" href="https://archi142857.github.io/tt-wizard/" target="_blank" rel="noopener noreferrer">
+          TT Wizard 열기 ↗
+        </a>
+        {navigator.clipboard?.readText && (
+          <button
+            type="button"
+            className="btn-line"
+            disabled={busy}
+            onClick={() =>
+              navigator.clipboard.readText().then(
+                (t) => t.trim() && (setLink(t.trim()), look(t)),
+                () => setError('붙여넣지 못했어요. 칸을 길게 눌러 붙여 넣어 주세요'),
+              )
+            }
+          >
+            붙여넣기
+          </button>
+        )}
+      </div>
       <label className="field">
         <span>TT Wizard 시간표 링크</span>
         <input
           ref={field}
           className="input"
           value={link}
-          placeholder="https://archi142857.github.io/tt-wizard/#t=…"
+          placeholder="여기에 시간표 링크 붙여넣기"
           autoComplete="off"
           spellCheck={false}
           onChange={(e) => {

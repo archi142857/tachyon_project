@@ -117,3 +117,23 @@ a.memo-file:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px
 @media (max-width: 599px) {
   dialog.sheet.menu-sheet { height: min(88dvh, 660px); }
 }
+/* 메뉴 연결 서랍 줄이 비좁았다(설명 두 줄이 48 px에 붙음): 줄을 높이고 설명은 한 줄로 */
+.drawer-body > .menu-list button { min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
+.drawer-body > .menu-list .menu-name .inbox-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-body > .menu-list .menu-name { min-width: 0; }
+.news-row .hint > .btn-line { display: block; margin-top: 8px; }
+/* 같이(폰): 그룹이 없을 때 무엇을 하는 곳인지 · 내 일정이 어떻게 보이는지 안내 카드를 맨 위에(단추는 옆 쪽 '+ 그룹 만들기'가 있어 뺀다) */
+@media (max-width: 899.98px) {
+  .together.view-home:has(.together-lead) .together-main { display: flex; order: -1; }
+  .together.view-home .together-main > .together-empty { flex: none; }
+  .together.view-home .together-empty .btn-line { display: none; }
+}
+/* 모임 시간표 칸 색 = 달력의 '다 같이 빈 시간' 색(바우하우스에서 검정 벽이었다) */
+.mg-fill { background: var(--together, var(--accent)); opacity: min(var(--a), 0.85); }
+/* '이때 어때요' 후보는 눌러서 일정 넣기 */
+button.best { border: 0; font: inherit; font-size: 13px; line-height: 18px; font-weight: 700; cursor: pointer; }
+button.best:hover { background: var(--fill); }
+.meet-tools .meet-who { margin: 0; color: var(--text); }
+.boot p { text-wrap: balance; }
+.boot .hint { font-size: 13px; color: var(--text3); }
+.act-empty .btn-line { margin-top: 8px; }

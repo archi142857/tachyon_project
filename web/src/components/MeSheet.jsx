@@ -49,7 +49,7 @@ function usePrefs() {
 export const hasAlerts = () => !isExample();
 
 // 알림(메뉴 → 알림 서랍): 아침 브리핑 · 마감 임박(앱만) · eTL 새 소식(NewsRow) · 메신저에서 일정 찾기(ChatFindRow, 안드로이드 앱만)
-export function AlertRows({ onNews }) {
+export function AlertRows({ onNews, onEtl }) {
   const [p] = usePrefs();
   // 알림 둘은 앱에서만 보인다 — 웹에서는 읽지 않는다(사이트 데이터를 막은 브라우저는 localStorage만 건드려도 오류를 낸다)
   const [morning, setMorning] = useState(() => canMorning() && morningOn());
@@ -111,7 +111,7 @@ export function AlertRows({ onNews }) {
         </>
       )}
       {/* eTL 새 소식 알림(11-27, NewsRow): 앱 · 브라우저 모두. 받을 길은 기기마다(앱 = 폰 알림, 브라우저 = 웹 푸시, 그 밖 = 열 때) */}
-      <NewsRow onNews={onNews} />
+      <NewsRow onNews={onNews} onEtl={onEtl} />
       {/* 메신저에서 일정 찾기(11-26, ChatFindRow): 안드로이드 앱에서만. 그 전 APK(플러그인 없음)에는 새 앱을 깔라는 한 줄 */}
       {canChat() && <ChatFindRow />}
       {inApp() && !canChat() && (

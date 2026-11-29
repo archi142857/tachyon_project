@@ -22,6 +22,10 @@ const tag = (text) => text && <span className={text === '끊김' ? 'menu-state b
 // onOpen(kind) = 창 열기('etl' · 'ttw' · 'calendar' · 'ai' · 'theme' · 'feedback' · 'delete')
 // admin = 이 기기에서 개발자 합계를 받은 적이 있음 → 줄 '개발자 보기'(AdminSheet.jsx)
 // onArrange = 오늘 쪽 위젯 배치 바꾸기(넓은 화면에서만 넘긴다 — 좁은 화면은 한 줄로 쌓여 고를 배치가 없다)
+// 마지막으로 연 서랍 — 메뉴에서 연 창을 닫고 메뉴로 돌아오면 그 서랍이 다시 열려 있다(11-29)
+let lastDrawer = null;
+const drawer = (title) => ({ open: lastDrawer === title, onOpened: () => (lastDrawer = title) });
+
 export default function MenuSheet({ example, email, state, admin = false, canInstall, onInstall, onSetup, onOpen, onArrange, onGuide, onLogout, onNews, onClose }) {
   const states = Object.values(state);
   const broken = states.includes('끊김');
@@ -29,7 +33,7 @@ export default function MenuSheet({ example, email, state, admin = false, canIns
   return (
     <Sheet title="메뉴" className="menu-sheet" onClose={onClose}>
       <div className="drawers">
-        <Drawer title="연결" note={broken ? '끊김' : null} bad={broken} open={broken || none} group="menu">
+        <Drawer title="연결" note={broken ? '끊김' : null} bad={broken} group="menu" {...drawer('연결')} open={broken || none || lastDrawer === '연결'}>
           <div className="menu-list">
             {/* 11-28 첫사용자 시험 2: eTL · 구글이 두 줄씩(‘캘린더 연결 · 학과(eTL · 구글 …)’과 따로) 있어 어디를 눌러야 할지 몰랐다 → 서비스 하나에 줄 하나, 밑에 무엇이 되는지 */}
             <button type="button" onClick={() => onOpen('etl')}>
@@ -37,7 +41,7 @@ export default function MenuSheet({ example, email, state, admin = false, canIns
               {tag(state.etl)}
             </button>
             <button type="button" onClick={() => onOpen('calendar')}>
-              <Row name="구글 캘린더" sub="Tachyon과 주고받기 · 폰 캘린더에도 보이기" />
+              <Row name="구글 캘린더" sub="주고받기 · 폰 캘린더에도 보이기" />
               {tag(state.gcal)}
             </button>
             <button type="button" onClick={onSetup}>
@@ -53,11 +57,11 @@ export default function MenuSheet({ example, email, state, admin = false, canIns
           </div>
         </Drawer>
         {hasAlerts() && (
-          <Drawer title="알림" group="menu">
-            <AlertRows onNews={onNews} />
+          <Drawer title="알림" group="menu" {...drawer('알림')}>
+            <AlertRows onNews={onNews} onEtl={() => onOpen('etl')} />
           </Drawer>
         )}
-        <Drawer title="화면" group="menu">
+        <Drawer title="화면" group="menu" {...drawer('화면')}>
           <div className="menu-list">
             <button type="button" onClick={() => onOpen('theme')}>
               테마
@@ -92,7 +96,7 @@ export default function MenuSheet({ example, email, state, admin = false, canIns
           )}
         </div>
         {/* 어느 구글 계정으로 들어왔는지(학교 계정인지) 서랍 머리에서 보인다 */}
-        <Drawer title="계정" sub={example ? '예시 자료로 보는 중' : email} group="menu">
+        <Drawer title="계정" sub={example ? '예시 자료로 보는 중' : email} group="menu" {...drawer('계정')}>
           <div className="menu-list">
             <button type="button" className="act" onClick={onLogout}>
               {example ? '예시 끝내기' : '로그아웃'}

@@ -72,7 +72,8 @@ function InviteLink({ link, what }) {
 // startCreate: 달력의 '같이 보기'로 들어오면 true — 그룹이 없으면 만들기 칸을 바로 연다(한 번 쓰면 onStartUsed)
 // openGroup: 초대로 막 든 그룹 id — 그 그룹을 바로 연다(한 번 쓰면 onOpenUsed)
 // overlay = 주 달력에 겹쳐 보는 그룹 id(꺼졌으면 null), onOverlay(groupId) = 그 그룹 겹쳐 보기 켜고 끄기(11-13, 디자인 넷째 묶음 ①)
-export default function TogetherPage({ example, now, onSnack, startCreate = false, onStartUsed, openGroup = null, onOpenUsed, overlay = null, onOverlay }) {
+// onPlan(title, span, group) = 모임 시간표의 '이때 어때요' 후보를 눌러 일정으로 넣기(달력 띠를 누를 때와 같은 창, 11-29)
+export default function TogetherPage({ example, now, onSnack, startCreate = false, onStartUsed, openGroup = null, onOpenUsed, overlay = null, onOverlay, onPlan }) {
   const [data, setData] = useState(null); // { friends, groups }
   const [error, setError] = useState(null); // { text, wait } — wait = 서버 표가 아직 없음(503 '준비 중')
   const [view, setView] = useState(() => (openGroup ? { kind: 'group', id: openGroup, groupId: openGroup } : { kind: 'home' })); // home | group | meet
@@ -341,7 +342,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
             onSnack={onSnack}
           />
         )}
-        {view.kind === 'meet' && <MeetPanel key={view.id} id={view.id} now={now} run={run} home={view.home} onBack={view.home ? goHome : backToGroup} onSnack={onSnack} />}
+        {view.kind === 'meet' && <MeetPanel key={view.id} id={view.id} now={now} run={run} home={view.home} onBack={view.home ? goHome : backToGroup} onSnack={onSnack} onPlan={onPlan} />}
       </div>
       {example && <p className="sr-only">예시 자료예요. 실제 친구나 그룹이 아니에요.</p>}
     </div>
@@ -660,7 +661,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
   );
 }
 
-function MeetPanel({ id, now, run, home = false, onBack, onSnack }) {
+function MeetPanel({ id, now, run, home = false, onBack, onSnack, onPlan }) {
   const [m, setM] = useState(null);
   const [failed, setFailed] = useState(null); // 못 불러온 오류
   const [paint, setPaint] = useState(false);
@@ -741,11 +742,18 @@ function MeetPanel({ id, now, run, home = false, onBack, onSnack }) {
       <div className="meet-best">
         <span className="group-title">이때 어때요</span>
         {best.length ? (
-          best.map((b) => (
-            <span key={b.start} className="best num">
-              {shortDate(b.start)} {hhmm(b.start)}–{hhmm(b.end)} · {b.free}/{m.known}명
-            </span>
-          ))
+          // 단추처럼 생겼는데 눌리지 않았다(11-29 50명 점검) → 누르면 이 시간으로 일정 넣기
+          best.map((b) =>
+            onPlan && !over ? (
+              <button key={b.start} type="button" className="best num" title="누르면 이 시간으로 일정 넣기" onClick={() => onPlan(m.meet.title, { start: b.start, end: b.end }, m.meet.group)}>
+                {shortDate(b.start)} {hhmm(b.start)}–{hhmm(b.end)} · {b.free}/{m.known}명
+              </button>
+            ) : (
+              <span key={b.start} className="best num">
+                {shortDate(b.start)} {hhmm(b.start)}–{hhmm(b.end)} · {b.free}/{m.known}명
+              </span>
+            ),
+          )
         ) : (
           <span className="hint">{over ? '지난 모임 시간표예요' : '다 같이 빈 시간이 아직 없어요'}</span>
         )}
@@ -762,7 +770,19 @@ function MeetPanel({ id, now, run, home = false, onBack, onSnack }) {
             </button>
           </div>
         )}
-        <span className="hint">{painting ? '누르거나 끌어서 되는 칸과 안 되는 칸을 바꿔요' : '칸을 누르면 되는 사람이 보여요'}</span>
+        {/* 고른 칸의 되는 · 안 되는 사람은 표 위 이 자리에(11-29 50명 점검: 표 맨 아래 작은 글이라 누른 칸에서 멀었다) */}
+        {!painting && pickedSlot ? (
+          <span className="hint meet-who num" role="status">
+            {shortDate(pickedSlot.start)} {hhmm(pickedSlot.start)} · 되는 사람 {pickedSlot.free}/{m.known}
+            {pickedSlot.who.length ? `: ${pickedSlot.who.map((w) => nameOf.get(w) || '?').join(', ')}` : ''}
+            {(() => {
+              const no = m.members.filter((x) => !pickedSlot.who.includes(x.id)).map((x) => (x.me ? '나' : x.name));
+              return no.length ? ` · 안 됨: ${no.join(', ')}` : '';
+            })()}
+          </span>
+        ) : (
+          <span className="hint">{painting ? '누르거나 끌어서 되는 칸과 안 되는 칸을 바꿔요' : '칸을 누르면 되는 사람이 보여요'}</span>
+        )}
         {/* 자리는 칠하기 동안 늘 잡아 둔다: 첫 칸을 칠하자 단추가 생기며 표가 52 px 밀려 다음 칸을 잘못 칠했다(11-28 첫사용자 시험 2) */}
         {painting && (
           <span className="meet-reset" style={myMarks.length ? undefined : { visibility: 'hidden' }} aria-hidden={myMarks.length ? undefined : true}>
@@ -773,12 +793,6 @@ function MeetPanel({ id, now, run, home = false, onBack, onSnack }) {
       <div className="list-scroll meet-scroll">
         <MeetGrid slots={m.slots} known={m.known} paint={painting} picked={picked} now={now} onPaint={mark} onPick={setPicked} />
       </div>
-      {!painting && pickedSlot && (
-        <p className="meet-who num" role="status">
-          {shortDate(pickedSlot.start)} {hhmm(pickedSlot.start)} · 되는 사람 {pickedSlot.free}/{m.known}
-          {pickedSlot.who.length ? `: ${pickedSlot.who.map((w) => nameOf.get(w) || '?').join(', ')}` : ''}
-        </p>
-      )}
       <p className="hint meet-key">진할수록 되는 사람이 많아요. 흰 점은 내가 되는 칸이에요. 다른 사람에게는 내 일정이 ‘바쁨’으로만 보여요</p>
     </section>
   );

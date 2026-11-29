@@ -17,6 +17,15 @@ export default function Composer({ onSend, onFile = null, waiting = false, seed,
   const [text, setText] = useState('');
   const input = useRef(null);
   const picker = useRef(null);
+  // 인터넷이 끊기면 칸에 바로 보인다(11-29 50명 점검: 무엇을 보내 봐야 알았다)
+  const [offline, setOffline] = useState(() => globalThis.navigator?.onLine === false);
+  useEffect(() => {
+    const on = () => setOffline(false);
+    const off = () => setOffline(true);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => (window.removeEventListener('online', on), window.removeEventListener('offline', off));
+  }, []);
   const seeded = useRef(''); // 앞서 미리 적어 둔 글
   useEffect(() => {
     if (!seed) return;
@@ -55,7 +64,7 @@ export default function Composer({ onSend, onFile = null, waiting = false, seed,
           maxLength={1000}
           autoComplete="off"
           enterKeyHint="send"
-          placeholder={waiting ? '살펴보는 중' : '적기만 하세요(예: 내일 3시 팀플)'}
+          placeholder={offline ? '인터넷이 끊겼어요. 연결되면 보낼 수 있어요' : waiting ? '살펴보는 중' : '적기만 하세요(예: 내일 3시 팀플)'}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;

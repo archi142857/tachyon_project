@@ -9,8 +9,9 @@ import { DEFAULT_KINDS, KIND_CHIP, canNativeNews, iosNeedsHome, pushOnHere, push
 
 const NO_PERM = '알림 권한이 꺼져 있어요. 폰이나 브라우저 설정 → 알림에서 Tachyon을 허용해 주세요';
 
-export default function NewsRow({ onNews }) {
-  const [st, setSt] = useState(null); // { kinds, etl, via, ready }
+// onEtl = eTL 연결 창 열기(연결 안 됐을 때 그 자리에서 바로, 11-29 50명 점검)
+export default function NewsRow({ onNews, onEtl }) {
+  const [st, setSt] = useState(null); // { kinds, etl, via, ready }, false = 못 받음
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
 
@@ -20,7 +21,7 @@ export default function NewsRow({ onNews }) {
     const native = canNativeNews() ? window.Capacitor.Plugins.TachyonNews.status().catch(() => null) : null;
     Promise.all([api.getNews(1e12), canNativeNews() || !pushSupported() ? null : api.getPushKey().catch(() => null), native ?? pushOnHere().catch(() => false)]).then(
       ([r, push, here]) => live && setSt({ kinds: r.kinds, etl: r.etl, ready: Boolean(push?.ready), here: native ? Boolean(here?.on) : here }),
-      () => live && setSt(null),
+      () => live && setSt(false),
     );
     return () => {
       live = false;
@@ -46,7 +47,8 @@ export default function NewsRow({ onNews }) {
     }
   };
 
-  if (!st) return null;
+  // 받는 중 · 못 받음도 한 줄(11-29 50명 점검: 서랍을 열면 아무것도 없었다)
+  if (!st) return <p className="hint">{st === false ? 'eTL 새 소식 알림 설정을 불러오지 못했어요. 메뉴를 닫았다 다시 열어 주세요' : 'eTL 새 소식 알림 설정을 불러오는 중'}</p>;
   const on = st.kinds.length > 0;
   // 이 기기가 받을 수 있는데 지금 안 받는 때(다른 기기에서 켬 · 로그아웃했다 들어옴) → '이 기기에서도 받기'
   const canHere = canNativeNews() || (st.ready && !iosNeedsHome());
@@ -65,7 +67,14 @@ export default function NewsRow({ onNews }) {
   return (
     <div className="news-row">
       {!st.etl ? (
-        <p className="hint">eTL 새 소식 알림(새 과제, 마감 바뀜, 제출 확인, 성적)은 eTL을 연결하면 켤 수 있어요</p>
+        <p className="hint">
+          eTL 새 소식 알림(새 과제, 마감 바뀜, 제출 확인, 성적)은 eTL을 연결하면 켤 수 있어요
+          {onEtl && (
+            <button type="button" className="btn-line" onClick={onEtl}>
+              eTL 연결
+            </button>
+          )}
+        </p>
       ) : (
         <>
           <div className="field">

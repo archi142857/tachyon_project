@@ -89,6 +89,7 @@ export default function App() {
   const [installed, setInstalled] = useState(false); // 이 탭에서 방금 설치를 마침(대시보드가 '홈 화면에 추가'를 더 권하지 않게)
   const [notice, setNotice] = useState(null); // 로그인 화면의 알림 한 줄(계정을 지운 뒤 등)
   const [loginError, setLoginError] = useState(() => api.loginErrorText(new URLSearchParams(window.location.search).get('login_error')));
+  const [triedAt, setTriedAt] = useState(''); // '다시 시도'를 누른 시각 — 바로 또 실패해도 눌린 것이 보이게(11-29 50명 점검)
   const [downText, setDownText] = useState(null); // '다시 시도' 화면의 글 — 무엇이 안 됐나(끊김 · 서버 오류 · 느림). 다시 실패할 때마다 새로
   const loadTurn = useRef(0); // load()를 부른 차례(다시 시도 · 30초마다 · 연결 돌아옴이 겹칠 때)
 
@@ -277,12 +278,14 @@ export default function App() {
       <div className="boot">
         <Logo height={30} />
         <p role="alert">{downText || api.OFFLINE_TEXT}</p>
+        {triedAt && <p className="hint num">{triedAt}에 다시 시도했어요</p>}
         <button
           type="button"
           className="btn"
           onClick={() => {
             setScreen('loading');
-            load();
+            setTriedAt(new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }));
+            setTimeout(load, 600); // 불러오는 화면이 잠깐은 보이게
           }}
         >
           다시 시도
