@@ -33,7 +33,8 @@ export const categoryOf = (ev) => (ev.source === 'timetable' || ev.lecture ? 'cl
 // 마감까지 남은 날(한국 날짜 기준) → 알약 글 · 급함. 지난 것은 null(칩이 '지남'을 따로 쓴다)
 export function dDay(dueMs, now) {
   const day = (t) => Math.floor((t + 9 * HOUR) / (24 * HOUR));
-  const d = day(dueMs) - day(new Date(now).getTime());
+  // 0:00 마감은 그 전날 밤까지인 일 — 1 ms 당겨 전날로 센다(11-29 50명 점검 E50: 12/1 0:00 마감이 D-2로 보였다)
+  const d = day(dueMs - 1) - day(new Date(now).getTime());
   if (dueMs < new Date(now).getTime() || d < 0) return null;
   return { text: d === 0 ? 'D-day' : `D-${d}`, level: d <= 1 ? 'hot' : d <= 3 ? 'warm' : 'calm' };
 }

@@ -130,7 +130,11 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
   const fitHour = view.h ? (view.h - view.stick) / (last - first) : 0;
   const auto = view.h ? autoHour({ fit: fitHour, base: view.base }) : 0;
   const hour = auto ? auto * clampZoom(zoom, auto, fitHour) : null;
-  const colW = () => scRef.current?.querySelector('.cal-grid > .col')?.getBoundingClientRect().width || 0;
+  // 칸 너비는 scrollLeft와 같은 단위로: 글자 '크게'(html zoom)에서 getBoundingClientRect는 확대된 값이라 넘기기가 칸을 벗어났다(11-29 50명 점검 E18)
+  const colW = () => {
+    const c = scRef.current?.querySelector('.cal-grid > .col');
+    return c ? c.getBoundingClientRect().width / (c.currentCSSZoom || 1) : 0;
+  };
   // start 칸을 맨 왼쪽에. 이미 거기면(굴려 멈춘 자리를 알린 뒤) 건드리지 않는다 — 손이 만든 움직임을 끊지 않게
   const center = () => {
     const sc = scRef.current;
@@ -174,6 +178,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
   // (예전엔 손을 뗀 160ms 뒤에 바로 옮겨서 미끄러지던 화면이 중간에 끊겼다 — 11-16)
   // 폰 손가락 좌우 넘기기는 useSwipe(방향 잠금 + 하루씩 용수철, 11-19). 넘기는 동안은 멈춘 것으로 보지 않는다
   const swiping = useSwipe(scRef, colW);
+  const goal = useRef(null); // 앞 · 다음 단추가 가려는 칸 — 미끄러지는 중에 또 누르면 거기서 이어 간다(11-29 50명 점검 E25: 빨리 두 번 누르면 한 번만 넘어갔다)
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
   useEffect(() => {
@@ -185,6 +190,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
       clearTimeout(timer);
       const w = colW();
       if (!w || touching || swiping.current) return;
+      goal.current = null;
       const k = Math.round(sc.scrollLeft / w);
       if (k === atRef.current) return;
       const by = k - atRef.current;
@@ -214,7 +220,13 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 앞 · 다음 단추. 기기가 '동작 줄이기'면 미끄러지지 않고 바로(손 넘기기 useSwipe와 같게 — JS의 'smooth'는 CSS scroll-behavior로 끌 수 없다)
-  const slide = (dir) => scRef.current?.scrollBy({ left: dir * n * colW(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const slide = (dir) => {
+    const sc = scRef.current;
+    const w = colW();
+    if (!sc || !w) return;
+    goal.current = (goal.current ?? Math.round(sc.scrollLeft / w)) + dir * n;
+    sc.scrollTo({ left: goal.current * w, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
 
   // 두 손가락 벌리기·오므리기(트랙패드는 ctrl+휠) = 한 시간 높이 확대·축소. 손가락 가운데 시각이 제자리에 있게 위아래도 맞춘다
   const zoomRef = useRef({ zoom, hour, auto, fitHour });

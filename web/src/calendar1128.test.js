@@ -21,6 +21,7 @@ describe('달력 개편', () => {
     const now = at('2026-11-28T23:30:00+09:00');
     expect(dDay(at('2026-11-28T23:59:00+09:00'), now)).toEqual({ text: 'D-day', level: 'hot' });
     expect(dDay(at('2026-11-29T00:10:00+09:00'), now)).toEqual({ text: 'D-1', level: 'hot' }); // 40분 뒤지만 내일
+    expect(dDay(at('2026-11-30T00:00:00+09:00'), now)).toEqual({ text: 'D-1', level: 'hot' }); // 0:00 마감 = 그 전날(29일) 밤까지(E50)
     expect(dDay(at('2026-12-01T18:00:00+09:00'), now).level).toBe('warm');
     expect(dDay(at('2026-12-05T18:00:00+09:00'), now)).toEqual({ text: 'D-7', level: 'calm' });
     expect(dDay(at('2026-11-28T22:00:00+09:00'), now)).toBeNull();

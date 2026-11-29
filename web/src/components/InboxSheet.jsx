@@ -41,7 +41,8 @@ export default function InboxSheet({ tasks, events = [], slots = {}, now = new D
     );
   }
   // 미룰 것은 서버 postponeOf처럼 여유가 하루 이상이거나 마감 없는 것만(지났거나 빠듯한 일을 '여유가 가장 많아요'로 고르지 않게)
-  const b = card ?? { top3: tasks.slice(0, 3), postpone: tasks.slice(3).filter((t) => t.slack_days == null || t.slack_days >= 1).at(-1) ?? null, warning, new_tasks: [], events: [] };
+  // 먼저 할 것은 지금 할 수 있는 일만(수업 · 자료 뒤 = ready 0은 빼고, 11-29 50명 점검 E64)
+  const b = card ?? { top3: tasks.filter((t) => t.ready !== 0).slice(0, 3), postpone: tasks.slice(3).filter((t) => t.slack_days == null || t.slack_days >= 1).at(-1) ?? null, warning, new_tasks: [], events: [] };
   // 카드는 밤 01:30(또는 '지금 정리') 때 것 → 지금 목록에 있는 할 일만, 지금 이름 · 마감으로(그 뒤 끝내거나 지운 것은 빠진다).
   // 바로 다루기 창도 화면의 할 일을 받는다
   const inList = (t) => tasks.find((x) => x.id === t.id);

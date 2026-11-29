@@ -342,10 +342,10 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
       .finally(() => setBusy(null));
   }
 
-  // 아래 버튼. 첫 설정: 주소를 쳐 두었으면 [건너뛰기][저장], 아니면 [다음] 하나. 못 읽은 칸이 있으면 끝내기 이름이 [나중에 하기]
+  // 아래 버튼. 첫 설정: 주소를 쳐 두었으면 [건너뛰기][저장], 아니면 [시작하기] 하나. 못 읽은 칸이 있으면 끝내기 이름이 [나중에 하기]
   // 메뉴에서 다시 열면 늘 [닫기][저장]
   const saveButton = { label: busy === 'save' ? '불러오는 중' : busy === 'me' ? '저장하는 중' : '저장', onClick: save };
-  const finishButton = { label: busy === 'leave' ? '여는 중' : failed ? '나중에 하기' : typed ? '건너뛰기' : '다음', onClick: finish };
+  const finishButton = { label: busy === 'leave' ? '여는 중' : failed ? '나중에 하기' : typed ? '건너뛰기' : '시작하기', onClick: finish }; // 마지막 쪽이라 '다음' 대신(11-29 50명 점검 E38)
   const primary = again || typed ? saveButton : finishButton;
   const secondary = again ? { label: '닫기', onClick: finish } : typed ? finishButton : null;
   const anySaved = feeds?.some((f) => f.set);
