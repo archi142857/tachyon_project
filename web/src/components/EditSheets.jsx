@@ -7,7 +7,8 @@
 import { useState } from 'react';
 import { fromFeed, gcalKnown } from '../api.js';
 import { isAllDay } from '../layout.js';
-import { WEEKDAYS, dateInput, endOrHour, hhmm, isDateOnly, isoFromInputs, kst, popupTime, repeatEnd, timeInput } from '../time.js';
+import { WEEKDAYS, addDays, dateInput, dayStartKst, endOrHour, hhmm, isDateOnly, isoFromInputs, kst, popupTime, repeatEnd, timeInput } from '../time.js';
+const addDaysIso = (date, n) => dateInput(addDays(dayStartKst(date), n)); // 'YYYY-MM-DD' + n일
 import EventForm, { eventToForm, formToEvent } from './EventForm.jsx';
 import RemindRow from './RemindRow.jsx';
 import RouteInfo from './RouteInfo.jsx';
@@ -93,7 +94,8 @@ export function EventEditSheet({ event, leg, campus, events, onSave, onDelete, o
           <input type="checkbox" checked={weekly} onChange={(e) => setWeekly(e.target.checked)} style={CHECK_BOX} />
           <span>
             매주 반복
-            {weekly && until && <small className="check-sub num"> · {Number(until.slice(5, 7))}월 {Number(until.slice(8))}일까지 같은 요일 · 시각으로</small>}
+            {/* 학기 마지막 주면 한 번만 들어간다는 것을 미리 말한다(11-29 점검: 켜도 한 번만 넣고 아무 말이 없었다) */}
+            {weekly && until && (until < addDaysIso(form.date, 7) ? <small className="check-sub"> · 이번 주가 학기 마지막 주라 한 번만 들어가요</small> : <small className="check-sub num"> · {Number(until.slice(5, 7))}월 {Number(until.slice(8))}일까지 같은 요일 · 시각으로</small>)}
           </span>
         </label>
       )}

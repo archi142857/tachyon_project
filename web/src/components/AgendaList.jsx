@@ -28,13 +28,14 @@ export function termLeft(now) {
 function timeOf(ev, d0, d1) {
   const s = Date.parse(ev.start);
   const e = endOf(ev);
-  if (isAllDay(ev) || (s < d0 && e > d1)) {
+  if (isAllDay(ev) || (s < d0 && e >= d1)) {
     // 여러 날이면 며칠째인지(11-28 달력 비교 8: 날마다 같은 '종일 학술제 준비 주간'이라 기간을 몰랐다)
     const n = Math.round((dayStart(e - 1).getTime() - dayStart(s).getTime()) / 86400000) + 1;
     return n > 1 ? { main: '종일', sub: `${Math.round((d0 - dayStart(s).getTime()) / 86400000) + 1}/${n}일` } : { main: '종일' };
   }
   if (s < d0) return { main: `~${hhmm(e)}` };
-  return { main: hhmm(s), sub: e <= d1 ? hhmm(e) : '다음 날' };
+  // 자정에 끝나면 24:00, 밤을 넘으면 '다음 날 1:30'(11-29 점검: '0:00' · '다음 날'만 나왔다)
+  return { main: hhmm(s), sub: e === d1 ? '24:00' : e < d1 ? hhmm(e) : `다음 날 ${hhmm(e)}` };
 }
 
 // failed = 그 기간 일정을 못 받음 → '일정 없음' 줄 대신 한 줄 + [다시 시도](onRetry). 11-29 50명 점검: 못 받았는데 두 달 내내 '일정 없음'으로 보였다
@@ -159,7 +160,8 @@ export default function AgendaList({ from, n, events, tasks, now, onEvent, onTas
               })}
               {ev.map((x, i) => {
                 const tm = timeOf(x.e, d0, d1);
-                const min = Math.round((Math.min(x.end, d1) - Math.max(x.s, d0)) / 60000);
+                // 그날 시작한 일정은 밤을 넘어도 전체 길이(앞날에서 이어진 줄은 그날 몫만)
+                const min = Math.round(((x.s >= d0 ? x.end : Math.min(x.end, d1)) - Math.max(x.s, d0)) / 60000);
                 const row = (
                   <button
                     key={`e${x.e.id}`}

@@ -191,3 +191,6 @@ html .cal.wk .cal-grid .ev.stack:not(.selected) { outline: 2px solid var(--card)
   html .cal.wk .cal-grid .ev.many.over { display: none; }
   html .cal.wk .cal-grid .ev.many.more::after { display: block; content: '+'; position: absolute; top: 1px; right: 2px; font-size: 11px; font-weight: 800; line-height: 1; color: inherit; }
 }
+/* 폰 월 달력: 좁은 칸의 일정 이름이 글자 가운데서 잘리지 않게 말줄임표 */
+html .month-grid .mcell > .mline,
+html .month-grid .mcell > .mline:is(.deadline, .timetable, .memo, .ics, .allday) { text-overflow: ellipsis; }

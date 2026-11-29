@@ -60,6 +60,12 @@ describe('달력 개편', () => {
     expect(dropDeadlineTwins(events, tasks).map((e) => e.id)).toEqual(['mine', 'meet', 'g']);
   });
 
+  it('바깥 종일 일정 이름이 할 일 이름보다 짧으면(할 일이 품으면) 남는다(11-29 구글 종일 시험)', () => {
+    const tasks = [{ id: 1, title: '시험 범위 정리', due: '2026-12-03T23:59:00+09:00' }];
+    const events = [{ id: 'exam', source: 'google', title: '시험', start: '2026-12-03T00:00:00+09:00', end: '2026-12-04T00:00:00+09:00' }];
+    expect(dropDeadlineTwins(events, tasks).map((e) => e.id)).toEqual(['exam']);
+  });
+
   it('과목 색: 가나다순으로 다섯 색에 나눠 두 과목이 한 색이 되지 않는다', () => {
     setCourses(['유기화학', '생명과학 실험', '미적분학', '일반화학', '공학수학']);
     const colors = ['유기화학', '생명과학', '미적분학', '일반화학', '공학수학 실습'].map(tint);

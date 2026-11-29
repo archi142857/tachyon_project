@@ -150,7 +150,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
                   {...open(() => onEvent(ev))}
                 >
                   {ev.title}
-                  <span className="place">{[ev.place, `${hm(from)} – ${hm(to)}`].filter(Boolean).join(' · ')}</span>
+                  <span className="place">{[ev.place, `${hm(from)} – ${to >= 1440 && Date.parse(ev.end) > t0 + 86400000 ? `다음 날 ${hm(minuteOfDay(ev.end))}` : hm(to)}`].filter(Boolean).join(' · ')}</span>
                   {ev.important ? <span className="sr-only">, 중요</span> : null}
                 </div>
               );

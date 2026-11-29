@@ -62,8 +62,11 @@ export function dropDeadlineTwins(events, tasks) {
     const k = bare(e.title);
     if (k.length < 2) return true;
     const p = kst(e.start);
-    const copyLike = (d) => /^\s*eTL\s*·/i.test(e.title || '') || isAllDay(e) || Math.abs(Date.parse(e.start) - d.at) < 60000;
-    return !dues.some((d) => d.day.y === p.y && d.day.m === p.m && d.day.d === p.d && (d.k.includes(k) || k.includes(d.k)) && copyLike(d));
+    // 'eTL ·' 사본은 이름이 어느 쪽으로 품어도 같은 과제. 종일 · 같은 시각만으로 사본 티가 날 때는 일정 이름이 할 일 이름을 품을 때만
+    // (11-29 점검: 구글 종일 '시험'이 마감 '시험 범위 정리'에 먹혀 달력에서 사라졌다)
+    const etl = /^\s*eTL\s*·/i.test(e.title || '');
+    const twin = (d) => (etl ? d.k.includes(k) || k.includes(d.k) : k.includes(d.k) && (isAllDay(e) || Math.abs(Date.parse(e.start) - d.at) < 60000));
+    return !dues.some((d) => d.day.y === p.y && d.day.m === p.m && d.day.d === p.d && twin(d));
   });
 }
 

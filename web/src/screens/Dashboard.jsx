@@ -892,6 +892,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         if (center) setPopWin(center);
         setPopupWhere(center ? 'center' : floatWin && away && growFloat(floatWin) ? 'float' : 'main');
         setPopup((cur) => cur ?? { memoId: memo.id, popup: found });
+        setSnack((sn) => (sn?.actionLabel === '다시 보기' ? null : sn)); // 옛 팝업의 '다시 보기'가 새 팝업을 덮지 않게
       }
       // 팝업 없이 메모로 남은 것: 어디로 갔는지 한 줄 + 한 번에 할 일로(11-21). 메모 쪽에서는 목록에 바로 보이니 조용히.
       // 할 일로 넣기는 팝업 저장과 같은 길(ext_id 'memo:<id>' + 메모 handled = 1)이라 밤 정리가 같은 할 일을 또 만들지 않는다.
@@ -1146,7 +1147,17 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     if (kind) setMemos((m) => m.map((x) => (x.id === popup.memoId ? { ...x, handled: 1 } : x)));
     setPopup(null);
     // 11-28 친절 점검 2: 폰에서 막을 스쳐 닫아도 말없이 끝나 다시 넣을 길이 없었다 → 한 줄 알림 + 다시 보기(서버는 취소 뒤에도 같은 메모의 저장을 받는다)
-    setSnack({ text: '메모로만 남겼어요', actionLabel: '다시 보기', onAction: () => setPopup(last) });
+    // 다시 보기: 다른 팝업이 떠 있으면 덮지 않고 알린다. 열린 창이 있으면 닫고 띄운다(팝업은 창 아래 층이라 가려졌다, 11-29 점검)
+    setSnack({
+      text: '메모로만 남겼어요',
+      actionLabel: '다시 보기',
+      onAction: () => {
+        if (popupNow.current) return setSnack({ text: '떠 있는 팝업을 먼저 저장하거나 닫아 주세요' });
+        setSheet(null);
+        setPopupWhere('main');
+        setPopup(last);
+      },
+    });
   }
 
   // 글자판 · 뒤로 단추(11-21 "거의 모든게 원터치"):
@@ -1304,7 +1315,10 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     loadEvents();
     tick();
     // 매주 반복이면 넣은 줄을 다 되돌린다. 언제 넣었는지도 말한다(11-28 친절 점검 9: 빈 칸을 눌러 넣으면 시각이 누른 자리로 정해지는데 확인할 길이 없었다)
-    setSnack({ text: `‘${event.title}’ ${repeat ? weeklyText(event, isAllDay(event), repeat) : whenText(event, isAllDay(event), now)} 넣었어요`, actionLabel: '되돌리기', onAction: () => Promise.all(ids.map((id) => api.deleteEvent(id))).then(() => ids.forEach(forgetEvent), undoFailed(loadEvents)) });
+    // 서버가 종일을 날짜만('2026-12-01')으로 돌려주면 그대로는 '9:00에'로 읽혔다(11-29 점검) → 화면과 같은 꼴로 바꿔 읽는다
+    const shown = api.normalizeEvent(event);
+    const allDay = shown.all_day || isAllDay(shown);
+    setSnack({ text: `‘${event.title}’ ${repeat ? weeklyText(shown, allDay, repeat) : whenText(shown, allDay, now)} 넣었어요`, actionLabel: '되돌리기', onAction: () => Promise.all(ids.map((id) => api.deleteEvent(id))).then(() => ids.forEach(forgetEvent), undoFailed(loadEvents)) });
   }
 
   // 일정 끌어 옮기기 · 길이 바꾸기(11-14): 바로 옮겨 보이고, 실패하면 되돌린다. '되돌리기'는 옛 시각으로 다시 보낸다
@@ -1571,7 +1585,10 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   // '+ 일정' · '+ 할 일'은 넣기 창(11-28). 날 = 보이는 기간에 오늘이 있으면 오늘, 아니면 그 기간 첫날(월 보기는 그 달 1일).
   // 지난 기간에서는 '+ 할 일'의 마감을 오늘로
   const t0 = Date.parse(today);
-  const calDay = calDays
+  // 목록 보기는 늘 오늘부터라 기준 날도 오늘(11-29 점검: 예전에 넘겨 둔 달로 갔다)
+  const calDay = cal.list
+    ? today
+    : calDays
     ? (Date.parse(weekFrom) <= t0 && t0 < addDays(weekFrom, calDays).getTime() ? today : weekFrom)
     : (month.y === date.y && month.m === date.m ? today : fromKst(month.y, month.m, 1).toISOString());
   const pastCal = Date.parse(calDay) < t0;
@@ -1615,7 +1632,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const pickView = (key) => {
     if (key === 'list') return setCal({ list: true, month: false });
     if (key === 'month') {
-      if (!cal.month) setMonth({ y: kst(weekFrom).y, m: kst(weekFrom).m }); // 주간에서 보던 달로
+      if (cal.list) setMonth({ y: date.y, m: date.m }); // 목록(오늘부터)에서는 이번 달로
+      else if (!cal.month) setMonth({ y: kst(weekFrom).y, m: kst(weekFrom).m }); // 주간에서 보던 달로
       return setCal({ month: true, list: false });
     }
     toDays(Number(key));
@@ -1628,7 +1646,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       prevView.current = null;
       return;
     }
-    prevView.current = { list: cal.list, month: false, days: cal.days };
+    prevView.current = { list: cal.list, month: cal.month, days: cal.days }; // 폰 월 칸을 눌러 왔으면 다시 월로(11-29 점검: 꽉 찬 날을 누르면 좁은 N일 보기로 가 읽을 수 없었다)
     setWeekFrom(dayStart(day).toISOString());
     setCal({ list: false, month: false, days: 1 });
   };
@@ -1948,7 +1966,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
                 onNext={() => setMonth((m) => shiftMonth(m, 1))}
                 onToday={() => setMonth({ y: date.y, m: date.m })}
                 onJump={(d) => setMonth({ y: kst(d).y, m: kst(d).m })}
-                onDay={(day) => showWeekOf(day)}
+                onDay={(day) => (wide ? showWeekOf(day) : focusDay(day))}
                 tools={calHead}
               />
             ))}
