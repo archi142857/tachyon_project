@@ -398,7 +398,25 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   useEffect(() => {
     if (backNote) setSnack({ text: backNote }); // 메뉴에서 연 설정을 저장하고 돌아옴
   }, [backNote]);
-  const [focus, setFocus] = useState(null); // 집중 타이머 { task, min, end }
+  // 집중 타이머 { task, min, end }. 기기에 적어 두어 새로 고침 · 새 판 · 앱 내려감 뒤에도 이어진다(11-29 점검: 사라지고 집중한 분도 안 적혔다).
+  // 끝난 지 3시간 넘은 것은 버린다(이미 끝난 것은 FocusBar가 첫 셈에서 '마쳤어요'로 적는다)
+  const focusKey = api.isExample() ? 'tachyon_focus_ex' : 'tachyon_focus';
+  const [focus, setFocus] = useState(() => {
+    try {
+      const f = JSON.parse(localStorage.getItem(focusKey));
+      return f?.task && f.end > Date.now() - 3 * 3600000 ? f : null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    try {
+      if (focus) localStorage.setItem(focusKey, JSON.stringify(focus));
+      else localStorage.removeItem(focusKey);
+    } catch {
+      /* 저장이 막힌 브라우저: 이 화면 동안만 */
+    }
+  }, [focus, focusKey]);
   const [seed, setSeed] = useState(null); // 달력 '+ 일정' · '+ 할 일' · 날짜 누르기 → 메모 칸에 날짜를 미리 적는다
   const [localTick, setLocalTick] = useState(0); // 이 기기에 적은 할 일 차례(taskLocal.js)가 바뀌면 다시 셈
   // TT Wizard의 'Tachyon으로 보내기'로 들어왔으면(App.jsx가 받아 둔 #ttw=…) 그 시간표 창을 바로 연다(11-11 컨셉)
@@ -552,7 +570,9 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         .then((r) => (r.ok ? r.text() : ''))
         .then((html) => {
           const typing = [...document.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some((el) => el.value);
-          if (html.includes('/assets/index-') && !html.includes(mine) && !typing && !document.hidden) window.location.reload();
+          // 열린 창 · 메모 팝업이 있으면 건너뛴다(11-29 점검: 고르던 팝업이 사라졌다). 집중 타이머는 기기에 적어 두어 새로 열어도 이어진다
+          const busyUi = document.querySelector('dialog[open], [role="dialog"]');
+          if (html.includes('/assets/index-') && !html.includes(mine) && !typing && !busyUi && !document.hidden) window.location.reload();
         })
         .catch(() => {});
     };
@@ -1138,6 +1158,15 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       if (chatMemo.current?.key === popup.chat.key) api.cancelPopup(chatMemo.current.id, 'task', true).catch(() => null);
       doneChat(popup.chat.key);
       setPopup(null);
+      return;
+    }
+    // 앱이 대신 쓴 메모('이 시간에 넣기' · 모임 잡기)를 취소하면 그 메모도 지운다(11-29 점검: 메모 목록에 남았다). 다시 넣으려면 같은 단추를 다시 누르면 된다
+    if ('suggested' in popup && typeof popup.memoId === 'number') {
+      const id = popup.memoId;
+      api.deleteMemo(id).catch(() => api.cancelPopup(id, 'task', true).catch(() => null));
+      setMemos((m) => m.filter((x) => x.id !== id));
+      setPopup(null);
+      setSnack({ text: '넣지 않았어요' });
       return;
     }
     const app = 'suggested' in popup; // 앱이 쓴 메모의 팝업 — AI가 고른 게 아니라 팝업 정확도(취소 기록)에 넣지 않는다
