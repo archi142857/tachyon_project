@@ -19,7 +19,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { arriveText, lateOf } from '../campus.js';
 import { hm } from '../slots.js';
 import { hoursText } from '../density.js';
-import { categoryOf, dDay, endOf, hourRange, isAllDay, kindOf, layoutDay, packLanes } from '../layout.js';
+import { categoryOf, dDay, endOf, hourRange, isAllDay, isLong, kindOf, layoutDay, packLanes } from '../layout.js';
 import { holidayOf } from '../holidays.js';
 import { addDays, dateInput, dayIndex, dayStartKst, deadlineLabel, dueAt, endOrHour, hhmm, kst, minuteOfDay, toKstIso, WEEKDAYS, weekTitle } from '../time.js';
 import DensityRing from './DensityRing.jsx';
@@ -111,8 +111,9 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
   const todayIdx = dayIndex(from0, now, total);
   const showNow = todayIdx >= 0 && todayIdx < total;
   const nowHour = minuteOfDay(now) / 60;
-  const timed = useMemo(() => events.filter((e) => !isAllDay(e)), [events]);
-  const allDay = useMemo(() => events.filter(isAllDay), [events]);
+  // 24시간 넘는 시각 일정(1박 2일 MT)은 맨 위 막대로(11-29 점검: 하루 전체를 덮는 판이 됐다 — 월 보기 · 구글 캘린더와 같게)
+  const timed = useMemo(() => events.filter((e) => !isAllDay(e) && !isLong(e)), [events]);
+  const allDay = useMemo(() => events.filter((e) => isAllDay(e) || isLong(e)), [events]);
   // 축은 늘 0~24시, 눈금은 모든 테마가 1시간마다(사람 11-15 16:52 "테마가 달라도 위치·레이아웃·기능은 같게")
   const first = 0;
   const last = 24;
@@ -464,11 +465,14 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
               inert={!seen(col, span)}
               className={`chip allday cat-${categoryOf(ev)}${span > 1 ? ' span' : ''}${endOf(ev) < new Date(now).getTime() ? ' past' : ''}`}
               style={{ gridColumn: `${col + 2} / span ${span}`, gridRow: lane + 1, '--c': tint(ev.title) }}
-              title={ev.title}
+              title={isAllDay(ev) ? ev.title : `${ev.title} ${kst(ev.start).m}/${kst(ev.start).d} ${hhmm(ev.start)}~${kst(endOf(ev)).m}/${kst(endOf(ev)).d} ${hhmm(endOf(ev))}`}
               onClick={() => onEvent(ev)}
             >
-              <span className="sr-only">종일 </span>
-              <span className="lane-t">{ev.title}</span>
+              {isAllDay(ev) && <span className="sr-only">종일 </span>}
+              <span className="lane-t">
+                {!isAllDay(ev) && <span className="num">{hhmm(ev.start)} </span>}
+                {ev.title}
+              </span>
             </button>
           ))}
         </div>
@@ -481,7 +485,8 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
           ))}
           <div className="hours" aria-hidden="true">
             {Array.from({ length: last - first - 1 }, (_, i) => (
-              <span key={i} className="num" style={{ top: `calc(var(--hour) * ${i + 1})` }}>
+              // 지금 시각 글자와 20분 안이면 그 시 글자는 숨긴다(11-29 점검: '10:07'이 '10시'를 덮었다)
+              <span key={i} className={`num${showNow && Math.abs(first + i + 1 - nowHour) < 0.34 ? ' near-now' : ''}`} style={{ top: `calc(var(--hour) * ${i + 1})` }}>
                 {first + i + 1}시
               </span>
             ))}
@@ -558,7 +563,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                   <button
                     key={ev.id}
                     type="button"
-                    className={`ev ${kindOf(ev)} cat-${categoryOf(ev)}${one ? ' one' : ''}${ev.important ? ' important' : ''}${late > 0 ? ' late-ev' : ''}${endOf(ev) < new Date(now).getTime() ? ' past' : ''}${drag.ghost?.id === ev.id ? ' lifting' : ''}${sel === ev.id ? ' selected' : ''}`}
+                    className={`ev ${kindOf(ev)} cat-${categoryOf(ev)}${one ? ' one' : ''}${ev.important ? ' important' : ''}${late > 0 ? ' late-ev' : ''}${endOf(ev) < new Date(now).getTime() ? ' past' : ''}${drag.ghost?.id === ev.id ? ' lifting' : ''}${sel === ev.id ? ' selected' : ''}${cols > 1 ? ' stack' : ''}${cols > 2 ? (col > 1 ? ' many over' : col === 1 ? ' many more' : ' many') : ''}`}
                     style={{
                       top: `calc(var(--hour) * ${s} + 1px)`,
                       height: `max(calc(var(--hour) * ${len} - 2px), ${MIN_PX}px)`,
@@ -567,6 +572,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                       left: `calc(${(col / cols) * 100}% + 2px)`,
                       width: `calc(min(${100 - (col / cols) * 100}%, ${100 / cols}% * var(--ovw, ${cols > 1 ? 1.7 : 1})) - 4px)`,
                       ...(cols > 1 && { '--z': Math.min(col, 2) }),
+                      ...(cols > 2 && { '--c2': Math.min(col, 1) }), // 좁은 칸은 셋째 줄부터 숨기고 둘로 나눈다(fix1129.css)
                       '--c': tint(ev.title),
                     }}
                     title={eventLabel(ev, leg)}

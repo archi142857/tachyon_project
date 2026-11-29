@@ -85,8 +85,8 @@ html[data-theme] .cal.wk .cal-grid .ev .ev-m { font-size: 12px; line-height: 15p
 /* 폰: 메모 칸 글자 16px(아이폰이 화면을 확대하지 않게) · 손가락 자리 44px */
 @media (pointer: coarse) {
   html[data-theme] .composer input { font-size: 16px; }
-  html[data-theme] :is(.segmented button, .cal-pick button, .act-tabs button, .tasks-head .btn-text, .chip-btn, .together-key, .t-pick select, dialog.sheet .field .seg button, .tidy-row .seg button, .act-chip, .act-actions .btn-text, .ai-btns .btn-line) { min-height: 44px; }
-  html[data-theme] .act-star { min-width: 44px; min-height: 44px; }
+  html :is(.segmented button, .cal-pick button, .act-tabs button, .tasks-head .btn-text, .chip-btn, .together-key, .t-pick select, dialog.sheet .field .seg button, .tidy-row .seg button, .act-chip, .act-actions .btn-text, .ai-btns .btn-line) { min-height: 44px; }
+  html .act-star { min-width: 44px; min-height: 44px; }
 }
 /* 키보드 초점 테는 바탕 규칙(styles.css :focus-visible, 테마마다 --focus)대로: 여기서 덮으면 일부러 둔 예외(메모 칸 · 칸 나눔 손잡이 · 안쪽 테)까지 이겼다 */
 /* 달력 칩 · 날짜 칸 모서리는 테마의 --r-chip(themes.css · nine.css)을 따른다 */

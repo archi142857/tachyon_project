@@ -173,3 +173,21 @@ button.best:hover { background: var(--fill); }
   html .cal.wk .cal-grid .ev:not(.one) .ev-m .pl { display: none; }
   html .cal.wk .cal-grid .ev:not(.one) .ev-t { -webkit-line-clamp: var(--lines, 1); }
 }
+.cal-grid .hours .near-now { visibility: hidden; }
+/* 같이: 고른 그룹은 '달력에 겹쳐 보기'까지 한 줄 전체를 칠하고, 이름을 먹 막대에서 띄운다 */
+.t-group { padding-right: 6px; }
+.t-group:has(> .t-row.on) { background: var(--fill); box-shadow: inset 3px 0 0 var(--accent); }
+.t-group > .t-row.on { background: transparent; box-shadow: none; }
+.t-group > .t-row { padding-left: 12px; }
+.t-list > li { padding-left: 12px; }
+/* 월 보기: 내 일정의 종일 · 여러 날 막대는 진한 면 그대로(흰 글자에 옅은 바탕이라 안 읽혔다) */
+html:not([data-theme^='입자']) .month-grid .mline.allday.cat-mine { background: var(--ink-fill); color: var(--on-ink); }
+/* 겹친 일정끼리 경계: 바탕색 테를 둘러 한 덩어리로 안 보이게 */
+html .cal.wk .cal-grid .ev.stack:not(.selected) { outline: 2px solid var(--card); outline-offset: 0; }
+/* 폰 7일에서 셋 이상 겹치면(칸 60 px 아래) 셋째 줄부터 숨기고 앞 둘만 반씩 — 셋으로 나누면 글자 없는 12 px 막대였다.
+   숨은 일정이 있는 칸은 오른쪽 위 '+'로 알린다(날 머리를 누르면 하루 보기) */
+@container calcol (max-width: 60px) {
+  html .cal.wk .cal-grid .ev.many { left: calc(var(--c2) * 50% + 1px) !important; width: calc(50% - 2px) !important; }
+  html .cal.wk .cal-grid .ev.many.over { display: none; }
+  html .cal.wk .cal-grid .ev.many.more::after { display: block; content: '+'; position: absolute; top: 1px; right: 2px; font-size: 11px; font-weight: 800; line-height: 1; color: inherit; }
+}

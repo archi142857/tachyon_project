@@ -16,6 +16,12 @@ export function isAllDay(ev) {
   return p.h === 0 && p.min === 0 && len >= 24 * HOUR && len % (24 * HOUR) === 0;
 }
 
+// 여러 날 일정: 종일 이틀 넘게 · 24시간 넘는 시각 일정. 달력은 칸마다 따로 그리지 않고 맨 위 막대로 잇는다(월 · 주 같은 규칙)
+export function isLong(ev) {
+  const len = endOf(ev) - Date.parse(ev.start);
+  return isAllDay(ev) ? len > 24 * HOUR : len >= 24 * HOUR;
+}
+
 // 일정 칸의 색 종류(클래스): 시간표 · 메모는 그대로, 캘린더에서 온 것(eTL · 구글 · 애플 · 폰 …)은 모두 'ics'
 export const kindOf = (ev) => (ev.source === 'timetable' || ev.source === 'memo' ? ev.source : 'ics');
 

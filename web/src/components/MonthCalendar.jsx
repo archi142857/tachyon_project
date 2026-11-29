@@ -9,7 +9,7 @@
 //   이어 그리고, 진하기는 시간을 따라 이어진다(줄 끝 = 다음 줄 처음). 그래서 지난 4주가 하나의 궤적이 되어 오늘의 점에서 끝난다.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hoursText } from '../density.js';
-import { categoryOf, dDay, endOf, isAllDay, kindOf, packLanes } from '../layout.js';
+import { categoryOf, dDay, endOf, isAllDay, isLong, kindOf, packLanes } from '../layout.js';
 import { WEEKDAYS, addDays, dateInput, dayStart, dayStartKst, dueAt, hhmm, kst, minuteOfDay, monthGrid, sameDay } from '../time.js';
 import { holidayOf } from '../holidays.js';
 import DensityRing from './DensityRing.jsx';
@@ -70,12 +70,9 @@ export function trailRows(cells, now) {
   return rows;
 }
 
-// 여러 날 일정(종일 이틀 넘게 · 24시간 넘는 일정)은 칸마다 따로 그리지 않고 주(줄)마다 막대 하나로 잇는다(11-28 재확인: 날마다 같은 칩이
+// 여러 날 일정(종일 이틀 넘게 · 24시간 넘는 일정, layout.js isLong)은 칸마다 따로 그리지 않고 주(줄)마다 막대 하나로 잇는다(11-28 재확인: 날마다 같은 칩이
 // 되풀이돼 다른 일정이 '+4'로 밀렸다 — 구글 · 애플 월 보기처럼). 줄 안 자리(lane)는 주간 머리와 같은 packLanes.
-export function isLong(ev) {
-  const len = endOf(ev) - Date.parse(ev.start);
-  return isAllDay(ev) ? len > DAY_MS : len >= DAY_MS;
-}
+export { isLong };
 export function barRows(cells, events) {
   const longs = events.filter(isLong);
   const rows = [];
