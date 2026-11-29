@@ -11,7 +11,7 @@ import { WEEKDAYS, addDays, dateInput, dayStartKst, endOrHour, hhmm, isDateOnly,
 const addDaysIso = (date, n) => dateInput(addDays(dayStartKst(date), n)); // 'YYYY-MM-DD' + n일
 import EventForm, { eventToForm, formToEvent } from './EventForm.jsx';
 import RemindRow from './RemindRow.jsx';
-import RouteInfo from './RouteInfo.jsx';
+import RouteInfo, { PlaceMap } from './RouteInfo.jsx';
 import Sheet from './Sheet.jsx';
 
 const FEED_NAME = { etl: 'eTL', google: '구글 캘린더', apple: '애플 캘린더', naver: '네이버 캘린더', device: '폰 캘린더' };
@@ -87,7 +87,7 @@ export function EventEditSheet({ event, leg, campus, events, onSave, onDelete, o
       )}
       {linked && <p className="hint">구글 캘린더에서 온 일정이에요. 여기서 고치거나 삭제하면 구글 캘린더에서도 바뀌어요.</p>}
       {!!event.edited && <p className="hint">캘린더에서 온 일정을 여기서 고친 거예요. 삭제하면 원래 일정이 다시 보여요.</p>}
-      {event.id && <RouteInfo event={event} leg={leg} campus={campus} events={events} />}
+      {event.id && <RouteInfo event={event} leg={leg} campus={campus} events={events} placeShown />}
       {event.id && <ImportantToggle value={important} onChange={setImportant} />}
       {!event.id && (
         <label className="field" style={CHECK_ROW}>
@@ -144,14 +144,16 @@ export function EventInfoSheet({ event, leg, campus, events, onEdit, onDelete, o
         <dt>언제</dt>
         <dd className="num">{when}</dd>
         <dt>어디</dt>
-        <dd>{event.place || '장소 없음'}</dd>
+        <dd>
+          {event.place || '장소 없음'} <PlaceMap event={event} campus={campus} />
+        </dd>
         <dt>온 곳</dt>
         <dd>
           {event.edited ? '캘린더 일정(여기서 고침)' : SOURCE_NAME[event.source] ?? '직접 넣음'}
           {event.important ? ' · 중요' : ''}
         </dd>
       </dl>
-      <RouteInfo event={event} leg={leg} campus={campus} events={events} />
+      <RouteInfo event={event} leg={leg} campus={campus} events={events} placeShown />
       {error && (
         <p className="error" role="alert">
           {error}

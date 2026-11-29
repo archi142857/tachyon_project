@@ -34,6 +34,20 @@ const FINE = typeof matchMedia === 'function' && matchMedia('(hover: hover) and 
 // onEdit(memo, text) · onDelete(memo) = 메모 하나 고치기 · 지우기(Promise). onOpenEvent(id) · onOpenTask(id) = '달력에 넣었어요' · '할 일에 넣었어요'를 누르면 그것을 연다.
 //   11-28 달력 비교 시험: 말풍선을 눌러도 꾹 눌러도 아무 일이 없고, 지우는 길은 '모두 삭제'뿐이었다(카톡 나와의 채팅은 꾹 눌러 삭제 · 복사)
 // jump = 찾기에서 누른 메모 id: 그 말풍선을 목록 가운데로 굴리고 잠깐 칠한다(11-28 친절 점검 4). onCopied = 복사한 뒤 알림
+// 메모 속 주소는 눌러서 연다(3차 점검 T27: 링크를 눌러도 고치기 창만 떴다). 말풍선 누르기(고치기)로는 번지지 않게
+const linked = (text) =>
+  String(text)
+    .split(/(https?:\/\/[^\s]+)/g)
+    .map((p, i) =>
+      i % 2 ? (
+        <a key={i} href={p} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          {p}
+        </a>
+      ) : (
+        p
+      ),
+    );
+
 export default function MemoCard({ memos, now, activeId, jump, waiting, loading = false, failed = false, onRetry, widget = {}, onTidy, onClear, onEdit, onDelete, onCopied, onOpenEvent, onOpenTask }) {
   const logRef = useRef(null);
   const [open, setOpen] = useState(null); // 누른 메모
@@ -106,7 +120,7 @@ export default function MemoCard({ memos, now, activeId, jump, waiting, loading 
                     ? { role: 'button', tabIndex: 0, 'aria-label': `메모 ‘${memo.text}’ 고치기 · 지우기`, onClick: () => tap(memo), onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen(memo)) }
                     : {})}
                 >
-                  {memo.text}
+                  {linked(memo.text)}
                 </span>
                 )}
                 {fileOnly(memo) && memo.file && <Attachment memo={memo} />}

@@ -26,7 +26,22 @@ function MapLink({ link, label, children }) {
   );
 }
 
-export default function RouteInfo({ event, leg, campus, events }) {
+// 지도로 열 수 없는 장소(온라인 수업 · 회의 주소)에는 [지도]를 달지 않는다(11-29 3차 점검: '온라인'에도 지도 단추가 붙었다)
+const ONLINE = /온라인|비대면|zoom|줌|meet|webex|웹엑스|teams|https?:/i;
+
+// 일정 정보 창 '어디' 줄 옆의 [지도] — 장소 글은 그 줄이 이미 쓴다
+export function PlaceMap({ event, campus }) {
+  if (!event.place || ONLINE.test(event.place)) return null;
+  const link = placeLink({ place: event.place, building: parseBuilding(event.place, campus), campus, appname: appName() });
+  return (
+    <MapLink link={link} label={`${event.place} 네이버 지도에서 보기`}>
+      지도
+    </MapLink>
+  );
+}
+
+// placeShown: 창이 장소를 이미 보인다(일정 정보 '어디' 줄 · 고치기 창 장소 칸) → 장소 줄을 또 쓰지 않는다(11-29 3차 점검: 장소가 두 번 나왔다)
+export default function RouteInfo({ event, leg, campus, events, placeShown = false }) {
   const [showMap, setShowMap] = useState(false);
   if (!event.place) return null;
   const stops = campus && events ? dayStops(events, campus, event.start) : [];
@@ -41,12 +56,16 @@ export default function RouteInfo({ event, leg, campus, events }) {
 
   return (
     <div className="route-info">
-      <div className="route-row">
-        <span>{event.place}</span>
-        <MapLink link={place} label={`${event.place} 네이버 지도에서 보기`}>
-          지도
-        </MapLink>
-      </div>
+      {!placeShown && (
+        <div className="route-row">
+          <span>{event.place}</span>
+          {!ONLINE.test(event.place) && (
+            <MapLink link={place} label={`${event.place} 네이버 지도에서 보기`}>
+              지도
+            </MapLink>
+          )}
+        </div>
+      )}
       {arrive && (
         <div className="route-row">
           <span>
@@ -77,7 +96,7 @@ export default function RouteInfo({ event, leg, campus, events }) {
         <div className="route-row">
           <span>하루 동선 · 걷기 {dayWalk(stops, campus)}분</span>
           <button type="button" className="btn-text map-link" aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>
-            {showMap ? '지도 닫기' : '지도 보기'}
+            {showMap ? '동선 닫기' : '동선 보기'}
           </button>
         </div>
       )}

@@ -378,8 +378,14 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const [chatFound, setChatFound] = useState(() => (canChat() && !example ? foundList() : []));
   const chatMemo = useRef(null);
   const openChatRef = useRef(null);
+  const popupQueue = useRef([]); // 앞 팝업이 떠 있어 기다리는 팝업들({ memoId, popup }) — 앞 것이 닫히면 하나씩
   const todaySlots = useRef({}); // 오늘 화면이 잡은 할 일 추천 시간(id → [시작분, 끝분]) — 브리핑이 같은 추천을 보인다
   popupNow.current = popup;
+  useEffect(() => {
+    if (popup || !popupQueue.current.length) return;
+    setPopupWhere('main');
+    setPopup(popupQueue.current.shift());
+  }, [popup]);
   const [waiting, setWaiting] = useState(false);
   const [floatWin, openFloat, closeFloat] = useFloatWindow(); // 데스크탑 작은 메모 창(11-17, MemoFloat.jsx)
   const [popupWhere, setPopupWhere] = useState('main'); // 'float' = 팝업을 작은 창 안에(11-19 사람 "다른 창을 보고 있을 때도 위로 팝업으로"), 'center' = 가운데 새 창(11-20)
@@ -919,7 +925,13 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       // 할 일로 넣기는 팝업 저장과 같은 길(ext_id 'memo:<id>' + 메모 handled = 1)이라 밤 정리가 같은 할 일을 또 만들지 않는다.
       // AI가 못 읽은 것을 사람이 할 일로 정했으니 edited, 이름은 직접 넣기(POST /api/tasks)처럼 200자까지.
       // 떠 있는 창 때문에 못 띄운 것(found): 할 일이면 AI가 읽은 이름 · 마감 그대로(suggested = 읽은 것), 일정이면 할 일로 바꾸지 않고 까닭만
-      if (!show && (page !== 'memo' || quiet)) {
+      // 앞 창 때문에 못 띄운 것은 줄 세워 두었다가 앞 창이 닫히면 이어서 묻는다(11-29 3차 점검: 두 번째 메모가 말없이 메모로만 남았다)
+      const waiting = found && !quiet && !show;
+      if (waiting) {
+        popupQueue.current.push({ memoId: memo.id, popup: found });
+        setSnack({ text: '떠 있는 창을 마치면 이어서 물어볼게요' });
+      }
+      if (!show && !waiting && (page !== 'memo' || quiet)) {
         const read = found?.kind === 'task' && found.title !== '?';
         const offer = found || offerLeft(now);
         if (!found && offer) countOffer(now, false);
@@ -1305,6 +1317,12 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     try {
       await api.setTaskDone(task.id, true);
       cancelSnooze(task.id).catch(() => null); // 미뤄 둔 그 할 일 알림(1시간 뒤 · 내일 아침)도 지운다
+      // 집중하던 할 일을 끝내면 집중도 거기서 멈추고 지난 분을 적는다(11-29 3차 점검: 끝낸 뒤에도 막대가 계속 돌았다)
+      if (focus?.task.id === task.id) {
+        const spent = Math.floor(focus.min - Math.max(0, focus.end - Date.now()) / 60000);
+        if (spent > 0) addFocus(spent, todayKey);
+        setFocus(null);
+      }
       loadRank(); // 체크하면 여유 순서가 바뀐다
       tick();
       setSnack({

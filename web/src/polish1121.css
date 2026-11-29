@@ -168,6 +168,7 @@ html[data-theme='오선지'] .cal.wk .cal-grid .ev.timetable.important .ev-t::be
 html[data-theme='오선지'] .cal.wk .cal-grid .ev:not(.important) .ev-t::before { content: '♫ '; content: '♫ ' / ''; font: 13px/1 'Noto Music', serif; }
 html[data-theme='오선지'] .cal.wk .cal-grid .ev.timetable:not(.important) .ev-t::before { content: '♩ '; content: '♩ ' / ''; }
 @container (max-width: 100px) { html[data-theme='오선지'] .cal.wk .cal-grid .ev:not(.important) .ev-t::before { content: none; } } /* 좁은 칸(폰)은 내 일정 ♫만 뺀다 — 수업 ♩(먹 음표)은 오선지 표지라 남긴다(위 줄이 더 구체적이라 이긴다, 11-22 화면 비교) */
+@container (max-width: 60px) { html[data-theme='오선지'] .cal.wk .cal-grid .ev.timetable:not(.important) .ev-t::before { content: none; } } /* 폰 7일(칸 35 px 안팎)은 ♩가 한 줄을 차지해 과목 이름이 밀렸다(3차 점검 T47) — 수업은 먹 면으로 갈린다 */
 html[data-theme='오선지'] .cal.wk .cal-days .cal-day:hover { background: none; }
 html[data-theme='오선지'] .cal.wk .cal-days .cal-day:hover .wd { color: var(--red); }
 html[data-theme='오선지'] .cal.wk .cal-days .today .dn { position: relative; z-index: 0; background: none; color: var(--paper); } /* 오늘 = 빨간 음표 머리 */

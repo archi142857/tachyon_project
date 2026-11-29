@@ -64,7 +64,7 @@ export default function Composer({ onSend, onFile = null, waiting = false, seed,
           maxLength={1000}
           autoComplete="off"
           enterKeyHint="send"
-          placeholder={offline ? '인터넷이 끊겼어요. 연결되면 보낼 수 있어요' : waiting ? '살펴보는 중' : '적기만 하세요(예: 내일 3시 팀플)'}
+          placeholder={offline ? '인터넷이 끊겼어요. 연결되면 보낼 수 있어요' : waiting ? '살펴보는 중' : '예: 내일 3시 팀플'}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;

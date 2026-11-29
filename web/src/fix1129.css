@@ -201,6 +201,8 @@ html .cal.wk .cal-grid .ev.stack.front > :is(.ev-t, .ev-m) { max-width: calc(100
 /* 오늘 타임라인 일정: 제목은 표시(■) 옆에서 칸 높이만큼 줄을 접고 말줄임. 이어 붙은 칸끼리 바탕색 선으로 가른다 */
 .cal-grid.one .ev > .ev-tt { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .cal-grid.one .ev.short > .ev-tt { display: inline; } /* 짧은 칸은 한 줄(actions1113: block · 말줄임) 그대로 */
+/* 입자는 표시(■)를 숨겨 제목(0) + 장소(100 %)가 한 줄에 들어가 제목 폭이 0 px였다(3차 점검 T03) → 제목이 한 줄을 다 쓴다. 다른 테마는 표시 옆 그대로 */
+html[data-theme^='입자'] .cal-grid.one .ev > .ev-tt { flex-basis: 100%; }
 .cal-grid.one .ev:not(.sel):not(:focus-visible) { outline: 1px solid var(--card); }
 /* 하루 고리(바우하우스 등): '잠'과 '빈 시간'이 같은 색으로 보였다 → 잠 띠를 진하게, 범례 견본도 같은 세기. 흐린 앞부분은 '지난 시간'으로 범례에 */
 .ring-wrap:not(.nine) .ring .sleep-band { opacity: 0.75; }
@@ -238,3 +240,38 @@ a.search-row { color: inherit; text-decoration: none; }
 .cal-grid .col > .dl.stuck > .dl-tag::before { content: '▾'; content: '▾' / ''; }
 .cal-grid .col > .dl.stuck > .dl-tag :is(.dl-t, b) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cal-grid .col > .dl.stuck > .dl-tag .dd { display: inline; padding: 0 3px; line-height: 14px; }
+/* 창의 마지막 단추 줄(넣기 · 저장 …)은 창 아래에 붙인다(11-29 3차 점검: 작은 폰 · 자판이 뜬 화면에서 '넣기'가 창 밖이라 굴려야 보였다).
+   위로 비치는 내용은 단추 줄 위 12 px에서 창 바탕으로 사라진다 */
+dialog.sheet .sheet-inner .sheet-actions:last-child { position: sticky; bottom: 0; z-index: 2; margin-bottom: -12px; padding: 12px 0; background: linear-gradient(to bottom, transparent, var(--sheet-bg, var(--raised)) 12px); }
+.popup.front .popup-actions:last-child { position: sticky; bottom: 0; z-index: 2; margin-bottom: -8px; padding: 12px 0 8px; background: linear-gradient(to bottom, transparent, var(--popup-bg, var(--postit)) 12px); }
+html[data-theme^='입자'] { --sheet-bg: var(--s1); --popup-bg: var(--s1); }
+/* 폰 머리 줄 로고가 'Tachy' · 'Tac'로 잘렸다(3차 점검 넷): 좁으면 '예시 자료' 꼬리표를 먼저 뺀다(메뉴의 계정 줄에 예시라고 나온다). 입자는 밤/낮 스위치 몫만큼 일찍 */
+@media (max-width: 380px) { .shell .topbar > .tag { display: none; } }
+@media (max-width: 430px) { html[data-theme^='입자'] .shell .topbar > .tag { display: none; } html[data-theme^='입자'] .shell .topbar > .sw { margin-left: 2px; } }
+/* D-day 알약 글자 대비(3차 점검 둘: 어두운 테마의 밝은 분홍 · 복숭아 바탕 위 흰 글자가 2 : 1대, 바우하우스 D-2도 3.5 : 1).
+   밝은 바탕 알약은 먹 글자, 어두운 바탕(밝은 테마의 D-1 빨강)만 흰 글자 */
+.warm > .dd, .warm .dd { color: #1d1209; }
+html:is([data-theme='입자 밤'], [data-theme='태양계']) :is(.hot > .dd, .hot .dd) { color: #1d1209; }
+/* 지난 일정(목록): 줄 전체 opacity 0.5가 글자를 2 : 1대로 흐렸다(3차 점검 셋) → 글자는 옅은 글자색(4.5 : 1 넘음), 색 막대 · 알약만 흐리게 */
+.ag-row.past, .ag-day.past .ag-row { opacity: 1; }
+:is(.ag-row.past, .ag-day.past .ag-row) :is(.ag-title, .ag-time b) { color: var(--text2); }
+:is(.ag-row.past, .ag-day.past .ag-row) :is(.ag-sub, .ag-len, .ag-time small) { color: var(--text3); }
+:is(.ag-row.past, .ag-day.past .ag-row) :is(.ag-bar, .dd) { opacity: 0.45; }
+.ag-empty.past { opacity: 1; color: var(--text3); }
+/* 주 · 월 보기의 지난 일정도 덜 흐리게(0.5 → 0.72): 지난 것은 한 단 물러나되 글은 읽힌다 */
+html .cal.wk .cal-grid .ev.past, html .cal.wk .cal-top .chip.allday.past { opacity: 0.72; }
+html :is(.mcell.past, .mcell.out) .mline { opacity: 0.75; }
+
+/* ⑨ 3차 점검(11-29 오전) */
+/* 메모 속 주소는 링크로(T27) */
+.bubble a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+/* 알림 막대가 맨 아래 메모를 덮었다(T15) → 메모 쪽 목록 끝에 막대 높이만큼 여유 */
+.memo-page .memo-log { padding-bottom: 56px; }
+/* 알림 막대 '되돌리기'의 초점 테가 검은 바탕에 검은색이었다(T81) */
+.snackbar button:focus-visible { outline: 2px solid var(--snack-action); outline-offset: -6px; }
+/* 폰 달력 보기 단추가 '다 같이' 칩이 나오면 35 px로 줄어 '하루' 글자가 고른 동그라미에 잘렸다(T43) */
+@media (max-width: 899.98px) {
+  .cal-controls .cal-views .segmented button { flex: none; min-width: 40px; padding: 0 6px; }
+}
+/* 일정 정보 '어디' 줄: 장소 옆 [지도]가 44 px 높이라 '26동'이 '어디'보다 한 줄 내려갔다(T13 고침 뒤) → 누를 자리는 두고 줄 높이에서만 뺀다 */
+.info-list dd .map-link { margin-block: -12px; margin-left: 6px; vertical-align: baseline; }

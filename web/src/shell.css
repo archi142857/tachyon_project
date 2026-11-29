@@ -93,7 +93,7 @@ html.resizing-row, html.resizing-row * { cursor: row-resize !important; user-sel
 label.tidy-row { cursor: pointer; } /* 체크 줄만(마감 고르기 · 정리 못 한 줄은 눌러도 일이 없음) */
 .tidy-row input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
 .tidy-text { display: grid; gap: 2px; min-width: 0; }
-.tidy-from { font-size: 13px; line-height: 18px; color: var(--text2); overflow-wrap: anywhere; }
+.tidy-from { font-size: 13px; line-height: 18px; color: var(--text2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .tidy-to { font-size: 15px; line-height: 21px; color: var(--text); }
 .layout-tools .layout-pick { margin-right: 8px; }
 .layout-how { margin-right: 8px; font-size: 13px; color: var(--text2); white-space: nowrap; }

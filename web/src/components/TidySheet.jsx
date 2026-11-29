@@ -106,9 +106,15 @@ export default function TidySheet({ onClose, onDone }) {
                   {m.task ? (
                     <div className="tidy-row">
                       <span className="tidy-text">
-                        <span className="tidy-from">‘{m.text}’</span>
+                        {/* 메모 글이 할 일 이름과 같으면 두 번 쓰지 않는다 · 긴 메모는 두 줄만(3차 점검 T14) */}
+                        {m.text.trim() !== m.title && (
+                          <span className="tidy-from" title={m.text}>
+                            ‘{m.text}’
+                          </span>
+                        )}
                         <span className="tidy-to">
-                          할 일 <b>{m.title}</b> · {when[m.id] != null ? `마감 ${shortDate(addDays(base, when[m.id]))}` : dueText(m.due)} · {minutesLabel(m.minutes)}
+                          할 일 <b>{m.title}</b>
+                          {when[m.id] != null ? ` · 마감 ${shortDate(addDays(base, when[m.id]))}` : m.due ? ` · ${dueText(m.due)}` : ''} · {minutesLabel(m.minutes)}
                           {m.ready === 'after' ? ' · 수업이나 자료 뒤' : ''}
                         </span>
                         <span className="seg" role="group" aria-label={`‘${m.title}’ 언제까지`}>

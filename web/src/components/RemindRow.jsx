@@ -18,7 +18,7 @@ export default function RemindRow({ value, onChange, task = false, allDay = fals
   }, [on, noDue]);
   if (noDue) return <p className="hint popup-move">알림은 마감을 정하면 켤 수 있어요.</p>;
   return (
-    <div className="hint popup-move remind-row">
+    <div className="popup-move remind-row">
       <label className="remind-on">
         <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked ? (task ? 60 : 30) : null)} />
         <span>알림</span>

@@ -271,7 +271,7 @@ export function FloatMemo({ onSend, waiting = false, pending = null, pendingAt =
           maxLength={1000}
           autoComplete="off"
           aria-label="메모"
-          placeholder="적기만 하세요(예: 내일 3시 팀플)"
+          placeholder="예: 내일 3시 팀플"
           onChange={(e) => write(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;

@@ -10,6 +10,14 @@ import { dDay } from '../layout.js';
 // 왼쪽 체크 · 제목 · 그 밑 한 줄(마감 · 걸리는 시간 · 여유 · 할 수 있는지). --c = 과목 색(입자 테마는 제목 앞 점으로 보인다, nine.css)
 // onLater = 마감 지난 일을 한 번에 '마감 내일로'(11-21 — 지난 일이 쌓이면 목록을 안 보게 된다). 직접 넣은 할 일에만
 // note = 그 밑 한 줄 끝에 붙일 말(할 일 쪽: 오늘 화면에서 빠진 '내일로 미룸')
+// 끝낸 줄은 목록에서 빠져 초점이 body로 떨어졌다(3차 점검 T18) → 다음(없으면 앞) 할 일의 체크로 옮긴다
+function doneHere(e, task, onDone) {
+  const row = e.target.closest('.task');
+  const next = (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector('input[type=checkbox]');
+  onDone(task);
+  if (e.target === document.activeElement) requestAnimationFrame(() => next?.isConnected && next.focus());
+}
+
 export function TaskRow({ task, now, onDone, onEdit, onLater, track = false, note = '' }) {
   const ready = readyLabel(task);
   const minutes = task.minutes != null && minutesLabel(task.minutes); // 모르면 빼고(' · 시간 ?'는 고장처럼 보였다, 11-28 친절 점검 12) 할 일 창에서 정한다
@@ -24,7 +32,7 @@ export function TaskRow({ task, now, onDone, onEdit, onLater, track = false, not
   const due = <span className={late ? 'due late-due' : soon ? 'due soon' : 'due'}>{deadlineLabel(task.due, now, { dday: !pill })}</span>;
   return (
     <div className={task.done ? 'task done' : 'task'} style={{ '--c': tint(task.title) }}>
-      <input type="checkbox" aria-label={`${task.title} 끝내기`} title="끝내기" checked={!!task.done} onChange={() => onDone(task)} />
+      <input type="checkbox" aria-label={`${task.title} 끝내기`} title="끝내기" checked={!!task.done} onChange={(e) => doneHere(e, task, onDone)} />
       <span className="body">
         <button type="button" className="title" title={task.title} onClick={() => onEdit(task)}>
           {task.title}
