@@ -71,7 +71,7 @@ export default function TaskList({ tasks, now, plan, subjects = [], onDone, onEd
       <section className="card task-list" aria-label="할 일 전체">
         <div className="tasks-head">
           <h2 className="card-title">할 일</h2>
-          {!loading && <span className="tag num">{tasks.length}</span>}
+          {!loading && <span className="tag num" title={`할 일 ${tasks.length}개`}>{tasks.length}<span className="sr-only">개</span></span>}
           <span className="grow" />
           <span className="segmented" role="group" aria-label="묶는 법">
             <button type="button" aria-pressed={by === 'due'} onClick={() => setBy('due')}>

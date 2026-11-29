@@ -109,7 +109,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
         {w.day.grip}
         <div className="tasks-head">
           <h2 className="card-title">오늘 일정</h2>
-          {!waiting && <span className="tag num">{busy.length + allDay.length}</span>}
+          {!waiting && <span className="tag num" title={`오늘 일정 ${busy.length + allDay.length}개`}>{busy.length + allDay.length}<span className="sr-only">개</span></span>}
           <span className="grow" />
           <button type="button" className="btn-text" disabled={editing}>
             달력
@@ -237,7 +237,10 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
             </button>
           </div>
         ) : particles ? (
-          <p className="ring-cap">한 바퀴 = 오늘 0~24시 · 색 = 수업과 일정 · 옅은 구간 = 할 일 추천 시간 · {theme === '입자 낮' ? '검은' : '흰'} 입자 = 지금 · 바깥 점 = 아직 정리 안 된 메모</p>
+          // 짧게(11-29 50명 점검 E41: 두 줄로 고리를 밀었다), 긴 풀이는 title
+          <p className="ring-cap" title={`한 바퀴 = 오늘 0~24시 · 색 = 수업과 일정 · 옅은 구간 = 할 일 추천 시간 · ${theme === '입자 낮' ? '검은' : '흰'} 입자 = 지금 · 바깥 점 = 아직 정리 안 된 메모`}>
+            0~24시 한 바퀴 · 색 = 일정 · 옅은 칸 = 추천 · {theme === '입자 낮' ? '검은' : '흰'} 입자 = 지금 · 바깥 점 = 메모
+          </p>
         ) : (
           // 오늘 고리에 실제로 있는 것만(11-28 첫사용자: 없는 '수업'은 보이고 큰 회색 '잠'은 설명이 없었다)
           <p className="ring-key">

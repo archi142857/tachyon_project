@@ -266,7 +266,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
           <h2 id="t-groups" tabIndex={-1} className="card-title">
             그룹
           </h2>
-          <span className="tag num">{data.groups.length}</span>
+          <span className="tag num" title={`그룹 ${data.groups.length}개`}>{data.groups.length}<span className="sr-only">개</span></span>
           <span className="grow" />
         </div>
         {data.groups.length === 0 && <p className="empty">아직 그룹이 없어요. ‘그룹 만들기’로 만들고 초대 링크를 보내면 다 같이 빈 시간을 고를 수 있어요.</p>}
@@ -293,7 +293,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
           <h2 id="t-friends" tabIndex={-1} className="card-title">
             친구
           </h2>
-          <span className="tag num">{data.friends.length}</span>
+          <span className="tag num" title={`친구 ${data.friends.length}명`}>{data.friends.length}<span className="sr-only">명</span></span>
           <span className="grow" />
           {/* 링크는 여러 사람이 쓸 수 있어, 보이는 동안은 새로 만들지 않는다(초대 한도 20개) */}
           {/* 친구가 없으면 초대가 첫 할 일이라 테두리 단추로(11-28 첫사용자 2: 작은 글자라 못 봤다) */}
