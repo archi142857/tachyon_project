@@ -563,7 +563,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                   <button
                     key={ev.id}
                     type="button"
-                    className={`ev ${kindOf(ev)} cat-${categoryOf(ev)}${one ? ' one' : ''}${ev.important ? ' important' : ''}${late > 0 ? ' late-ev' : ''}${endOf(ev) < new Date(now).getTime() ? ' past' : ''}${drag.ghost?.id === ev.id ? ' lifting' : ''}${sel === ev.id ? ' selected' : ''}${cols > 1 ? ' stack' : ''}${cols > 2 ? (col > 1 ? ' many over' : col === 1 ? ' many more' : ' many') : ''}`}
+                    className={`ev ${kindOf(ev)} cat-${categoryOf(ev)}${one ? ' one' : ''}${ev.important ? ' important' : ''}${late > 0 ? ' late-ev' : ''}${endOf(ev) < new Date(now).getTime() ? ' past' : ''}${drag.ghost?.id === ev.id ? ' lifting' : ''}${sel === ev.id ? ' selected' : ''}${cols > 1 ? (col < cols - 1 ? ' stack front' : ' stack') : ''}${cols > 2 ? (col > 1 ? ' many over' : col === 1 ? ' many more' : ' many') : ''}`}
                     style={{
                       top: `calc(var(--hour) * ${s} + 1px)`,
                       height: `max(calc(var(--hour) * ${len} - 2px), ${MIN_PX}px)`,

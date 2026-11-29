@@ -149,7 +149,8 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
                   style={{ ...box(from, to), left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, '--c': tint(ev.title) }}
                   {...open(() => onEvent(ev))}
                 >
-                  {ev.title}
+                  {/* 제목을 span으로: 두 줄이면 표시(■)만 첫 줄에 남고 제목이 아래로 밀려 잘렸다(11-29 점검) */}
+                  <span className="ev-tt">{ev.title}</span>
                   <span className="place">{[ev.place, `${hm(from)} – ${to >= 1440 && Date.parse(ev.end) > t0 + 86400000 ? `다음 날 ${hm(minuteOfDay(ev.end))}` : hm(to)}`].filter(Boolean).join(' · ')}</span>
                   {ev.important ? <span className="sr-only">, 중요</span> : null}
                 </div>
