@@ -376,3 +376,5 @@ html[data-theme^='입자'] .memo-saved { font-size: 12px; }
 .mg-row:first-of-type .mg-time { transform: none; }
 /* E62 달력 '고른 일정' 안내 알약이 되돌리기 알림과 같은 자리에 겹쳤다 → 알림이 떠 있으면 그 높이만큼 위로 */
 html:has(.snackbar) .cal-sel-hint { bottom: 66px; }
+/* E55 새 일정이 이미 있는 일정과 겹치면 팝업에 한 줄(주황 글) */
+.popup .popup-clash { color: var(--warn); }

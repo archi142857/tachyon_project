@@ -14,9 +14,10 @@
 // popup.guessed = 사람이 안 썼는데 서버가 채운 칸 이름(AI b5fe7db: date · time · end_time · place) → 그 칸만 추천처럼 점선(사람 피드백 5, 모양은 디자인이 정하면 맞춘다).
 import { useEffect, useRef, useState } from 'react';
 import { useLift } from '../lift.js';
+import { endOf, isAllDay } from '../layout.js';
 import { dayEvents, daySlots, hm } from '../slots.js';
 import { minutesLabel, planLabel } from '../tasks.js';
-import { WEEKDAYS, dayStartKst, daysUntil, isDateOnly, kst, minuteOfDay, plusHourText, timeInput, toKstIso } from '../time.js';
+import { WEEKDAYS, dayStartKst, daysUntil, hhmm, isDateOnly, kst, minuteOfDay, plusHourText, timeInput, toKstIso } from '../time.js';
 import EventForm, { formToPopup, popupToForm } from './EventForm.jsx';
 import RemindRow from './RemindRow.jsx';
 
@@ -205,10 +206,22 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing, sour
 // onEditing(on) = 고치기 칸이 열렸는지(Dashboard: 그동안은 막을 눌러도 닫지 않는다 — 고친 값을 잃지 않게)
 export default function MemoPopup({ popup, plan, busy, error = null, onSave, onCancel, onEditing, source = null }) {
   if (popup.kind === 'task') return <TaskPopup popup={popup} plan={plan} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} source={source} />;
-  return <EventPopup popup={popup} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} source={source} />;
+  return <EventPopup popup={popup} events={plan?.events} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} source={source} />;
 }
 
-function EventPopup({ popup, busy, error, onSave, onCancel, onEditing, source }) {
+// 그 시간에 이미 있는 시각 일정(11-29 50명 점검 E55: 겹쳐도 말이 없었다). 받아 둔 일정에서만 찾고, 옮길 일정 자신은 뺀다
+const ymd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+const hmOk = (v) => /^\d{1,2}:\d{2}$/.test(v || '');
+export function clashOf(popup, events = []) {
+  if (!ymd(popup.date) || !hmOk(popup.time)) return [];
+  const at = (d, t) => Date.parse(`${d}T${t.padStart(5, '0')}:00+09:00`);
+  const s = at(popup.date, popup.time);
+  const e = hmOk(popup.end_time) ? at(ymd(popup.end_date) ? popup.end_date : popup.date, popup.end_time) : s + 3600000;
+  return events.filter((x) => x.id !== popup.change?.id && !isAllDay(x) && Date.parse(x.start) < e && endOf(x) > s).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+}
+
+function EventPopup({ popup, events, busy, error, onSave, onCancel, onEditing, source }) {
+  const clash = clashOf(popup, events);
   const canSaveAsIs = popup.title !== '?' && popup.date !== '?';
   const [editing, setEditing] = useState(!canSaveAsIs); // 이름이나 날짜를 모르면 고치기 칸부터(머리 주석 · TaskPopup과 같게)
   const box = useEditFocus(editing, onEditing);
@@ -253,6 +266,11 @@ function EventPopup({ popup, busy, error, onSave, onCancel, onEditing, source })
           {popup.free && <p className="hint" style={{ marginTop: 6 }}>{popup.usual ? `보통 ${popup.free}에 하는 일이라 ${popup.free}의` : `‘${popup.free}’에서`} 빈 시간으로 골랐어요. 바꾸려면 ‘고치기’를 눌러 주세요.</p>}
           {popup.together && <p className="hint" style={{ marginTop: 6 }}>‘{popup.together}’ 다 같이 빈 시간이에요. 내 달력에만 넣으니 멤버에게는 따로 알려 주세요.</p>}
           {popup.from && <p className="hint" style={{ marginTop: 6 }}>시간은 내 일정 ‘{popup.from}’에서 가져왔어요.</p>}
+          {clash.length > 0 && (
+            <p className="hint popup-clash num" style={{ marginTop: 6 }}>
+              {hhmm(clash[0].start)} ‘{clash[0].title}’ 일정과 겹쳐요{clash.length > 1 ? ` (그 밖에 ${clash.length - 1}개)` : ''}
+            </p>
+          )}
         </>
       )}
       {popup.change && (
