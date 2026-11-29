@@ -171,7 +171,7 @@ function MemoSheet({ memo, onEdit, onDelete, onCopied, onClose }) {
   const save = () => (text.trim() && text.trim() !== memo.text ? go(() => onEdit(memo, text.trim())) : onClose());
   return (
     <Sheet title="메모" onClose={onClose} onEnter={save} front>
-      <textarea className="memo-edit" value={text} rows={3} maxLength={1000} aria-label="메모 글" onChange={(e) => setText(e.target.value)} data-autofocus={FINE || undefined} />
+      <textarea className="memo-edit" value={text} rows={Math.min(10, Math.max(3, Math.ceil(text.length / 22)))} maxLength={1000} aria-label="메모 글" onChange={(e) => setText(e.target.value)} data-autofocus={FINE || undefined} />
       {memo.file && (
         <p className="hint">
           붙은 파일: <a href={memoFileUrl(memo)} target="_blank" rel="noopener noreferrer">{memo.file.name}</a> · 메모를 지우면 파일도 지워져요.

@@ -313,3 +313,19 @@ html .month-grid .mdn { white-space: nowrap; } /* 달의 첫날 '12.1'이 두 �
 /* '나' 창의 '학과 · 학번' · '끝낸 일'이 누르는 줄인지 안 보였다(T58) → ☰ 메뉴와 같은 › 표시 */
 .me-links button { position: relative; padding-right: 28px; }
 .me-links button::after { content: ''; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; border-top: 1.5px solid var(--text3); border-right: 1.5px solid var(--text3); transform: translateY(-50%) rotate(45deg); pointer-events: none; }
+/* 끄는 그림자: 제목 한 줄 + 남의 일정 위에서도 읽히게 거의 불투명(T29) */
+.cal-grid .ev-ghost { z-index: 4; background: color-mix(in srgb, var(--card) 90%, var(--accent)); }
+.cal-grid .ev-ghost .ghost-t { display: block; padding: 2px 4px; overflow: hidden; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--text); white-space: nowrap; text-overflow: ellipsis; }
+/* 메모 고치기 칸: 긴 메모는 글 길이만큼(10줄까지) 펼친다(T72) */
+.memo-edit { max-height: 45dvh; overflow-y: auto; }
+/* 할 일 설명 줄이 '지금 / 가능'처럼 낱말 가운데에서 꺾였다(T70) */
+.task .meta > span { white-space: nowrap; }
+/* 오선지 폰(T50 · T51): 창 겹줄이 뒤 칸 겹줄과 겹쳐 세로줄 다섯 개가 몰렸고, 칸 아래와 메모 칸 사이 10 px에 먹 줄 넷이 몰렸다 → 폰에서는 창 · 메모 칸 테를 한 줄로 */
+@media (max-width: 899.98px) {
+  html[data-theme='오선지'] dialog.sheet { box-shadow: var(--shadow); }
+  html[data-theme='오선지'] .shell .composer { padding-top: 12px; }
+  html[data-theme='오선지'] .composer form { box-shadow: none; }
+  html[data-theme='오선지'] .composer form:focus-within { box-shadow: 0 0 0 2px var(--red); }
+}
+/* 입자 테마 브리핑 · 메뉴 창의 줄 상자가 틈 없이 맞붙었다(T49) */
+html[data-theme^='입자'] dialog .menu-list:not(.drawer-body > .menu-list) { display: grid; gap: 6px; }

@@ -635,6 +635,7 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                   <span className="when num">
                     {hm(ghostOf(i).from)}–{hm(ghostOf(i).to % 1440 || 1440)}{/* 자정을 넘으면 다음 날 시각(24:00은 그대로) */}
                   </span>
+                  <span className="ghost-t">{ghostOf(i).title}</span>{/* 무엇을 끄는지(3차 점검 T29: 그림자에 제목이 없었다) */}
                 </div>
               )}
               {dues[i].map((item, k) => {

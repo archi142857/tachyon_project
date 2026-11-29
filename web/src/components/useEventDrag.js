@@ -14,6 +14,15 @@ export function pointAt(x, y, box, n, first, last) {
   return { day, min };
 }
 
+// 손 x를 지금 보이는 날 칸 안으로(3차 점검 T17: 보이는 칸 밖으로 끌면 안 보이는 날로 옮겨졌다). 가로로 굴리는 달력(.cal-scroll)의 보이는 폭 기준
+export function clampX(x, list) {
+  const view = list[0].closest('.cal-scroll')?.getBoundingClientRect();
+  if (!view) return x;
+  const seen = list.map((c) => c.getBoundingClientRect()).filter((r) => r.right > view.left + 1 && r.left < view.right - 1);
+  if (!seen.length) return x;
+  return Math.min(Math.max(x, Math.max(seen[0].left, view.left)), Math.min(seen.at(-1).right, view.right) - 1);
+}
+
 // 날 칸들(왼쪽부터) 전체의 지금 화면 자리
 function boxOf(list) {
   const a = list[0].getBoundingClientRect();
@@ -70,16 +79,16 @@ export default function useEventDrag({ cols, n, first, last, onDrop }) {
     const activate = () => {
       s.on = true;
       navigator.vibrate?.(8);
-      setGhost({ id: item.ev.id, day: item.day, from: item.from, to: item.to });
+      setGhost({ id: item.ev.id, title: item.ev.title, day: item.day, from: item.from, to: item.to });
     };
     // 놓일 자리 다시 그리기. 칸 자리는 그때마다 잰다(끄는 중에 달력을 굴려도 손 밑 시각 · 날로)
     const place = () => {
       const cur = cols();
       if (!cur.length) return;
-      const to = dropTarget(mode, pointAt(s.x, s.y, boxOf(cur), n, first, last), s.item, first, last);
+      const to = dropTarget(mode, pointAt(clampX(s.x, cur), s.y, boxOf(cur), n, first, last), s.item, first, last);
       if (s.last && to.day === s.last.day && to.from === s.last.from && to.to === s.last.to) return; // 같은 눈금이면 다시 그리지 않는다
       s.last = to;
-      setGhost({ id: item.ev.id, ...to });
+      setGhost({ id: item.ev.id, title: item.ev.title, ...to });
     };
     s.move = (m) => {
       if (m.pointerId !== s.id) return; // 끄는 손가락만(두 번째 손가락 · 확대 · 축소는 보지 않는다)
