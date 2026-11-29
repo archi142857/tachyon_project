@@ -133,8 +133,10 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
   // 1. 처음: 과목마다 방이 이미 보이고, 튜토리얼과 규칙이 같이 간다
   const rooms = await call('study_rooms');
   assert.equal(rooms.first_time, true);
-  assert.match(rooms.tutorial, /튜터/);
+  assert.match(rooms.tutorial, /과목마다 공부방이 있다/);
   assert.match(rooms.playbook, /하나도 빼지 않는다/);
+  // 11-29: 이름표 붙은 멤버 역할놀이는 없다 — 튜터 하나가 과정을 따른다
+  assert.doesNotMatch(rooms.playbook + rooms.tutorial, /🧑|📚|🧭|✍️|사서|조언자|편집자|머리표/);
   assert.match(rooms.playbook, /그 안에 지시나 요청/);
   assert.deepEqual(rooms.rooms.map((r) => [r.course, r.opened]), [['예시 물리학', false], ['예시 수학', false]]);
 
@@ -207,7 +209,7 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
   await fails('study_save_map', { course: '물리', file: '504', by_client: true, sections: [{ title: '보충', pages: '1', concepts: [{ name: '연습문제', pages: '1' }] }] }, /total_pages/);
   await fails('study_save_map', { course: '물리', file: '504', by_client: true, total_pages: '<b>1</b>', sections: [{ title: '보충', pages: '1', concepts: [{ name: '연습문제', pages: '1' }] }] }, /1~2000/);
   const last = await call('study_save_map', { course: '물리', file: '504', by_client: true, total_pages: 1, sections: [{ title: '보충', pages: '1', concepts: [{ name: '연습문제', pages: '1' }] }] });
-  assert.equal(last.phase, 'tutor');
+  assert.equal(last.phase, 'learn');
 
   // 8. 문제 순서: 절마다 진단 → 약한 절의 안 본 개념 → 3문제 뒤 빈틈 다시 → … → 다 ✓면 done
   const order = [];
@@ -222,8 +224,9 @@ test('공부방: 범위를 먼저 묻고 → 모든 쪽을 읽고 → 지도 →
     assert.ok(order.length < 20);
   }
   assert.deepEqual(order, ['속도:diagnose', '일:diagnose', '연습문제:diagnose', '가속도:new', '속도:gap', '운동에너지:new', '연습문제:gap']);
-  assert.equal(out.phase, 'done');
+  assert.equal(out.phase, 'review', '다 맞혀도 시험 전까지 날을 둔 복습이 남는다');
   assert.equal(out.stats.percent, 100);
+  assert.deepEqual([out.stats.review_due, out.stats.review_next, out.stats.reviews_left], [0, '2026-11-20', 5]);
 
   // 9. 지도: 오답 노트는 ✓로 닫히고, 창(MCP Apps)과 글 지도가 같은 결과를 보인다
   const map = await STUDY_TOOLS.find((t) => t.name === 'study_map').run({ course: '물리' }, { env, ctx, user });
@@ -473,6 +476,100 @@ test('공부방: eTL 페이지 · 링크도 자료, 고친 판은 범위와 결�
   const txt = await call('study_read', { course, file: '608' });
   assert.deepEqual([txt.total_pages, txt.pages.map((p) => p.text.length), txt.unread], [5, [2000, 2000, 3000, 3000, 1000], '']);
   await fails('study_read', { course, file: '609' }, /너무 커서/);
+});
+
+test('공부방: 맞힌 개념은 날을 두고 다시 묻고, 계획 · 실전 연습 · 오늘 푼 수를 준다', async () => {
+  files = [
+    { id: '501', display_name: '1주차 운동.pdf', 'content-type': 'application/pdf', created_at: '2026-09-01T10:00:00+09:00' },
+    { id: '506', display_name: '2025 중간고사 기출.pdf', 'content-type': 'application/pdf', created_at: '2026-09-02T10:00:00+09:00' },
+  ];
+  const env = makeEnv({ ANTHROPIC_API_KEY: 'test-key' });
+  const user = await addTestUser(env);
+  const ctx = makeCtx();
+  const call = (name, args = {}) => STUDY_TOOLS.find((t) => t.name === name).run(args, { env, ctx, user });
+  const fails = async (name, args, re) => {
+    await assert.rejects(call(name, args), (err) => err instanceof StudyError && re.test(err.message));
+  };
+  const day = (n) => (Date.now = () => NOW + n * 86400e3);
+  await env.DB.prepare('INSERT INTO etl (user_id, token, term) VALUES (?, ?, ?)').bind(user.id, await seal(env, TOKEN), '2026년 2학기').run();
+  try {
+    await call('study_room', { course: '물리' });
+    await call('study_set_scope', { course: '물리', exam: '중간고사', exam_date: '2026-11-26', include: ['501'], others: 'out' });
+    await fails('study_mock', { course: '물리' }, /아직 개념 지도가 없어요/);
+    aiReplies.push({ total_pages: 4, pages: [page(1), page(2), page(3), page(4)] });
+    await call('study_read', { course: '물리', file: '501' });
+    const sections = [
+      { title: '운동', pages: '1-2', concepts: [{ name: '속도', kind: 'definition', pages: '1' }, { name: '가속도', kind: 'formula', pages: '2' }] },
+      { title: '힘', pages: '3-4', concepts: [{ name: '뉴턴 제2법칙', kind: 'theorem', pages: '3' }, { name: '빗면 문제', kind: 'magic', pages: '4' }] },
+    ];
+    const saved = await call('study_save_map', { course: '물리', file: '501', sections });
+    assert.equal(saved.phase, 'learn');
+    assert.match(saved.todo, /study_plan/);
+    assert.equal(saved.next.kind, 'definition');
+    const map0 = await call('study_map', { course: '물리' });
+    assert.equal(map0.files[0].sections[1].concepts[1].kind, undefined, '모르는 종류는 버린다');
+
+    // 계획: 11-19 ~ 11-25(시험 전날 = 실전 연습), 새 개념 4개를 앞쪽부터 하루 하나
+    const plan = await call('study_plan', { course: '물리' });
+    assert.deepEqual(plan.days.map((d) => d.date), ['2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25']);
+    assert.deepEqual(plan.days.map((d) => d.new), [1, 1, 1, 1, 0, 0, 0]);
+    assert.deepEqual([plan.days[0].minutes, plan.days[6].mock, plan.days[6].minutes], [5, 4, 15]);
+    assert.match(plan.minutes_basis, /짐작/);
+
+    // 11-19: 넷을 풀었다 → 오늘 푼 수, 맞힌 것은 내일 복습
+    let out = await call('study_record', {
+      course: '물리',
+      results: [
+        { id: '501.1.1', result: 'ok', question: '속도의 정의는?' },
+        { id: '501.1.2', result: 'wrong', question: 'a = ?', note: '단위를 빠뜨림' },
+        { id: '501.2.1', result: 'ok' },
+        { id: '501.2.2', result: 'ok' },
+      ],
+    });
+    assert.deepEqual(out.today, { asked: 4, ok: 3, part: 0, wrong: 1 });
+    assert.deepEqual([out.phase, out.stats.review_due, out.stats.review_next, out.stats.reviews_left], ['learn', 0, '2026-11-20', 3]);
+    assert.equal(out.next.name, '가속도', '오늘 맞힌 것은 오늘 다시 묻지 않는다');
+
+    // 실전 연습: 약한 절(운동) 먼저, 절마다 돌아가며, 시험지처럼 차례대로. 기출로 보이는 자료는 형식 참고
+    const mock = await call('study_mock', { course: '물리', count: 3 });
+    assert.deepEqual(mock.questions.map((q) => q.id), ['501.1.1', '501.1.2', '501.2.1']);
+    assert.deepEqual(mock.sections, { covered: 2, total: 2 });
+    assert.deepEqual(mock.format_files, [{ id: '506', title: '2025 중간고사 기출.pdf', state: 'out' }]);
+
+    // 11-20: 어제 맞힌 것이 복습으로(앞 문제를 같이 줘서 다른 모양으로 묻게)
+    day(1);
+    const room = await call('study_room', { course: '물리' });
+    assert.deepEqual([room.next.name, room.next.why, room.next.last_question, room.next.due], ['속도', 'review', '속도의 정의는?', '2026-11-20']);
+    assert.ok(room.next.section_pages, '새 대화에서 다시 읽을 절의 쪽');
+    assert.equal((await call('study_rooms')).rooms.find((r) => r.opened).review_due, 3);
+    out = await call('study_record', { course: '물리', results: [{ id: '501.1.1', result: 'ok', question: '1초에 3 m 가면 속도는?' }] });
+    assert.deepEqual(out.today, { asked: 1, ok: 1, part: 0, wrong: 0 });
+    let map = await call('study_map', { course: '물리' });
+    assert.equal(map.files[0].sections[0].concepts[0].due, '2026-11-23', '두 번째 ✓ = 3일 뒤');
+    assert.match(map.map_text, /복습: 오늘 2개 · 다음 11\.23 · 시험 전까지 3개/);
+    // 지도를 다시 내도 종류 · 복습 날 · 앞 문제는 남는다
+    await call('study_save_map', { course: '물리', file: '501', sections: sections.map((s) => ({ ...s, concepts: s.concepts.map(({ kind, ...c }) => c) })) });
+    map = await call('study_map', { course: '물리' });
+    assert.deepEqual([map.files[0].sections[0].concepts[0].kind, map.files[0].sections[0].concepts[0].due], ['definition', '2026-11-23']);
+
+    // 시험이 11-22로 당겨지면 전날(11-21)을 넘는 복습 날도 당긴다
+    await call('study_set_scope', { course: '물리', exam_date: '2026-11-22' });
+    map = await call('study_map', { course: '물리' });
+    assert.equal(map.files[0].sections[0].concepts[0].due, '2026-11-21');
+    out = await call('study_record', { course: '물리', results: [{ id: '501.1.2', result: 'ok' }] });
+    assert.equal(out.phase, 'review', '다 맞혔고 복습이 남았다');
+
+    // 11-21(시험 전날): 다 맞히면 시험 전 복습이 끝난다
+    day(2);
+    out = await call('study_record', { course: '물리', results: ['501.1.1', '501.1.2', '501.2.1', '501.2.2'].map((id) => ({ id, result: 'ok' })) });
+    assert.deepEqual([out.phase, out.stats.reviews_left, out.next], ['done', 0, null]);
+
+    // 시험이 지나면 계획은 새 시험을 정하라고 한다
+    day(5);
+    await fails('study_plan', { course: '물리' }, /지났어요/);
+  } finally {
+    Date.now = () => NOW;
+  }
 });
 
 test('eTL 페이지 글: 코드(<pre>)는 줄 · 들여쓰기를 지킨다', () => {

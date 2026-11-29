@@ -1,7 +1,7 @@
 // 14. 공부방 — 학습 지도 창. AI 앱(Claude · ChatGPT …)이 study_map 도구 결과를 받아 대화 안에 그리는 HTML 한 장(MCP Apps, 2026-01-26 규격).
 //
 // 그리는 것: 시험 범위 → 자료(주차 순) → 절 → 개념. 개념 색 = 결과(✓ 확인 · △ 애매 · ✗ 빈틈 · ○ 아직 · – 범위 밖), 절 옆 N/M = 그 절에서 확인한 개념 / 범위 안 개념.
-// 맨 위 = 진도(확인한 개념 %)와 '다음 문제'. 개념을 누르면 채팅에 "튜터, … 문제 내줘"를 보낸다(ui/message).
+// 맨 위 = 진도(확인한 개념 %) · 오늘 복습과 '다음 문제'. 개념을 누르면 채팅에 "<과목> ‘개념’(자료 p.) 문제 하나 내 주세요"를 보낸다(ui/message).
 // SDK 없이 postMessage(JSON-RPC)로: ui/initialize → ui/notifications/initialized → ui/notifications/tool-result를 받아 그린다.
 // ChatGPT 옛 방식(window.openai.toolOutput)도 받는다. 밖의 주소를 하나도 부르지 않는다(CSP 빈 목록).
 // 창이 안 뜨는 앱은 같은 결과의 map_text(글 지도)를 보여 준다 — 14_study.js mapText.
@@ -171,6 +171,7 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
     if (d.exam_date) h += '<span class="chip">' + esc(d.exam_date.slice(5).replace('-', '.')) + '</span>';
     if (d.d_day) h += '<span class="chip d">' + esc(d.d_day) + '</span>';
     h += '<span class="chip">자료 ' + inScope.length + ' · 개념 ' + (s.concepts || 0) + '</span>';
+    if (s.reviews_left) h += '<span class="chip">오늘 복습 ' + (s.review_due || 0) + (s.review_next ? ' · 다음 ' + esc(s.review_next.slice(5).replace('-', '.')) : '') + '</span>';
     if (s.pages_total) h += '<span class="chip">읽은 쪽 ' + esc(s.pages_read) + '/' + esc(s.pages_total) + (s.pages_unknown ? ' · 쪽 수 모르는 자료 ' + esc(s.pages_unknown) + '개' : '') + '</span>';
     h += '</div></div>' + ring(s.percent || 0) + '</div>';
     var n = s.concepts || 0;
@@ -180,11 +181,13 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
     h += '<div class="legend"><span class="ok">확인 ' + (s.ok || 0) + '</span><span class="part">애매 ' + (s.part || 0) + '</span><span class="wrong">빈틈 ' + (s.wrong || 0) + '</span><span class="none">아직 ' + (s.unseen || 0) + '</span></div>';
 
     if (d.next) {
-      var why = { diagnose: '진단', gap: '빈틈 다시', new: '새 개념' }[d.next.why] || '다음';
+      var why = { diagnose: '진단', gap: '빈틈 다시', new: '새 개념', review: '복습' }[d.next.why] || '다음';
       h += '<div class="next"><div class="w"><small>다음 문제 · ' + why + '</small><b>' + esc(d.next.name) + '</b><small>' + esc(d.next.file_title) + ' · p.' + esc(d.next.pages) + '</small></div>' +
         '<button class="btn" data-ask="' + esc(d.next.id) + '">문제 받기</button></div>';
+    } else if (d.phase === 'review') {
+      h += '<div class="next"><div class="w"><b>오늘 복습할 개념이 없어요</b><small>' + (s.review_next ? '다음 복습 ' + esc(s.review_next.slice(5).replace('-', '.')) + ' · ' : '') + '시험이 가까우면 실전 연습</small></div></div>';
     } else if (d.phase === 'done') {
-      h += '<div class="next"><div class="w"><b>범위 안 개념을 모두 확인했어요</b><small>오답 노트로 마지막 복습</small></div></div>';
+      h += '<div class="next"><div class="w"><b>범위 안 개념을 모두 확인했어요</b><small>시험 전까지 남은 복습이 없어요</small></div></div>';
     }
 
     h += '<div class="tabs" role="group" aria-label="보기">' +
@@ -229,7 +232,7 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
     });
     h += '</ol>';
     var und = files.filter(function (f) { return f.state === 'undecided'; });
-    if (!inScope.length) h += '<p class="empty">' + (und.length ? '아직 시험 범위를 정하지 않았어요. 튜터에게 시험과 범위를 말해 주세요.' : files.length ? '범위 안 자료가 없어요. 범위를 바꾸려면 튜터에게 말해 주세요.' : 'eTL에 올라온 강의자료가 아직 없어요.') + '</p>';
+    if (!inScope.length) h += '<p class="empty">' + (und.length ? '아직 시험 범위를 정하지 않았어요. 대화에서 시험과 범위를 말해 주세요.' : files.length ? '범위 안 자료가 없어요. 범위를 바꾸려면 대화에서 말해 주세요.' : 'eTL에 올라온 강의자료가 아직 없어요.') + '</p>';
     else if (!drawn) h += '<p class="empty">' + (filter === 'gaps' ? '빈틈인 개념이 없어요.' : '안 본 개념이 없어요.') + '</p>';
 
     var out = files.filter(function (f) { return f.state === 'out'; });
@@ -262,7 +265,7 @@ h1 { margin: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
     if (b.dataset.sec) { open[b.dataset.sec] = b.getAttribute('aria-expanded') !== 'true'; draw(); return; }
     if (b.dataset.ask) {
       var hit = find(b.dataset.ask);
-      if (hit) say('튜터, ' + data.course + ' 공부방에서 "' + hit.c.name + '"(' + hit.f.title + ' p.' + hit.c.pages + ', id ' + hit.c.id + ') 문제 하나 내줘', b);
+      if (hit) say(data.course + ' ‘' + hit.c.name + '’(' + hit.f.title + ' p.' + hit.c.pages + ', id ' + hit.c.id + ') 문제 하나 내 주세요', b);
     }
   });
 

@@ -211,7 +211,7 @@ test('MCP: 옛 방식(initialize) · 새 방식(server/discover) · 머리글 �
   const names = list.body.result.tools.map((t) => t.name);
   assert.deepEqual(names, [
     'get_briefing', 'get_schedule', 'find_free_time', 'list_tasks', 'get_etl', 'list_memos', 'add_event', 'add_task',
-    'study_rooms', 'study_room', 'study_set_scope', 'study_read', 'study_save_map', 'study_record', 'study_map',
+    'study_rooms', 'study_room', 'study_set_scope', 'study_read', 'study_save_map', 'study_record', 'study_map', 'study_plan', 'study_mock',
   ]);
   assert.equal(list.body.result.tools.find((t) => t.name === 'study_map')._meta.ui.resourceUri, 'ui://tachyon/study-map.html');
   assert.ok(list.body.result.tools.every((t) => t.inputSchema.type === 'object' && !('run' in t)));
@@ -250,7 +250,7 @@ test('MCP: 옛 방식(initialize) · 새 방식(server/discover) · 머리글 �
   // eTL을 안 이은 사람: 목록은 안내, 방 열기는 도구 오류(isError)로
   const rooms = await tool(s.env, access, 'study_rooms');
   assert.equal(rooms.structuredContent.etl_connected, false);
-  assert.match(rooms.structuredContent.tutorial, /튜터/);
+  assert.match(rooms.structuredContent.tutorial, /공부방/);
   const room = await tool(s.env, access, 'study_room', { course: '예시' });
   assert.equal(room.isError, true);
   assert.match(room.content[0].text, /eTL이 아직 연결되지 않았어요/);
