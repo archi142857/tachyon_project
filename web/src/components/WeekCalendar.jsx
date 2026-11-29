@@ -555,9 +555,10 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                     style={{
                       top: `calc(var(--hour) * ${s} + 1px)`,
                       height: `max(calc(var(--hour) * ${len} - 2px), ${MIN_PX}px)`,
-                      // 겹치면 계단식(구글 캘린더처럼): 나중 줄이 오른쪽 위에 얹히고, 앞 줄은 1.7배 넓어 제목이 덜 잘린다
+                      // 겹치면 계단식(구글 캘린더처럼): 나중 줄이 오른쪽 위에 얹히고, 앞 줄은 1.7배 넓어 제목이 덜 잘린다.
+                      // 좁은 칸(폰 7일)은 --ovw = 1로 나란히 — 1.7배면 앞 줄 글자가 뒷 줄에 덮였다(fix1129.css, 11-29)
                       left: `calc(${(col / cols) * 100}% + 2px)`,
-                      width: `calc(${Math.min(100 - (col / cols) * 100, (100 / cols) * (cols > 1 ? 1.7 : 1))}% - 4px)`,
+                      width: `calc(min(${100 - (col / cols) * 100}%, ${100 / cols}% * var(--ovw, ${cols > 1 ? 1.7 : 1})) - 4px)`,
                       ...(cols > 1 && { '--z': Math.min(col, 2) }),
                       '--c': tint(ev.title),
                     }}

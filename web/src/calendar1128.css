@@ -206,7 +206,7 @@ html .month-grid .mcell .mhol { display: block; max-width: 100%; overflow: hidde
 /* 폰 7일(11-28 달력 비교 5): 좁은 마감 칩은 시각을 빼서 '18:00'이 한 글자씩 세로로 쪼개져 칩이 119 px로 늘던 것을 막고(시각은 title · 누르면 창),
    겹쳐 폭 26 px 아래가 된 일정은 글자를 가린 색 막대로(두 글자가 세로로 쪼개져 읽을 수 없었다 — 이름은 화면 읽기 · 누르면 창에 그대로) */
 @container (max-width: 90px) { html .cal.wk .cal-top .chip.deadline .dl-m b { display: none; } }
-@container (max-width: 26px) { html .cal.wk .cal-grid .ev :is(.ev-t, .ev-m) { color: transparent !important; } } /* 테마마다 글자색 규칙이 더 세다 — 이 한 경우만 이긴다 */
+/* 폭 26 px 아래 일정의 글자는 fix1129.css가 세로로 쓴다(11-29: 투명하게 가렸더니 '일반화학' · '조교 면담'이 빈 막대로만 보였다) */
 /* 오늘 쪽 하루 칸도 달력과 같은 말(11-28 달력 비교 13: 같은 '알바'가 오늘 쪽은 흰 상자, 달력 · 고리는 먹 면이라 다른 종류로 읽혔다) */
 html .cal-grid.one .ev.cat-mine { background: var(--ink-fill); border-color: transparent; color: var(--on-ink); font-weight: 700; }
 html .cal-grid.one .ev.cat-mine .place { color: color-mix(in srgb, var(--on-ink) 80%, transparent); font-weight: 400; }
