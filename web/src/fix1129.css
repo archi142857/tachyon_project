@@ -73,3 +73,16 @@ html .cal.wk .cal-grid > .col { container: calcol / inline-size; }
 /* ③ 폰 보기 줄 가운데 'N일': 골라진 채로 한 번 더 누르면 날 수를 직접 적는다는 표시(11-29 — 11-28에 폰에서 날 수 고르기가 사라졌다) */
 .cal-views .segmented button:nth-child(3)[aria-pressed='true']::after { content: '▾'; content: '▾' / ''; margin-left: 2px; font-size: 10px; opacity: 0.7; }
 .cal-days-typing { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text2); white-space: nowrap; }
+
+/* ④ 메모 사진 · 파일(11-29, 합치기_결정 18 '나와의 채팅처럼'): 메모 칸 왼쪽 클립 단추 + 말풍선 자리의 작은 그림 · 파일 이름 */
+.composer .clip-btn { flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--text2); cursor: pointer; }
+.composer .clip-btn:hover { color: var(--text); background: var(--fill); }
+.composer .clip-btn:disabled { color: var(--text3); cursor: default; background: transparent; }
+.memo-file { align-self: flex-end; display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 88%; color: var(--text); text-decoration: none; }
+.memo-file img { display: block; max-width: 240px; max-height: 200px; border-radius: var(--r-bubble); border: 1px solid var(--line); background: var(--fill); object-fit: contain; }
+.memo-file-name { display: inline-block; max-width: 100%; padding: 6px 10px; border-radius: var(--r-bubble) var(--r-bubble) 2px var(--r-bubble); background: var(--bubble); font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memo-file-name .num { color: var(--text3); }
+a.memo-file:hover .memo-file-name { text-decoration: underline; }
+a.memo-file:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-bubble); }
+@media (max-width: 599px) { .composer .clip-btn { width: 32px; } } /* 폰: 메모 칸 예시 글이 잘리지 않게 */
+.memo-file-up { font-size: 11px; line-height: 14px; color: var(--text3); }

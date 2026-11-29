@@ -45,8 +45,9 @@ async function call(method, path, body, wait = WAIT_MS) {
   const res = await fetch(BASE + path, {
     method,
     credentials: BASE ? 'include' : 'same-origin',
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    // 파일(Blob · File)은 그대로, 나머지는 JSON(메모 파일, 11-29)
+    headers: body === undefined ? undefined : { 'Content-Type': body instanceof Blob ? body.type || 'application/octet-stream' : 'application/json' },
+    body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
     signal: AbortSignal.timeout?.(wait), // 없는 옛 브라우저는 지금처럼 끝까지 기다린다
   }).catch(() => {
     const text = globalThis.navigator?.onLine === false ? OFFLINE_TEXT : SERVER_DOWN_TEXT;
@@ -520,6 +521,20 @@ export function deleteMemo(id) {
   }
   return call('DELETE', `/api/memo/${encodeURIComponent(id)}`);
 }
+
+// 메모에 파일 · 사진 하나(11-29, 합치기_결정 18 '나와의 채팅처럼') → { file: { name, type, size } }. 10 MB까지, 큰 파일은 오래 걸려 3분까지 기다린다.
+// 받는 주소는 memoFileUrl(로그인한 본인만 열린다). 예시 모드는 이 기기 안의 주소(blob:)
+export const FILE_MAX = 10 * 1024 * 1024;
+export function uploadMemoFile(id, file) {
+  if (ex) {
+    const memo = ex.memos.find((x) => x.id === id);
+    const info = { name: file.name, type: file.type, size: file.size, url: URL.createObjectURL(file) };
+    if (memo) memo.file = info;
+    return reply({ file: info }, 300);
+  }
+  return call('POST', `/api/memo/${encodeURIComponent(id)}/file?name=${encodeURIComponent(file.name)}`, file, LONG_WAIT_MS);
+}
+export const memoFileUrl = (memo) => memo.file?.url ?? `${BASE}/api/memo/${encodeURIComponent(memo.id)}/file`;
 
 // 메모 모두 지우기(11-15 사람) → { ok, deleted }. 메모로 만든 일정·할 일은 남는다
 export function clearMemos() {

@@ -922,6 +922,28 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     }
   }
 
+  // 메모 칸 클립 단추(11-29, 합치기_결정 18 '나와의 채팅처럼'): 사진 · 파일 하나를 메모로. 글도 썼으면 그 글이 메모 글(밤 정리가 읽는다),
+  // 안 썼으면 '📎 이름'(서버가 handled = 1로 두어 밤 정리가 읽지 않는다). 팝업은 띄우지 않는다. 올리지 못하면 메모도 지우고 글은 칸에 돌려놓는다
+  async function sendFile(file, text) {
+    if (file.size > api.FILE_MAX) return setSnack({ text: `파일은 10 MB까지 넣을 수 있어요(고른 파일 ${(file.size / 1024 / 1024).toFixed(1)} MB)` });
+    if (got.memo) seqs.current.memo += 1;
+    const label = text || `📎 ${file.name}`;
+    const temp = { id: `tmp-${Date.now()}`, text: label, created_at: new Date().toISOString(), handled: 0, event_id: null, file: { name: file.name, type: file.type, size: file.size } };
+    setMemos((m) => [...m, temp]);
+    let memo = null;
+    try {
+      memo = (await api.sendMemo(label, { suggest: false })).memo;
+      const { file: info } = await api.uploadMemoFile(memo.id, file);
+      setMemos((m) => m.map((x) => (x.id === temp.id ? { ...memo, file: info } : x)));
+      if (page !== 'memo') setSnack({ text: `‘${file.name}’ 메모에 넣었어요` });
+    } catch (err) {
+      setMemos((m) => m.filter((x) => x.id !== temp.id));
+      if (memo) api.deleteMemo(memo.id).catch(() => {}); // 파일 없는 '📎' 메모가 남지 않게
+      if (text) setSeed({ text });
+      setSnack({ text: why(err, err?.status === 413 || err?.status === 400 ? err.message : '파일을 넣지 못했어요. 잠시 후 다시 시도해 주세요') });
+    }
+  }
+
   // 띠를 누르면 '이 시간으로 모임 잡기'(11-13): 메모 하나를 남기고, 팝업은 고른 시각 그대로(서버가 읽은 것은 suggested로만 — 팝업 정확도)
   const planTogether = (span) => planAt(`${overlayGroup.name} 모임`, span, { together: overlayGroup.name });
 
@@ -1488,12 +1510,15 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       .catch((err) => setSnack({ text: why(err, '메모를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요') }));
   // 메모 하나 고치기 · 지우기(11-28 달력 비교 3). 넣은 일정 · 할 일은 그대로. '달력에 넣었어요 ›'는 그 일정, '할 일에 넣었어요 ›'는 그 할 일 창
   const editMemo = (memo, text) => api.editMemo(memo.id, text).then(() => setMemos((m) => m.map((x) => (x.id === memo.id ? { ...x, text } : x))));
-  const deleteMemo = (memo) =>
-    api.deleteMemo(memo.id).then(() => {
-      setMemos((m) => m.filter((x) => x.id !== memo.id));
-      // 되돌리기 = 같은 글을 메모로만 다시 적는다(시각은 지금, 넣은 일정 · 할 일은 처음부터 그대로라 잇지 않는다)
-      setSnack({ text: '메모를 지웠어요', actionLabel: '되돌리기', onAction: () => api.sendMemo(memo.text, { suggest: false }).then(loadMemos, undoFailed(loadMemos)) });
-    });
+  const deleteMemo = async (memo) => {
+    // 붙은 파일은 되돌리기에 쓰려고 지우기 전에 받아 둔다(서버는 메모와 함께 파일도 지운다). 못 받으면 글만 되돌린다
+    const blob = memo.file ? await fetch(api.memoFileUrl(memo), { credentials: 'include' }).then((r) => (r.ok ? r.blob() : null), () => null) : null;
+    await api.deleteMemo(memo.id);
+    setMemos((m) => m.filter((x) => x.id !== memo.id));
+    // 되돌리기 = 같은 글을 메모로만 다시 적는다(시각은 지금, 넣은 일정 · 할 일은 처음부터 그대로라 잇지 않는다)
+    const again = () => api.sendMemo(memo.text, { suggest: false }).then(({ memo: m }) => blob && api.uploadMemoFile(m.id, new File([blob], memo.file.name, { type: blob.type })));
+    setSnack({ text: '메모를 지웠어요', actionLabel: '되돌리기', onAction: () => again().then(loadMemos, undoFailed(loadMemos)) });
+  };
   const openMemoEvent = (id) => {
     const ev = allEvents.find((e) => String(e.id) === String(id));
     if (ev) setSheet({ event: ev });
@@ -1937,7 +1962,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         {/* 정면 창(디자인 ⑤): 뒤를 막고 흐린다. 막을 누르면 '취소'와 같음(고치는 중엔 빼고 — 그땐 단추 · Esc로만) */}
         {popupHere && <div className="popup-scrim" aria-hidden="true" onClick={() => editingPopup.current !== popup.memoId && cancelPopup()} />}
         {popupHere && popupView}
-        <Composer onSend={sendMemo} waiting={waiting} seed={seed} onFloat={canFloat() ? (floatWin ? closeFloat : openFloat) : null} floating={!!floatWin} inert={popupHere} />
+        <Composer onSend={sendMemo} onFile={sendFile} waiting={waiting} seed={seed} onFloat={canFloat() ? (floatWin ? closeFloat : openFloat) : null} floating={!!floatWin} inert={popupHere} />
         {/* 폰 쪽 탭은 맨 아래, 메모 칸 밑(11-28 사람 "다 적용해" — 엄지 자리). 넓은 화면은 왼쪽 메뉴 */}
         <nav className="tabs only-narrow" aria-label="쪽" inert={popupHere}>
           {PAGES.map(([key, label]) => (

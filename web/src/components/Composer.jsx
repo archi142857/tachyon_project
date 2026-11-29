@@ -6,15 +6,17 @@
 // onFloat = 데스크탑 작은 메모 창 열기/닫기(MemoFloat.jsx, 크롬 · 엣지 PC만 — 없으면 단추도 없음), floating = 열려 있는지(단추 이름은 그대로, 눌림 aria-pressed로만).
 // waiting = 앞 메모를 살펴보는 중(AI 답 기다림) — 그동안은 보내지 않고 빈 칸에 '살펴보는 중…'(작은 창과 같게).
 // inert = 이 창에 메모 팝업이 떠 있는 동안(Dashboard) — Tab이 막 뒤의 이 칸으로 나가 새 메모가 팝업을 덮지 않게.
+// onFile(file, text) = 클립 단추로 고른 사진 · 파일 하나와 칸에 쓰던 글(11-29, 카톡 나와의 채팅처럼). 없으면 단추도 없다
 import { useEffect, useRef, useState } from 'react';
 import { useParticles } from '../themeName.js';
 import Icon from './Icon.jsx';
 import { LogoMark } from './Logo.jsx';
 
-export default function Composer({ onSend, waiting = false, seed, onFloat = null, floating = false, inert = false }) {
+export default function Composer({ onSend, onFile = null, waiting = false, seed, onFloat = null, floating = false, inert = false }) {
   const nine = useParticles();
   const [text, setText] = useState('');
   const input = useRef(null);
+  const picker = useRef(null);
   const seeded = useRef(''); // 앞서 미리 적어 둔 글
   useEffect(() => {
     if (!seed) return;
@@ -62,6 +64,24 @@ export default function Composer({ onSend, waiting = false, seed, onFloat = null
             send();
           }}
         />
+        {onFile && (
+          <>
+            <input
+              ref={picker}
+              type="file"
+              accept="image/*,application/pdf,.hwp,.hwpx,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = ''; // 같은 파일을 또 골라도 다시 보낸다
+                if (file) onFile(file, text.trim()), setText('');
+              }}
+            />
+            <button type="button" className="clip-btn" aria-label="사진 · 파일 넣기" title="사진 · 파일 넣기(10 MB까지)" disabled={waiting} onClick={() => picker.current?.click()}>
+              <Icon name="clip" size={20} />
+            </button>
+          </>
+        )}
         {onFloat && (
           <button type="button" className="float-btn" aria-pressed={floating} title={floating ? '작은 메모 창 닫기' : '다른 창 위에 늘 떠 있는 작은 메모 창'} onClick={onFloat}>
             <Icon name="float" size={18} />

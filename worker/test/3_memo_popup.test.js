@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { handle, findWhen, mergePopup, suggestEvent, isoKst, nowLabel, looksLikeTodo, withHour, isLongMemo, taskPlan, numberTitle } from "../3_memo_popup.js";
 import { CASES, NOW } from "./fixtures/memo_cases.js";
 import { fakeD1, addUser, fakeCtx, aiReply } from "./helpers/d1.js";
+import { fakeR2 } from "./helpers/r2.js";
 
 // ── 날짜·시각 읽기 ──
 
@@ -439,6 +440,57 @@ test("메모 모두 지우기: confirm 없으면 400, 내 메모만 지우고 �
   assert.equal((await call(env, other, "GET", "/api/memo")).body.memos.length, 1);
   assert.equal(DB.sqlite.prepare("SELECT count(*) AS n FROM events").get().n, 1);
   assert.equal(DB.sqlite.prepare("SELECT ext_id FROM events").get().ext_id, null); // 이름표만 뗀다(같은 번호의 새 메모에 붙지 않게)
+});
+
+test("메모 파일(11-29): 올리기 · 목록에 붙기 · 본인만 받기 · 바꾸기 · 메모와 함께 지우기", async () => {
+  const DB = fakeD1();
+  const PHOTOS = fakeR2();
+  const env = { DB, PHOTOS };
+  const user = addUser(DB, { email: "a@example.com", googleSub: "a" });
+  const other = addUser(DB, { email: "b@example.com", googleSub: "b" });
+  const upload = (who, id, name, bytes, type = "image/png") =>
+    handle(new Request(`https://x.test/api/memo/${id}/file?name=${encodeURIComponent(name)}`, { method: "POST", body: bytes, headers: { "content-type": type } }), env, fakeCtx(), who);
+  const download = (who, id) => handle(new Request(`https://x.test/api/memo/${id}/file`), env, fakeCtx(), who);
+
+  const onlyFile = (await call(env, user, "POST", "/api/memo", { text: "📎 칠판.png" })).body.memo;
+  const withText = (await call(env, user, "POST", "/api/memo", { text: "예시 수업 자료" })).body.memo;
+  const r = await upload(user, onlyFile.id, "칠판.png", new Uint8Array([1, 2, 3]));
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).file, { name: "칠판.png", type: "image/png", size: 3 });
+  assert.equal(DB.sqlite.prepare("SELECT handled FROM memos WHERE id = ?").get(onlyFile.id).handled, 1); // 파일만 메모는 밤 정리가 읽지 않는다
+  await upload(user, withText.id, "a.pdf", new Uint8Array([9]), "application/pdf");
+  assert.equal(DB.sqlite.prepare("SELECT handled FROM memos WHERE id = ?").get(withText.id).handled, 0); // 글이 있으면 밤 정리가 그대로 읽는다
+
+  const list = (await call(env, user, "GET", "/api/memo")).body.memos;
+  assert.deepEqual(list.map((m) => m.file?.name ?? null), ["칠판.png", "a.pdf"]);
+
+  const got = await download(user, onlyFile.id);
+  assert.equal(got.status, 200);
+  assert.equal(got.headers.get("content-type"), "image/png");
+  assert.match(got.headers.get("content-disposition"), /filename\*=UTF-8''%EC%B9%A0%ED%8C%90\.png/);
+  assert.deepEqual([...new Uint8Array(await got.arrayBuffer())], [1, 2, 3]);
+  assert.equal((await download(other, onlyFile.id)).status, 404); // 남의 메모 파일은 못 받는다
+  assert.equal((await upload(other, onlyFile.id, "x.png", new Uint8Array([1]))).status, 404); // 남의 메모에 못 올린다
+  assert.equal((await upload(user, onlyFile.id, "빈.png", new Uint8Array([]))).status, 400);
+  assert.equal((await upload(user, 999, "x.png", new Uint8Array([1]))).status, 404);
+
+  // 다시 올리면 바뀐다(메모 하나에 파일 하나), 이름의 / 는 _ 로
+  await upload(user, onlyFile.id, "새/칠판.jpg", new Uint8Array([7, 7]), "image/jpeg");
+  assert.deepEqual([...PHOTOS.store.keys()].filter((k) => k.startsWith(`memo/${user.id}/${onlyFile.id}/`)), [`memo/${user.id}/${onlyFile.id}/새_칠판.jpg`]);
+
+  // 메모를 지우면 파일도, 모두 지우기도 내 파일만
+  await call(env, user, "DELETE", `/api/memo/${onlyFile.id}`);
+  assert.equal((await download(user, onlyFile.id)).status, 404);
+  const theirs = (await call(env, other, "POST", "/api/memo", { text: "📎 b.png" })).body.memo;
+  await upload(other, theirs.id, "b.png", new Uint8Array([5]));
+  await call(env, user, "DELETE", "/api/memo", { confirm: true });
+  assert.deepEqual([...PHOTOS.store.keys()], [`memo/${other.id}/${theirs.id}/b.png`]);
+
+  // 저장소가 없으면 503(메모 목록은 그대로)
+  const noR2 = { DB };
+  const m = (await call(noR2, other, "GET", "/api/memo")).body.memos;
+  assert.equal(m.length, 1);
+  assert.equal((await handle(new Request(`https://x.test/api/memo/${theirs.id}/file?name=a`, { method: "POST", body: new Uint8Array([1]) }), noR2, fakeCtx(), other)).status, 503);
 });
 
 test("시각 없이 저장하면 종일 일정(날짜만), 취소는 log만 남기고 메모는 그대로", async () => {

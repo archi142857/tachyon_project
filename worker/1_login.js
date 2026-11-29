@@ -286,9 +286,9 @@ async function deleteAccount(request, env, user) {
   const body = await readJson(request);
   if (!body || body.confirm !== true) return fail(400, '정말 지우려면 confirm: true를 보내 주세요');
   if (env.PHOTOS) {
-    // 시간표 사진(5_timetable_photo.js가 timetable/<사용자 번호>/… 에 둠) · eTL 새 소식(17_news.js가 news/<사용자 번호>/… 에 둠, 11-27)
+    // 시간표 사진(5_timetable_photo.js가 timetable/<사용자 번호>/… 에 둠) · eTL 새 소식(17_news.js가 news/<사용자 번호>/… 에 둠, 11-27) · 메모 파일(memo/…)
     try {
-      for (const prefix of [`timetable/${user.id}/`, `news/${user.id}/`]) {
+      for (const prefix of [`timetable/${user.id}/`, `news/${user.id}/`, `memo/${user.id}/`]) { // memo = 메모에 붙은 파일(3_memo_popup.js, 11-29)
         let cursor;
         do {
           const listed = await env.PHOTOS.list({ prefix, cursor });

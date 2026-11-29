@@ -1,8 +1,28 @@
 // 메모(왼쪽 아래, 나와의 채팅처럼 쌓인다). 팝업으로 일정에 넣은 메모(event_id)·밤 정리로 할 일이 된 메모(task_id) 아래에는 한 줄을 붙인다.
 import { useEffect, useRef, useState } from 'react';
+import { memoFileUrl } from '../api.js';
 import { dayLabel, hhmm } from '../time.js';
 import Sheet from './Sheet.jsx';
 import { TwoStep } from './TwoStep.jsx';
+
+// 붙은 파일(11-29): 사진은 작은 그림, 나머지는 이름 · 크기. 누르면 새 탭에서 연다. 글이 '📎 이름'뿐이면 말풍선 대신 이것만
+const sizeLabel = (n) => (n == null ? '' : n < 1024 * 1024 ? ` · ${Math.max(1, Math.round(n / 1024))} KB` : ` · ${(n / 1024 / 1024).toFixed(1)} MB`);
+function Attachment({ memo }) {
+  const { file } = memo;
+  const url = typeof memo.id === 'number' || file.url ? memoFileUrl(memo) : null; // 올리는 중(임시 메모)은 아직 주소가 없다
+  const body = file.type?.startsWith('image/') && url ? <img src={url} alt={file.name} loading="lazy" /> : <span className="memo-file-name">📎 {file.name}<span className="num">{sizeLabel(file.size)}</span></span>;
+  return url ? (
+    <a className="memo-file" href={url} target="_blank" rel="noopener noreferrer" aria-label={`${file.name} 열기`}>
+      {body}
+    </a>
+  ) : (
+    <span className="memo-file" aria-busy="true">
+      {body}
+      <span className="memo-file-up">올리는 중</span>
+    </span>
+  );
+}
+const fileOnly = (memo) => memo.file && memo.text === `📎 ${memo.file.name}`;
 
 const FINE = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches; // 마우스 컴퓨터만 창을 열자마자 글 칸에 초점(폰은 글자판이 화면을 덮는다)
 
@@ -73,6 +93,7 @@ export default function MemoCard({ memos, now, activeId, jump, waiting, loading 
                 <time className="num" dateTime={memo.created_at}>
                   {hhmm(memo.created_at)}
                 </time>
+                {!fileOnly(memo) && (
                 <span
                   className={memo.id === activeId || memo.id === jump ? 'bubble on' : 'bubble'}
                   data-memo={memo.id}
@@ -82,7 +103,10 @@ export default function MemoCard({ memos, now, activeId, jump, waiting, loading 
                 >
                   {memo.text}
                 </span>
+                )}
+                {fileOnly(memo) && memo.file && <Attachment memo={memo} />}
               </div>
+              {memo.file && !fileOnly(memo) && <Attachment memo={memo} />}
               {memo.event_id &&
                 (onOpenEvent ? (
                   <button type="button" className="memo-saved link" onClick={() => onOpenEvent(memo.event_id)}>
@@ -127,6 +151,11 @@ function MemoSheet({ memo, onEdit, onDelete, onCopied, onClose }) {
   return (
     <Sheet title="메모" onClose={onClose} onEnter={save} front>
       <textarea className="memo-edit" value={text} rows={3} maxLength={1000} aria-label="메모 글" onChange={(e) => setText(e.target.value)} data-autofocus={FINE || undefined} />
+      {memo.file && (
+        <p className="hint">
+          붙은 파일: <a href={memoFileUrl(memo)} target="_blank" rel="noopener noreferrer">{memo.file.name}</a> · 메모를 지우면 파일도 지워져요.
+        </p>
+      )}
       {(memo.event_id || memo.task_id) && <p className="hint">고치거나 지워도 이 메모로 넣은 {memo.event_id ? '일정' : '할 일'}은 그대로 남아요.</p>}
       {err && (
         <p className="error" role="alert">

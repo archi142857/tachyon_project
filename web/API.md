@@ -126,11 +126,13 @@
 
 | 요청 | 보냄 | 받음 |
 | --- | --- | --- |
-| `GET /api/memo?limit=50` | `limit` 1~200(기본 50), `before` = 이 번호보다 앞 메모만(더 오래된 것) | `{ memos: [{ id, text, created_at, handled, event_id, task_id }] }` 최근 `limit`개를 오래된 것부터. `event_id`가 있으면 '달력에 넣었어요', `task_id`(팝업 · 밤 정리)면 '할 일에 넣었어요' |
+| `GET /api/memo?limit=50` | `limit` 1~200(기본 50), `before` = 이 번호보다 앞 메모만(더 오래된 것) | `{ memos: [{ id, text, created_at, handled, event_id, task_id, file? }] }` 최근 `limit`개를 오래된 것부터. `event_id`가 있으면 '달력에 넣었어요', `task_id`(팝업 · 밤 정리)면 '할 일에 넣었어요' |
 | `POST /api/memo` | `{ text, suggest? }` · `suggest: false` = 팝업을 만들지 않음(AI 안 부름, `popup` null — 메신저에서 찾은 후보를 '저장'할 때, 11-26) | `{ memo, popup }` · `popup` = `null`(그냥 메모), 일정 `{ title, date, time, end_time, end_date?, place, by, guessed?, from?, free?, change?, repeat?, usual?, prep? }`, 할 일 `{ kind: 'task', title, date, time, minutes?, also?, plan?, by }`(마감, 모르면 `'?'`, 11-10). `?` 붙은 칸은 있을 때만 — 뜻은 아래 줄 · `3_memo_popup.js` 머리말 |
 | `POST /api/memo/:id/save` | `{ title, date, time, end_time, end_date?, place, suggested, change_id?, repeat?, remind?, prep?, edited? }` · `end_date` = 끝 날짜(시작 날짜보다 뒤일 때만 — 밤을 넘는 일정 · 여러 날 종일, 11-15), `suggested` = 받았던 popup 그대로, `change_id` = 옮길 일정(`popup.change.id`, 주면 그 일정은 달력에서 가려진다), `repeat: true` = 매주 넣기(`popup.repeat`가 있을 때 체크 칸을 켠 채 저장), `remind` = 시작 몇 분 전 알림(0~1440, 할 일은 마감 몇 분 전 — 마감 없으면 안 함), `prep: [{ title, minutes }]` = 일정 전에 끝낼 할 일(마감 = 일정 시작), `suggested`가 없으면 `edited`(true = 고친 것으로 셈). 할 일은 `{ kind: 'task', title, date, time, minutes?, also?, remind?, suggested, edited? }`(`also: [{ title, minutes }]` = 같은 메모의 나머지 할 일, 마감은 같게) | `{ event }`(매주로 넣었으면 `repeat: 넣은 횟수`, `event` = 첫 주 일정, `prep`을 넣었으면 `tasks`도) · 할 일은 `{ task, tasks }`(`tasks` = 넣은 할 일 모두, source `memo`, 마감 날짜만 있으면 23:59, 없으면 마감 없음) |
 | `POST /api/memo/:id/cancel` | `{ kind?, app? }` | `{ ok }` · 일정 팝업: 메모는 남고 밤 정리가 읽는다. 할 일 팝업(`kind: 'task'`, 화면 '메모로만'): 메모로만 남고 밤 정리도 할 일로 안 만든다. `app: true` = 앱이 쓴 메모의 팝업('이 시간에 넣기' · 모임 잡기): 취소 기록(`popup_cancel`)을 남기지 않아 팝업 정확도에 섞이지 않는다(handled = 1은 `kind: 'task'`로) |
-| `DELETE /api/memo/:id` | — | `{ ok }` 메모 하나 지우기(그 메모로 만든 일정·할 일은 남음). 없으면 404 |
+| `DELETE /api/memo/:id` | — | `{ ok }` 메모 하나 지우기(그 메모로 만든 일정·할 일은 남음). 붙은 파일도 지운다. 없으면 404 |
+| `POST /api/memo/:id/file?name=` | 본문 = 파일 그대로(`Content-Type` = 파일 종류), 10 MB까지 | `{ file: { name, type, size } }` 메모에 사진 · 파일 하나(11-29, `api.uploadMemoFile`). 다시 올리면 바뀐다. R2 `PHOTOS`의 `memo/<사용자>/<메모>/<이름>`(DB 표 바꿈 없음). 글이 `📎 `로 시작하는 파일만 메모는 `handled = 1`(밤 정리가 읽지 않음). 빈 파일 400, 큰 파일 413, 남의 메모 404, 저장소 없으면 503 |
+| `GET /api/memo/:id/file` | — | 파일 그대로(본인만, `content-disposition: inline`). 목록(`GET /api/memo`)의 메모마다 파일이 있으면 `file: { name, type, size }` |
 | `DELETE /api/memo` | `{ confirm: true }`(없으면 400) | `{ ok, deleted }` 메모 모두 지우기(11-15 사람 — 메모 카드 '모두 지우기', `api.clearMemos`). 메모로 만든 일정·할 일은 그대로 |
 
 - 날짜·시각 말이 없어도 지난 일(~했다)·한 글자가 아니면 AI가 일정·할 일·그냥 메모를 가린다(AI가 없거나 실패하면 규칙: '-기'·'할 것'·'해야 함'·제출·신청·전화… 끝말, 마감 말 '까지'). 화면은 할 일이면 '할 일로 넣을까요?'(넣기·고치기·메모로만).

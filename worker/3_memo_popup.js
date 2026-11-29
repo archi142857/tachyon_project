@@ -28,7 +28,10 @@
 //   POST   /api/memo/:id/cancel   { kind?, app? }             → { ok }            일정 팝업 취소: 메모는 남아서 밤 정리가 읽는다. 할 일 팝업 취소: 메모로만(handled = 1)
 //                                 app = true면 앱이 쓴 메모의 팝업('이 시간에 넣기' · 모임 잡기)이라 취소 기록(popup_cancel)을 남기지 않는다
 //   PATCH  /api/memo/:id          { text }                    → { memo }          글만 고치기(11-28 달력 비교 시험: 오타 하나에 모두 지우기뿐이었다). 넣은 일정 · 할 일은 그대로
-//   DELETE /api/memo/:id                                      → { ok }
+//   DELETE /api/memo/:id                                      → { ok }            붙은 파일도 지운다
+//   POST   /api/memo/:id/file?name=  (본문 = 파일 그대로)     → { file }          메모에 파일 · 사진 하나(11-29, 합치기_결정 18 '나와의 채팅처럼'). 10 MB까지, 다시 올리면 바뀐다.
+//                                 R2(PHOTOS) memo/<사용자>/<메모>/<이름> — DB 표 바꿈 없음. 글이 '📎 '로 시작하는 파일만 메모는 밤 정리가 읽지 않게 handled = 1
+//   GET    /api/memo/:id/file                                 → 파일 그대로(본인만). 목록(GET /api/memo)의 메모마다 file = { name, type, size }(있을 때만)
 //   DELETE /api/memo           { confirm: true }           → { ok, deleted }   메모 모두 지우기(11-15 사람). 메모로 만든 일정·할 일은 그대로
 //
 // 할 일 popup 모양: { kind: "task", title, date: 마감 날짜 또는 "?", time: 마감 시각 또는 "?", minutes?: 어림한 분, also?: [{ title, minutes }], plan?, by }
@@ -60,6 +63,8 @@ export async function handle(request, env, ctx, user) {
   if (id && action === "cancel" && request.method === "POST") return cancelPopup(request, env, ctx, user, id);
   if (id && !action && request.method === "PATCH") return editMemo(request, env, user, id);
   if (id && !action && request.method === "DELETE") return deleteMemo(env, user, id);
+  if (id && action === "file" && request.method === "POST") return putFile(request, env, user, id, url);
+  if (id && action === "file" && request.method === "GET") return getFile(env, user, id);
   if (!id && request.method === "DELETE") return deleteAllMemos(request, env, user);
   return fail(404, "없는 주소예요");
 }
@@ -99,6 +104,8 @@ async function listMemos(url, env, user) {
   )
     .bind(user.id, before, before, limit)
     .all();
+  const files = await listFiles(env, user.id).catch(() => new Map()); // 파일 목록을 못 읽어도 메모는 보인다
+  for (const m of results) if (files.has(m.id)) m.file = files.get(m.id);
   return json({ memos: results.reverse() }); // 채팅처럼 아래가 최신
 }
 
@@ -252,6 +259,7 @@ async function deleteMemo(env, user, memoId) {
       env.DB.prepare(`UPDATE ${table} SET ext_id = NULL WHERE user_id = ? AND source = 'memo' AND (ext_id = ? OR ext_id GLOB ?)`).bind(user.id, `memo:${memoId}`, `memo:${memoId}:*`),
     ),
   ]);
+  if (r.meta.changes) await dropFiles(env, `${FILE_DIR}/${user.id}/${memoId}/`);
   return r.meta.changes ? json({ ok: true }) : fail(404, NO_MEMO);
 }
 
@@ -262,7 +270,75 @@ async function deleteAllMemos(request, env, user) {
     env.DB.prepare("DELETE FROM memos WHERE user_id = ?").bind(user.id),
     ...["events", "tasks"].map((table) => env.DB.prepare(`UPDATE ${table} SET ext_id = NULL WHERE user_id = ? AND source = 'memo' AND ext_id GLOB 'memo:*'`).bind(user.id)),
   ]);
+  await dropFiles(env, `${FILE_DIR}/${user.id}/`);
   return json({ ok: true, deleted: r.meta.changes });
+}
+
+// ── 메모에 붙은 파일 · 사진(11-29) ─────────────────────────────
+// 메모 하나에 파일 하나. 열쇠 = memo/<사용자>/<메모>/<이름>. 주소는 로그인한 본인만 열린다(공개 저장소 · 공개 주소 없음)
+export const FILE_DIR = "memo";
+const FILE_MAX = 10 * 1024 * 1024;
+const cleanName = (name) => String(name || "").replace(/[\/\u0000-\u001f\u007f]/g, "_").trim().slice(-120) || "파일";
+
+async function putFile(request, env, user, memoId, url) {
+  if (!env.PHOTOS) return fail(503, "파일 넣기는 아직 준비 중이에요. 나중에 다시 시도해 주세요");
+  const memo = await env.DB.prepare("SELECT id, text FROM memos WHERE id = ? AND user_id = ?").bind(memoId, user.id).first();
+  if (!memo) return fail(404, NO_MEMO);
+  if (Number(request.headers.get("content-length")) > FILE_MAX) return fail(413, "파일은 10 MB까지 넣을 수 있어요");
+  const body = await request.arrayBuffer();
+  if (!body.byteLength) return fail(400, "빈 파일이에요. 다른 파일을 골라 주세요");
+  if (body.byteLength > FILE_MAX) return fail(413, "파일은 10 MB까지 넣을 수 있어요");
+  const name = cleanName(url.searchParams.get("name"));
+  const type = (request.headers.get("content-type") || "application/octet-stream").split(";")[0].trim().slice(0, 100);
+  const dir = `${FILE_DIR}/${user.id}/${memoId}/`;
+  await dropFiles(env, dir); // 다시 올리면 바뀐다(메모 하나에 파일 하나)
+  await env.PHOTOS.put(dir + name, body, { httpMetadata: { contentType: type } });
+  if (memo.text.startsWith("📎 ")) await env.DB.prepare("UPDATE memos SET handled = 1 WHERE id = ? AND user_id = ?").bind(memoId, user.id).run();
+  return json({ file: { name, type, size: body.byteLength } });
+}
+
+async function getFile(env, user, memoId) {
+  if (!env.PHOTOS) return fail(404, "파일을 찾지 못했어요");
+  const dir = `${FILE_DIR}/${user.id}/${memoId}/`;
+  const { objects } = await env.PHOTOS.list({ prefix: dir });
+  const obj = objects[0] && (await env.PHOTOS.get(objects[0].key));
+  if (!obj) return fail(404, "파일을 찾지 못했어요");
+  const name = objects[0].key.slice(dir.length);
+  return new Response(obj.body, {
+    headers: {
+      "content-type": obj.httpMetadata?.contentType || "application/octet-stream",
+      "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "cache-control": "private, max-age=86400",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+// 이 사람의 메모 파일 목록 → Map(메모 번호 → { name, type, size })
+async function listFiles(env, userId) {
+  const files = new Map();
+  if (!env.PHOTOS) return files;
+  const prefix = `${FILE_DIR}/${userId}/`;
+  let cursor;
+  do {
+    const listed = await env.PHOTOS.list({ prefix, cursor, include: ["httpMetadata"] });
+    for (const o of listed.objects) {
+      const [id, ...rest] = o.key.slice(prefix.length).split("/");
+      files.set(Number(id), { name: rest.join("/"), type: o.httpMetadata?.contentType || "application/octet-stream", size: o.size ?? null });
+    }
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor);
+  return files;
+}
+
+async function dropFiles(env, prefix) {
+  if (!env.PHOTOS) return;
+  let cursor;
+  do {
+    const listed = await env.PHOTOS.list({ prefix, cursor });
+    if (listed.objects.length) await env.PHOTOS.delete(listed.objects.map((o) => o.key));
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor);
 }
 
 // ── 팝업 후보 만들기 ─────────────────────────────────────────
