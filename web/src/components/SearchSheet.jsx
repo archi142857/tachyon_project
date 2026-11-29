@@ -1,7 +1,8 @@
 // 찾기(11-28 달력 비교 시험 2: 사흘 전 메모 '회비', 달력의 '치과'를 찾을 길이 없었다 — 구글 캘린더 · 삼성 노트 · 카톡은 다 찾기가 된다).
-// 이미 받아 둔 일정(이름 · 장소) · 할 일 · 메모 글에서 찾는다(서버에 묻지 않는다 — 받은 기간 밖의 일정은 안 나온다고 아래에 적는다).
+// 이미 받아 둔 일정(이름 · 장소) · 할 일 · 메모 글에서 찾고, 끝낸 할 일 · eTL 공지 · 강의자료는 처음 찾을 때 한 번 받는다(서버에 묻지 않는다 — 받은 기간 밖의 일정은 안 나온다고 아래에 적는다).
 // 누르면 일정 → 일정 정보 창, 할 일 → 할 일 창, 메모 → 메모 쪽. 머리 줄 돋보기 · 컴은 '/' 키
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as api from '../api.js';
 import { isAllDay } from '../layout.js';
 import { shortDate, hhmm } from '../time.js';
 import Sheet from './Sheet.jsx';
@@ -9,10 +10,10 @@ import Sheet from './Sheet.jsx';
 const norm = (t) => String(t ?? '').toLowerCase().replace(/\s+/g, '');
 const LIMIT = 30;
 
-export function findAll(q, { events = [], tasks = [], memos = [], now = new Date() }) {
+export function findAll(q, { events = [], tasks = [], memos = [], etl = [], now = new Date() }) {
   const t0 = new Date(now).getTime();
   const k = norm(q);
-  if (!k) return { events: [], tasks: [], memos: [] };
+  if (!k) return { events: [], tasks: [], memos: [], etl: [] };
   const hit = (...xs) => xs.some((x) => norm(x).includes(k));
   const seen = new Set();
   return {
@@ -23,8 +24,10 @@ export function findAll(q, { events = [], tasks = [], memos = [], now = new Date
       .sort((a, b) => (a.s >= t0) !== (b.s >= t0) ? (a.s >= t0 ? -1 : 1) : a.s >= t0 ? a.s - b.s : b.s - a.s)
       .map((x) => x.e)
       .slice(0, LIMIT),
-    tasks: tasks.filter((t) => hit(t.title)).slice(0, LIMIT),
+    // 끝낸 할 일은 남은 할 일 뒤에(같은 id는 한 번만)
+    tasks: [...tasks.filter((t) => !t.done), ...tasks.filter((t) => t.done)].filter((t) => hit(t.title) && !seen.has(`t${t.id}`) && seen.add(`t${t.id}`)).slice(0, LIMIT),
     memos: memos.filter((m) => typeof m.id === 'number' && hit(m.text)).reverse().slice(0, LIMIT),
+    etl: etl.filter((x) => hit(x.title, x.course)).slice(0, LIMIT),
   };
 }
 
@@ -32,15 +35,26 @@ export function findAll(q, { events = [], tasks = [], memos = [], now = new Date
 export default function SearchSheet({ events, tasks, memos, now, q: q0, setQ: setQ0, onEvent, onTask, onMemo, onClose }) {
   const [own, setOwn] = useState('');
   const [q, setQ] = setQ0 ? [q0, setQ0] : [own, setOwn];
-  const found = useMemo(() => findAll(q, { events, tasks, memos, now }), [q, events, tasks, memos, now]);
-  const total = found.events.length + found.tasks.length + found.memos.length;
+  // 끝낸 할 일 · eTL 공지 · 강의자료는 처음 찾을 때 한 번 받는다(11-29 점검: 찾기에 안 나왔다). 못 받으면 있는 것에서만
+  const [more, setMore] = useState({ done: [], etl: [] });
+  const asked = useRef(false);
+  const typed = q.trim() !== '';
+  useEffect(() => {
+    if (!typed || asked.current) return;
+    asked.current = true;
+    api.getDoneTasks().then((r) => setMore((m) => ({ ...m, done: (r.tasks ?? []).map((t) => ({ ...t, done: true })) })), () => {});
+    api.getEtlItems().then((r) => setMore((m) => ({ ...m, etl: [...(r.notices ?? []).map((x) => ({ ...x, kind: '공지' })), ...(r.files ?? []).map((x) => ({ ...x, kind: '자료' }))] })), () => {});
+  }, [typed]);
+  const allTasks = useMemo(() => [...tasks, ...more.done], [tasks, more.done]);
+  const found = useMemo(() => findAll(q, { events, tasks: allTasks, memos, etl: more.etl, now }), [q, events, allTasks, memos, more.etl, now]);
+  const total = found.events.length + found.tasks.length + found.memos.length + found.etl.length;
   return (
     <Sheet title="찾기" onClose={onClose} front className="search-sheet">
       <input
         className="input search-input"
         type="search"
         value={q}
-        placeholder="일정 · 할 일 · 메모에서 찾기"
+        placeholder="일정 · 할 일 · 메모 · eTL에서 찾기"
         aria-label="찾을 말"
         enterKeyHint="search"
         autoComplete="off"
@@ -88,6 +102,22 @@ export default function SearchSheet({ events, tasks, memos, now, q: q0, setQ: se
               <span className="search-when num">{shortDate(m.created_at)}</span>
               <span className="search-text">{m.text}</span>
             </button>
+          ))}
+        </section>
+      )}
+      {found.etl.length > 0 && (
+        <section className="search-group" aria-label="eTL">
+          <h3 className="group-title">eTL 공지 · 강의자료</h3>
+          {found.etl.map((x) => (
+            <a key={`l${x.kind}${x.id}`} className="search-row" href={x.url} target="_blank" rel="noreferrer">
+              <span className="search-when num">
+                {x.kind} {x.posted_at ? shortDate(x.posted_at) : ''}
+              </span>
+              <span className="search-text">
+                {x.title}
+                {x.course ? <small> · {x.course}</small> : null}
+              </span>
+            </a>
           ))}
         </section>
       )}
