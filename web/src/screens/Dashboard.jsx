@@ -378,6 +378,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const [chatFound, setChatFound] = useState(() => (canChat() && !example ? foundList() : []));
   const chatMemo = useRef(null);
   const openChatRef = useRef(null);
+  const todaySlots = useRef({}); // 오늘 화면이 잡은 할 일 추천 시간(id → [시작분, 끝분]) — 브리핑이 같은 추천을 보인다
   popupNow.current = popup;
   const [waiting, setWaiting] = useState(false);
   const [floatWin, openFloat, closeFloat] = useFloatWindow(); // 데스크탑 작은 메모 창(11-17, MemoFloat.jsx)
@@ -1942,6 +1943,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
                 widget={widget}
                 editing={arranging}
                 layoutKey={todayLayout.layout}
+                slotsRef={todaySlots}
               />
               {memoCardOf(widget('memo'))}
                 </>
@@ -2067,7 +2069,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           now={now}
           warning={rank.warning}
           onClose={() => setSheet(null)}
-          onTask={(task) => setSheet({ act: task })}
+          slots={todaySlots.current}
+          onTask={(task, slot) => setSheet({ act: task, slot })}
           onEvent={(event) => setSheet({ event })}
           onSnooze={snooze}
           onChanged={loadRank}
@@ -2172,7 +2175,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       {sheet === 'feedback' && <FeedbackSheet screen={`대시보드 · ${PAGES.find(([k]) => k === page)[1]}`} onClose={backToMenu} onSent={(text) => setSnack({ text })} />}
       {sheet === 'install' && <InstallSheet prompt={installPrompt} onClose={() => setSheet(null)} />}
       {/* 닫으면 일정도 다시 받는다 — '연결 끊기'는 구글에서 온 일정을 지우고 '지금 동기화'는 새 일정을 받는다(TT Wizard · eTL 창처럼) */}
-      {sheet === 'calendar' && <CalendarSheet onClose={() => (backToMenu(), loadEvents())} />}
+      {sheet === 'calendar' && <CalendarSheet gFeed={gFeed} onClose={() => (backToMenu(), loadEvents(), loadConn())} />}
       {sheet === 'ai' && <AiSheet onClose={backToMenu} />}
       {sheet === 'admin' && <AdminSheet onClose={backToMenu} />}
       {sheet === 'ttw' && (

@@ -201,7 +201,8 @@ export default function WidgetGrid({ wide, layout, order, editing, onSwap, child
           .filter((w) => w !== picked.id)
           .map((w) => (
             <button key={w} type="button" className="drop-zone tap" style={{ gridArea: slots[w] }} onClick={() => (swap(picked.id, w), letGo(picked.id))}>
-              여기에 놓기<span className="sr-only">: {WIDGET_NAME[w]} 자리</span>
+              {/* 칸 이름을 보이게(11-29 50명 점검: 셋 다 '여기에 놓기'라 어느 칸인지 몰랐다) */}
+              {WIDGET_NAME[w]} 자리에 놓기
             </button>
           ))}
       {on && (

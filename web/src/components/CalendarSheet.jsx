@@ -5,13 +5,13 @@
 //   구독 주소·폰 'Tachyon' 캘린더에는 할 일 마감만 남는다(겹치지 않게, 12_gcal.js).
 // 주소는 사람마다 다른 비밀이라 화면에만 보이고, 오류 보고·로그 어디에도 남기지 않는다.
 import { useEffect, useRef, useState } from 'react';
-import { disconnectGcal, gcalConnectUrl, getCalendarFeed, getGcal, googleSubscribeLink, isExample, syncGcal } from '../api.js';
+import { disconnectGcal, gcalConnectUrl, getCalendarFeed, getGcal, googleSubscribeLink, isExample, saveFeeds, syncGcal } from '../api.js';
 import { CAL_NAME, gcalInApp, inApp, pushBlocked, pushOn, pushToDevice, turnPushOff, turnPushOn } from '../native.js';
 import { hhmm, shortDate } from '../time.js';
 import Drawer from './Drawer.jsx';
 import Sheet from './Sheet.jsx';
 
-export default function CalendarSheet({ onClose }) {
+export default function CalendarSheet({ gFeed, onClose }) {
   const [feed, setFeed] = useState(null);
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null); // 복사 결과(창이 맨 위라 스낵바 대신 창 안에 보인다)
@@ -46,7 +46,7 @@ export default function CalendarSheet({ onClose }) {
   return (
     <Sheet title="구글 캘린더와 폰 캘린더" onClose={onClose}>
       <div className="form-grid">
-        <GoogleSync app={app} />
+        <GoogleSync app={app} feed={gFeed} />
         <p className="hint" style={{ fontSize: 15, lineHeight: '22px', color: 'var(--text)' }}>
           메모, 시간표, eTL에서 온 일정과 할 일 마감을 폰 캘린더에서 볼 수 있어요. 구글 캘린더를 연결했으면 할 일 마감만 들어가요. 구글, 애플, 네이버, 폰 캘린더에서 온 일정은 이미 그 캘린더에 있어서 넣지 않아요.
         </p>
@@ -118,8 +118,9 @@ export default function CalendarSheet({ onClose }) {
 
 // 구글 캘린더 연동: 연결 → 구글 동의 화면 → /?gcal=ok 로 돌아옴. 첫 설정(Setup.jsx)에도 같은 칸.
 // 앱 안 화면은 구글이 동의 창을 막아서(11-20 사람 "안 된다고만 하지 말고") 폰 브라우저로 열고 tachyon://gcal로 돌아온다(native.js gcalInApp)
-export function GoogleSync({ app }) {
+export function GoogleSync({ app, feed }) {
   const [st, setSt] = useState(null);
+  const [byUrl, setByUrl] = useState(!!feed); // 구글 캘린더 주소(iCal)로 받는 중(메뉴 줄의 '주소로 연결됨')
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const [note, setNote] = useState(null);
@@ -183,6 +184,15 @@ export function GoogleSync({ app }) {
               : st.linked
                 ? '구글 기본 캘린더(내 이름)와 Tachyon 일정이 양쪽에서 바로 바뀌어요. 노션 캘린더에도 함께 보여요. 다른 구글 캘린더(공유 · 학교 캘린더)는 주고받지 않아요. 구독 주소와 폰 캘린더에는 이제 할 일 마감만 들어가요.'
                 : '연결하면 구글 기본 캘린더(내 이름)와 Tachyon 일정이 양쪽에서 바로 바뀌어요. 노션 캘린더에도 함께 보여요.'}
+        </p>
+      )}
+      {/* 11-29 50명 점검: 메뉴 줄은 '주소로 연결됨'인데 이 창엔 그 연결이 어디에도 없었다 */}
+      {byUrl && !st?.linked && (
+        <p className="hint" style={{ margin: 0 }}>
+          지금은 구글 캘린더 주소(iCal)로 받기만 하고 있어요{feed?.stopped ? '. 그 주소가 열리지 않아 멈췄어요' : ''}. 주소로 받으면 바뀐 것이 몇 시간 늦게 보여요. 아래에서 연결하면 바로 반영돼요.{' '}
+          <button type="button" className="btn-text quiet" disabled={busy} style={{ height: 'auto', padding: 0 }} onClick={() => run(() => saveFeeds({ google: null }).then(() => setByUrl(false)), '구글 캘린더 주소를 뗐어요')}>
+            주소 떼기
+          </button>
         </p>
       )}
       {broken && <p className="error" style={{ margin: 0 }}>구글 캘린더 연결이 끊겼어요. 다시 연결해 주세요.</p>}

@@ -5,7 +5,8 @@ import { useEffect, useState } from 'react';
 import * as api from '../api.js';
 import { minutesLabel } from '../tasks.js';
 import { endOf, isAllDay } from '../layout.js';
-import { addDays, dayStart, deadlineLabel, hhmm } from '../time.js';
+import { addDays, dayStart, deadlineLabel, hhmm, minuteOfDay } from '../time.js';
+import { hm } from '../slots.js';
 import Sheet from './Sheet.jsx';
 
 const ASK = [
@@ -14,7 +15,7 @@ const ASK = [
   [120, '2시간'],
 ];
 
-export default function InboxSheet({ tasks, events = [], now = new Date(), warning, onClose, onTask, onEvent, onSnooze, onChanged }) {
+export default function InboxSheet({ tasks, events = [], slots = {}, now = new Date(), warning, onClose, onTask, onEvent, onSnooze, onChanged }) {
   const [card, setCard] = useState(undefined); // undefined = 받는 중, null = 없음(예시 · 실패)
   const [asked, setAsked] = useState(null); // 답한 질문의 할 일 id
   const [saving, setSaving] = useState(false);
@@ -97,17 +98,22 @@ export default function InboxSheet({ tasks, events = [], now = new Date(), warni
       <h3 className="group-title">먼저 할 것</h3>
       {top3.length === 0 && <p className="empty">할 일이 없어요</p>}
       <div className="menu-list">
-        {top3.map((t) => (
-          <button key={t.id} type="button" onClick={() => onTask(t)}>
+        {top3.map((t) => {
+          // 오늘 화면이 잡아 둔 추천 시간(아직 안 지난 것만)
+          const slot = slots[t.id] && slots[t.id][1] > minuteOfDay(now) ? slots[t.id] : undefined;
+          return (
+          <button key={t.id} type="button" onClick={() => onTask(t, slot)}>
             <span className="menu-name">
               {t.title}
               <span className="inbox-sub num">
                 {deadlineLabel(t.due)}
                 {t.minutes ? ` · ${minutesLabel(t.minutes)}` : ''}
+                {slot ? ` · 추천 ${hm(slot[0])}–${hm(slot[1])}` : ''}
               </span>
             </span>
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {postpone && (

@@ -36,7 +36,7 @@ const card = (base, w) => `card ${base}${w.lifted ? ' lifted' : ''}`;
 //   '내일 오전에 하기로 했어요', 그날이면 그때(from~to)에서 먼저 자리를 찾는다. todayKey = 'YYYY-MM-DD'
 // onTask(task, slot) = 할 일 바로 다루기 창(slot = 추천 자리, 없으면 null)
 // failed = 일정 · 할 일 처음 받기를 못 함 → 할 일 칸에 한 줄 + [다시 시도](onRetry, 메모 칸과 같게)
-export default function TodayView({ today, events, tasks, total, now, fixed = {}, plans = {}, todayKey = '', onDone, onEvent, onTask, onAll, onWeek, loose = [], tidyCount = loose.length, onTidy, loading = false, failed = false, onRetry, widget = () => ({}), editing = false, layoutKey = '' }) {
+export default function TodayView({ today, events, tasks, total, now, fixed = {}, plans = {}, todayKey = '', onDone, onEvent, onTask, onAll, onWeek, loose = [], tidyCount = loose.length, onTidy, loading = false, failed = false, onRetry, widget = () => ({}), editing = false, layoutKey = '', slotsRef }) {
   const [sel, setSel] = useState(null);
   const w = { day: widget('day'), ring: widget('ring'), tasks: widget('tasks') };
   // 낮은 칸에서 타임라인이 카드 안에서 굴면(디자인 ②) 처음엔 지금 시각이 보이게 굴려 둔다
@@ -83,6 +83,8 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
   // 마감 뒤에 끝나는 자리는 잡지 않는다(dueMin — 버린 자리를 다음 할 일이 쓸 수 있게 daySlots가 거른다)
   const slots = daySlots(tasks.map((t) => (fixed[t.id] || later(t) ? { ...t, minutes: 0 } : { ...t, window: windowOf(t), dueMin: dueBy(t) })), [...busy, ...Object.values(fixed)], nowMin);
   const placed = tasks.map((task, i) => ({ task, slot: slots[i], key: `t${task.id}` })).filter((p) => p.slot);
+  // 브리핑 '먼저 할 것'도 같은 추천 시간을 쓴다(11-29 50명 점검: 브리핑에서 연 할 일엔 '추천 … 어때요?'가 없었다)
+  if (slotsRef) slotsRef.current = Object.fromEntries(placed.filter((p) => !fixed[p.task.id] && !later(p.task)).map((p) => [p.task.id, p.slot]));
 
   // 고를 수 있는 것 모두: 일정 + 넣어 본 자리
   const items = [
