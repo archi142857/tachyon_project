@@ -80,7 +80,7 @@ function dueText(p) {
 export function planText(items, plan, when) {
   const { slots, today, name } = planSlots(items, plan, when);
   return items.map((t, i) => {
-    const time = t.minutes ? `예상 ${minutesLabel(t.minutes).replace('약 ', '')}` : '예상 시간 ?';
+    const time = t.minutes ? `예상 ${minutesLabel(t.minutes).replace('약 ', '')}` : '걸리는 시간은 아직 몰라요';
     if (!plan || !t.minutes) return when ? `${time} · ${planLabel(when, plan?.now)}에` : time;
     return `${time} · ${slots[i] ? `추천 ${name}${hm(slots[i][0])}~${hm(slots[i][1])}` : when ? `${planLabel(when, plan.now)}엔 빈 시간이 없어요` : today ? '오늘은 빈 시간이 없어요' : ''}`;
   });

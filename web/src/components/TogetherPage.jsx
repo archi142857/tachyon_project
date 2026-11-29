@@ -289,7 +289,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
             친구 초대
           </button>
         </div>
-        {friendLink && <InviteLink link={friendLink} what="Tachyon에서 친구 해요" />}
+        {friendLink && <InviteLink link={friendLink} what="링크를 누르면 Tachyon에서 나와 친구가 돼요. 서로 빈 시간을 맞출 수 있어요" />}
         <ul className="t-list">
           {data.friends.map((f) => (
             <li key={f.id}>
@@ -321,7 +321,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
                 </button>
               </>
             ) : (
-              <p className="hint">그룹을 고르면 멤버와 모임 시간표가 여기에 보여요. 다른 사람에게는 내 일정이 ‘바쁨’으로만 보여요.</p>
+              <p className="hint">그룹을 고르면 멤버와 모임 시간표가 여기에 보여요.</p>
             )}
           </section>
         )}
@@ -548,7 +548,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
             }
           />
         </div>
-        {link && <InviteLink link={link} what={`Tachyon 그룹 ‘${g.group.name}’에 들어와요`} />}
+        {link && <InviteLink link={link} what={`Tachyon 그룹 ‘${g.group.name}’ 초대예요. 링크를 누르면 들어와 같이 빈 시간을 골라요`} />}
 
         <h3 className="group-title">모임 시간표 {g.meets.length}</h3>
         <div className="t-list">

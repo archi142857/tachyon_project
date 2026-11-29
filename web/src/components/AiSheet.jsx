@@ -90,7 +90,7 @@ export default function AiSheet({ onClose }) {
     <Sheet title="AI 앱 연결" onClose={onClose}>
       <div className="form-grid">
         <p className="hint" style={{ fontSize: 15, lineHeight: '22px', color: 'var(--text)' }}>
-          Claude, ChatGPT, Gemini 같은 AI 앱이 내 일정, 빈 시간, 할 일, eTL 공지와 강의자료, 오늘 브리핑, 메모를 읽고 일정과 할 일을 넣을 수 있어요. 과목마다 공부방을 열면 그 AI 앱이 시험 범위의 강의자료로 문제를 내요. 예: “이번 주에 2시간 비는 때를 찾아서 스터디 넣어 줘”, “공부방 열어 줘”
+          Claude, ChatGPT, Gemini 같은 AI 앱이 내 일정, 빈 시간, 할 일, eTL 공지와 강의자료, 오늘 브리핑, 메모를 읽고 일정과 할 일을 넣을 수 있어요. 과목마다 공부방(AI 앱이 강의자료로 문제를 내는 대화)을 열면 시험 범위의 강의자료로 문제를 내요. 예: “이번 주에 2시간 비는 때를 찾아서 스터디 넣어 줘”, “공부방 열어 줘”
         </p>
         {said('top')}
         {!st && note?.at === 'top' && (

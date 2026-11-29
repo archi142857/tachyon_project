@@ -191,7 +191,7 @@ export function TaskEditSheet({ task, onSave, onDelete, onClose }) {
   const save = () => {
     if (busy || !(locked || title.trim())) return;
     // 걸리는 시간은 서버처럼 1~1440 정수만(칸의 min · max는 폼 제출이 아니라 막지 않고, 서버 글에는 영어 칸 이름이 섞인다)
-    if (mins !== null && !(Number.isInteger(mins) && mins >= 1 && mins <= 1440)) return setError('걸리는 시간은 1분에서 1440분 사이로 적어 주세요');
+    if (mins !== null && !(Number.isInteger(mins) && mins >= 1 && mins <= 1440)) return setError('걸리는 시간은 1분에서 24시간(1440분) 사이로 적어 주세요');
     run('save', () => onSave(fields()));
   };
 
@@ -216,7 +216,7 @@ export function TaskEditSheet({ task, onSave, onDelete, onClose }) {
         {locked && <p className="hint">{FEED_NAME[task.source]}에서 온 할 일이라 이름과 마감은 바꿀 수 없어요. 끝냈으면 할 일 목록에서 체크해 주세요.</p>}
         <label className="field">
           <span>걸리는 시간(분)</span>
-          <input type="number" inputMode="numeric" min="1" max="1440" className="input" value={minutes} placeholder="?" onChange={(e) => setMinutes(e.target.value)} />
+          <input type="number" inputMode="numeric" min="1" max="1440" className="input" value={minutes} placeholder="예: 90" onChange={(e) => setMinutes(e.target.value)} />
         </label>
         <label className="field" style={CHECK_ROW}>
           <input type="checkbox" checked={ready === 0} onChange={(e) => setReady(e.target.checked ? 0 : 1)} style={CHECK_BOX} />

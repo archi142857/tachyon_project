@@ -377,7 +377,7 @@ function notifySetup(ln) {
   rich ??= (async () => {
     try {
       // importance는 안드로이드 값: 4 = 높음(소리 · 위에 뜸), 3 = 보통(소리만)
-      await ln.createChannel({ id: 'remind', name: '일정과 마감 알림', description: '리마인드와 마감 임박', importance: 4 });
+      await ln.createChannel({ id: 'remind', name: '일정과 마감 알림', description: '미리 알림과 마감 임박', importance: 4 });
       await ln.createChannel({ id: 'morning', name: '아침 브리핑', description: '하루 한 번, 오늘 일정과 마감', importance: 3 });
       await ln.registerActionTypes({ types: [{ id: 'task', actions: [{ id: 'done', title: '끝내기' }, { id: 'later', title: '1시간 뒤' }, { id: 'tomorrow', title: '내일 아침' }] }] });
       return true;

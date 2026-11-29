@@ -26,9 +26,9 @@ export function readyLabel(task) {
   return null;
 }
 
-// 약 2시간 / 약 30분, 모르면 '시간 ?'(앱 프롬프트 규칙: 모르는 칸은 '?')
+// 약 2시간 / 약 30분, 모르면 '걸리는 시간 모름'(11-29: '시간 ?'은 고장 난 글처럼 보였다. 앱 프롬프트의 '?' 규칙은 AI에만)
 export function minutesLabel(minutes) {
-  if (minutes == null) return '시간 ?';
+  if (minutes == null) return '걸리는 시간 모름';
   if (minutes < 60) return `약 ${minutes}분`;
   const h = Math.round((minutes / 60) * 2) / 2;
   return `약 ${h}시간`;

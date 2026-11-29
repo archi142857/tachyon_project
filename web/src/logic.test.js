@@ -36,7 +36,7 @@ describe('할 일 3개', () => {
     expect(readyLabel({ ready: 1, minutes: null })).toBeNull(); // 밤 정리 전 기본값은 보이지 않는다
     expect(minutesLabel(30)).toBe('약 30분');
     expect(minutesLabel(100)).toBe('약 1.5시간');
-    expect(minutesLabel(null)).toBe('시간 ?');
+    expect(minutesLabel(null)).toBe('걸리는 시간 모름');
     expect(slackLabel(2)).toBe('여유 2일');
     expect(slackLabel(2.3)).toBe('여유 2일'); // 서버는 소수로 준다
     expect(slackLabel(0.4)).toBe('빠듯');

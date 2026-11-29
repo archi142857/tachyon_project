@@ -1108,7 +1108,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     const app = 'suggested' in popup; // 앱이 쓴 메모의 팝업 — AI가 고른 게 아니라 팝업 정확도(취소 기록)에 넣지 않는다
     const kind = popup.popup.kind === 'task' || app ? 'task' : undefined;
     const last = popup;
-    api.cancelPopup(popup.memoId, kind, app).catch((err) => kind && setSnack({ text: why(err, '메모로만 두지 못했어요. 밤 정리 뒤에 할 일로 생기면 삭제해 주세요') }));
+    api.cancelPopup(popup.memoId, kind, app).catch((err) => kind && setSnack({ text: why(err, '메모로만 두지 못했어요. 밤에 Tachyon이 메모를 정리하며 할 일로 만들면 그때 삭제해 주세요') }));
     if (kind) setMemos((m) => m.map((x) => (x.id === popup.memoId ? { ...x, handled: 1 } : x)));
     setPopup(null);
     // 11-28 친절 점검 2: 폰에서 막을 스쳐 닫아도 말없이 끝나 다시 넣을 길이 없었다 → 한 줄 알림 + 다시 보기(서버는 취소 뒤에도 같은 메모의 저장을 받는다)

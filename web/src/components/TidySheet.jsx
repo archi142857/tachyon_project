@@ -157,7 +157,7 @@ export default function TidySheet({ onClose, onDone }) {
           )}
           {notes.length > 0 && (
             <details className="task-old tidy-notes" open={rows === notes.length || undefined}>
-              <summary>그냥 메모로 둘 메모 {notes.length}개</summary>
+              <summary>메모로만 남길 것 {notes.length}개</summary>
               <ul className="tidy-list">
                 {notes.map((m) => (
                   <li key={`m${m.id}`}>

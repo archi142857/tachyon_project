@@ -305,7 +305,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   // 끊으면 서버가 그 캘린더에서 온 일정을, eTL이면 과제 할 일(끝낸 표시 포함)도 지운다 — eTL 토큰을 연결했으면 과제는 토큰 쪽이 맡아 남는다
   // (worker/2_collect_ics.js removeFeedStatements). 첫 누름은 이 글을 칸 아래에 보이고, 한 번 더 누르면 끊는다
   const goneText = (feed) =>
-    feed.key === 'etl' ? 'eTL에서 온 일정은 달력에서 빠져요. eTL 토큰을 연결하지 않았다면 과제도 할 일에서 빠지고 끝낸 표시도 지워져요.' : `${feed.label}에서 온 일정은 달력에서 빠져요.`;
+    feed.key === 'etl' ? 'eTL에서 온 일정은 달력에서 빠져요. eTL 창에서 과제 · 공지 연결을 하지 않았다면 과제도 할 일에서 빠지고 끝낸 표시도 지워져요.' : `${feed.label}에서 온 일정은 달력에서 빠져요.`;
   async function remove(kind) {
     if (sure !== kind) {
       setSure(kind);

@@ -54,7 +54,7 @@ export default function DoneSheet({ now, onClose, onUndone }) {
         {tasks === null && !error && <p className="hint">불러오는 중</p>}
         {tasks?.length === 0 && <p className="hint">아직 끝낸 일이 없어요</p>}
         {tasks?.length > 0 && <p className="hint">체크를 풀면 할 일로 돌아가요</p>}
-        {tasks?.some((t) => t.source === 'etl') && <p className="hint">eTL에 제출한 과제는 체크를 풀어도 eTL이 곧 다시 끝냄으로 알려 와요</p>}
+        {tasks?.some((t) => t.source === 'etl') && <p className="hint">eTL에 제출한 과제는 체크를 풀어도 eTL이 곧 다시 ‘끝냄’으로 바꿔요</p>}
         {tasks?.map((task) => (
           <div className="task done" key={task.id}>
             <input type="checkbox" aria-label={`${task.title} 되돌리기`} checked disabled={busy.includes(task.id)} onChange={() => undo(task)} />

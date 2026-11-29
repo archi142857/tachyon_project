@@ -6,7 +6,7 @@ import Sheet from './Sheet.jsx';
 const KINDS = [
   { key: 'bug', label: '버그', ask: '어디서 무엇이 안 됐나요?' },
   { key: 'pain', label: '불편', ask: '무엇이 불편했나요?' },
-  { key: 'idea', label: '추가', ask: '무엇이 있으면 좋겠나요?' },
+  { key: 'idea', label: '추가', ask: '어떤 기능이 있으면 좋겠어요?' },
 ];
 
 export default function FeedbackSheet({ screen, onClose, onSent }) {

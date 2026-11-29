@@ -165,7 +165,7 @@ export default function TtwSheet({ initialLink, onClose, onSaved }) {
       <div className="drawers sheet-drawers">
         <Drawer title="TT Wizard에서 더 보기">
           <div className="ttw-out">
-            <p className="hint">거꾸로, 지금 달력의 수업을 TT Wizard에서 열어 걷는 길과 지각을 볼 수 있어요.</p>
+            <p className="hint">반대로, 달력의 수업을 TT Wizard로 보내 걷는 길과 지각을 볼 수 있어요.</p>
             <button type="button" className="btn-line" disabled={outBusy} onClick={exportLink}>
               {outBusy ? '여는 중' : 'TT Wizard에서 열기'}
             </button>
