@@ -41,6 +41,12 @@ function bySubject(tasks, subjects) {
     const s = subjectOf(t, names);
     map.set(s, [...(map.get(s) ?? []), t]);
   }
+  // 첫 낱말로 짐작한 묶음이 하나뿐이면 과목이 아니라 '지난' · '내일까지' 같은 말일 때가 많다(3차 점검 T69) → 기타로. 수업 이름 · [괄호] 묶음은 그대로
+  for (const [s, list] of [...map]) {
+    if (s === '기타' || list.length > 1 || names.includes(s) || /^[[(]/.test(list[0].title.trim())) continue;
+    map.delete(s);
+    map.set('기타', [...(map.get('기타') ?? []), ...list]);
+  }
   return [...map].sort(([a], [b]) => (a === '기타') - (b === '기타') || a.localeCompare(b, 'ko')).map(([s, list]) => [s, s, list]);
 }
 

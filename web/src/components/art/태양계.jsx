@@ -86,7 +86,7 @@ export default function SolarRing({ arcs, nowMin, sel, onPick, loose, children }
       return <rect key={i} x={f1(x - s / 2)} y={f1(y - s / 2)} width={f1(s)} height={f1(s * (0.6 + k * 0.6))} transform={`rotate(${Math.round(k * 90)} ${f1(x)} ${f1(y)})`} className={k < 0.5 ? 'rock' : 'rock dim'} />;
     });
   }, []);
-  const ray = radial(40, 112, nowMin);
+  const ray = radial(64, 112, nowMin); // 해(r 60) 가장자리부터 — 해 가운데 글(남은 빈 시간)을 가로질렀다(3차 점검 T48)
 
   return (
     <RingFrame

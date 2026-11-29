@@ -185,9 +185,10 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
               <span className="sr-only">{`${today ? '오늘, ' : ''}${p.m}월 ${p.d}일 ${WEEKDAYS[p.wd]}요일, ${hol ? `${hol}, ` : ''}${lines.length + over.length ? `일정과 마감 ${lines.length + over.length}개` : '일정과 마감 없음'}${busy ? `, ${hoursText(busy)}(일정 ${hoursText(d.eventMin)}, 할 일 ${hoursText(d.taskMin + d.over)})` : ''}, 이 날부터 보기. `}</span>
               <span className="mtop">
                 <span className="mdn num" aria-hidden="true">
-                  {p.d}
+                  {p.d === 1 ? `${p.m}.1` : p.d}
                 </span>
-                <DensityRing day={d} size={18} />
+                {/* 빈 날은 고리를 그리지 않는다(42칸 모두 빈 고리였다, 3차 점검 T66) — 자리는 남겨 날짜 줄 높이를 맞춘다 */}
+                <DensityRing day={busy ? d : null} size={18} />
               </span>
               {Array.from({ length: vs }, (_, lane) => {
                 const b = over.find((x) => x.lane === lane);
@@ -195,7 +196,7 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
                 const from = Date.parse(b.ev.start) < day.getTime(); // 앞 주에서 이어짐
                 const to = endOf(b.ev) > addDays(day, b.span).getTime(); // 다음 주로 이어짐
                 return (
-                  <span key={`b${b.ev.id}`} className={`mline allday mbar cat-${categoryOf(b.ev)}${from ? ' from' : ''}${to ? ' to' : ''}`} style={{ '--c': tint(b.ev.title), '--span': b.span }}>
+                  <span key={`b${b.ev.id}`} className={`mline allday mbar cat-${categoryOf(b.ev)}${from ? ' from' : ''}${to ? ' to' : ''}${endOf(b.ev) < new Date(now).getTime() ? ' done' : ''}`} style={{ '--c': tint(b.ev.title), '--span': b.span }}>
                     {b.ev.title}
                   </span>
                 );
@@ -212,7 +213,7 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
                   {l.time && <b className="num">{l.time}</b>} {l.text}
                 </span>
               ))}
-              {hidden > 0 && <span className="mmore num">+{hidden}</span>}
+              {hidden > 0 && <span className="mmore num">{shown.length + vs === 0 ? `${hidden}개` : `+${hidden}`}</span>}{/* 이름 없이 '+7'만 보이던 작은 칸(T42) */}
             </button>
           );
         })}

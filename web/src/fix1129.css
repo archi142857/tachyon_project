@@ -285,3 +285,28 @@ html :is(.mcell.past, .mcell.out) .mline { opacity: 0.75; }
 .act-tabs > button.act-free-toggle { margin-left: auto; }
 .act-tabs > button.act-free-toggle[aria-pressed='true'] { background: var(--fill); color: var(--text); border-color: var(--text); }
 .act-tabs > button.act-free-toggle[aria-pressed='true']::before { content: '✓ '; content: '✓ ' / ''; }
+/* 월 보기(3차 점검): 앞 · 다음 달 날짜는 토 · 일 · 공휴일도 흐린 회색(T41) · 외부 일정의 1 px 빨간 테를 빼 경고처럼 안 보이게(T67) · 요일 머리 토 · 일도 날짜와 같은 색(T68) */
+html .month-grid .mcell.out .mdn, html .month-grid .mcell.out:is(.sun, .sat, .hol) .mdn { color: var(--text3); opacity: 0.6; }
+html:not([data-theme^='입자']) .month-grid .mline.cat-ext { box-shadow: inset 2px 0 0 var(--c); background: color-mix(in srgb, var(--c) 10%, var(--card)); }
+.month-wd span:nth-child(6) { color: var(--cal-sat); }
+.month-wd span:nth-child(7) { color: var(--cal-sun); }
+/* 여러 날 막대는 시작 칸이 지난날이라도 통째로 흐리지 않고, 다 끝난 막대만 흐린다(T65) */
+html :is(.mcell.past, .mcell.out) .mline.mbar { opacity: 1; }
+html .month-grid .mline.mbar.done { opacity: 0.6; }
+/* 뉴모피즘 · 바우하우스 폰 월 보기: 궤적 줄이 칸 아래 글자를 가로질렀다(T20) → 입자처럼 칸 아래에 줄 자리를 비운다(줄 수는 useFit이 padding을 읽어 맞춘다) */
+@media (max-width: 599.98px) {
+  html:not([data-theme^='입자']) .month-grid .mcell { padding-bottom: 8px; }
+  html[data-theme='뉴모피즘'] .month-grid .mcell { padding-bottom: 10px; }
+}
+html .month-grid .mdn { white-space: nowrap; } /* 달의 첫날 '12.1'이 두 줄로 꺾였다 */
+@media (max-width: 599.98px) { html .month-grid .mcell .mtop { min-width: 0; } html .month-grid .mdn { padding-inline: 2px; letter-spacing: -0.03em; } }
+/* 메모 정리 창 '오늘 · 내일 · 빼기' 칩 폭이 줄마다 달랐다(T53) → 글 폭대로 */
+.tidy-row .seg { justify-self: start; }
+.tidy-row .seg button { flex: none; padding-inline: 12px; }
+/* 목록: 붙어 있는 날짜 머리 밑으로 잘린 줄이 비쳐 취소선처럼 보였다(T61) → 머리 밑에 선 한 줄 */
+.ag-date { box-shadow: 0 1px 0 var(--line); }
+/* PC 7일: 나란히 겹친 좁은 일정의 끝 시각이 '13:00–1…'로 잘렸다(T64) → 좁으면 시각을 접고 장소를 뺀다 */
+@container calcol (max-width: 90px) {
+  html .cal.wk .cal-grid .ev.stack .ev-m .tm { white-space: normal; }
+  html .cal.wk .cal-grid .ev.stack .ev-m .pl { display: none; }
+}
