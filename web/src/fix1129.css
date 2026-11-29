@@ -374,3 +374,5 @@ html .memo-log time { font-size: 12px; }
 html[data-theme^='입자'] .memo-saved { font-size: 12px; }
 /* E33 같이 모임 시간표: 첫 시각 글자가 위 날짜 머리 밑으로 들어가 몇 시부터인지 안 보였다 → 첫 줄만 올리지 않는다 */
 .mg-row:first-of-type .mg-time { transform: none; }
+/* E62 달력 '고른 일정' 안내 알약이 되돌리기 알림과 같은 자리에 겹쳤다 → 알림이 떠 있으면 그 높이만큼 위로 */
+html:has(.snackbar) .cal-sel-hint { bottom: 66px; }

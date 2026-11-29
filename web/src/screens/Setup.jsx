@@ -353,7 +353,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
   const kind = oneTouchKind();
   const etlOn = Boolean((etlState?.connected && !etlState.dead) || (feedOf('etl')?.set && !feedOf('etl').stopped));
   const etlSub = etlOn
-    ? '과제, 공지, 강의자료와 eTL 캘린더를 불러오는 중'
+    ? '과제, 공지, 강의자료와 eTL 캘린더를 받아요' // 받기가 끝나도 '불러오는 중'으로 남았다(11-29 50명 점검 E37)
     : kind === 'app'
       ? '로그인 한 번이면 과제, 공지, 강의자료와 eTL 캘린더까지'
       : kind === 'pc'
