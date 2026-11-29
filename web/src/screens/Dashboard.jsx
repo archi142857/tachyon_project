@@ -1890,7 +1890,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             <Icon name="menu" />
           </button>
         </header>
-        {(page === 'today' || page === 'tasks' || page === 'cal') && (
+        {/* 폰 할 일 쪽은 이 줄에 '+ 할 일' 하나뿐이라 한 줄(약 50 px)을 차지했다(3차 점검 T35) → 할 일 칸 머리로 옮겼다 */}
+        {(page === 'today' || page === 'cal') && (
           <section className="subbar only-narrow" aria-label="보기 고르기" inert={popupHere}>
             <span className="date num">{page === 'today' ? dateText : ''}</span>
             <span className="grow" />
@@ -2026,7 +2027,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             ))}
           {page === 'tasks' && (
             <div className="tasks-grid">
-              <TaskList tasks={openTasks} loading={!got.rank} failed={got.rank === null} onRetry={() => reloadRef.current()} now={now} plan={plan} subjects={subjects} onDone={doneTask} onEdit={(task) => setSheet({ act: task })} onLater={laterTask} onDoneList={() => setSheet('done')} />
+              <TaskList tasks={openTasks} loading={!got.rank} failed={got.rank === null} onRetry={() => reloadRef.current()} now={now} plan={plan} subjects={subjects} onDone={doneTask} onEdit={(task) => setSheet({ act: task })} onLater={laterTask} onDoneList={() => setSheet('done')} onAdd={() => newTaskOn(null)} />
             </div>
           )}
           {page === 'memo' && <div className="memo-page">{memoCardOf()}</div>}

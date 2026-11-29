@@ -329,3 +329,16 @@ html .month-grid .mdn { white-space: nowrap; } /* 달의 첫날 '12.1'이 두 �
 }
 /* 입자 테마 브리핑 · 메뉴 창의 줄 상자가 틈 없이 맞붙었다(T49) */
 html[data-theme^='입자'] dialog .menu-list:not(.drawer-body > .menu-list) { display: grid; gap: 6px; }
+/* 폰 할 일 칸 머리의 '+ 할 일'(T35): 좁은 폰은 '+'만, 머리 줄이 화면을 넘지 않게 묶는 법 단추도 조금 좁게 */
+.tasks-head .tasks-add { flex: none; min-width: 44px; justify-content: center; padding-inline: 10px; font-weight: 700; }
+@media (max-width: 420px) {
+  .tasks-head .tasks-add-t { display: none; }
+  .task-list .tasks-head { gap: 6px; }
+  .task-list .tasks-head .segmented button { padding-inline: 10px; }
+}
+.task-list .tasks-head .card-title { flex: none; white-space: nowrap; } /* '할 / 일'로 꺾였다 */
+@media (max-width: 380px) {
+  .task-list .tasks-head { gap: 4px; }
+  .task-list .tasks-head .segmented button { padding-inline: 8px; }
+  .task-list .tasks-head .btn-text { padding-inline: 6px; }
+}

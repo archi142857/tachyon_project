@@ -56,7 +56,7 @@ const OLD = 7 * 24 * 60 * 60 * 1000; // 이보다 오래 지난 일은 접어 �
 
 // plan = 오늘부터 며칠의 밀도(서버 계획 fromServerPlan, 없으면 planDensity), subjects = 시간표 수업 이름들
 // failed = 처음 받기를 못 함 → 빈 목록 글 대신 한 줄 + [다시 시도](onRetry, 메모 칸과 같게)
-export default function TaskList({ tasks, now, plan, subjects = [], onDone, onEdit, onLater, onDoneList, loading = false, failed = false, onRetry }) {
+export default function TaskList({ tasks, now, plan, subjects = [], onDone, onEdit, onLater, onDoneList, onAdd, loading = false, failed = false, onRetry }) {
   const [by, setBy] = useState('due');
   const groups =
     by === 'subject' ? bySubject(tasks, subjects) : GROUPS.map(([key, label]) => [key, label, tasks.filter((t) => groupOf(t, now) === key)]).filter(([, , list]) => list.length);
@@ -84,6 +84,11 @@ export default function TaskList({ tasks, now, plan, subjects = [], onDone, onEd
           <button type="button" className="btn-text quiet" onClick={onDoneList}>
             끝낸 일
           </button>
+          {onAdd && (
+            <button type="button" className="chip-btn tasks-add only-narrow" aria-label="할 일 넣기" title="할 일 넣기" onClick={onAdd}>
+              +<span className="tasks-add-t"> 할 일</span>
+            </button>
+          )}
         </div>
         {today && todayMin > 0 && (
           <p className="share-line num">
