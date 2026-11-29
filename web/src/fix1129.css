@@ -362,3 +362,7 @@ html dialog.sheet.nudge { animation: sheet-nudge 0.24s ease-in-out 2; }
 .search-row { grid-template-columns: 9em minmax(0, 1fr); }
 /* E21 eTL에서 온 할 일의 막힌 칸이 쓸 수 있는 칸처럼 보였다 → 점선 테 · 흐린 글 */
 html .input:disabled { border-style: dashed; color: var(--text3); -webkit-text-fill-color: var(--text3); cursor: not-allowed; opacity: 1; }
+/* T76 되돌릴 수 없는 '모두 삭제'를 '메모 정리'와 떨어뜨리고 흐리게(누르면 TwoStep이 빨강) */
+.memo-card .tasks-head > .btn-text.quiet.nowrap:not(.danger) { margin-left: 12px; color: var(--text3); }
+/* T83 왼쪽 메뉴 단추의 초점 테가 화면 끝에서 잘렸다 */
+.side-nav button:focus-visible { outline-offset: -2px; }

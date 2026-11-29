@@ -32,7 +32,7 @@ html[data-theme='입자 낮'], [data-theme='입자 낮'] {
   --accent: #5f49dc; --accent-press: #4c38c2; --accent-text: #5540d0; --on-accent: #ffffff; --focus: #5f49dc;
   --warn: #8a4300; --warn-bg: #fbe6cf; --danger: #b3123c;
   --stamp: #b3123c; --highlight: #f5dc7a; --postit: #fdf1bf; --postit-text2: #574d2a; --postit-unknown: #6a5f33;
-  --now: #d42a3c; --dot-off: #b9b3c4; --today-wash: #f7f2ff;
+  --now: #c8243a; /* 작은 글자에서 4.5 : 1 넘게(11-29 T88, 전 #d42a3c 4.36) */ --dot-off: #b9b3c4; --today-wash: #f7f2ff;
   --ev-class: #d9d2fb; --ev-ics: #bfe9df; --ev-memo: #f8cfd6;
   --snack-bg: #1d1b22; --snack-text: #fcf9f3; --snack-action: #c3b9ff;
   --scrim: #1d1b2266; --shadow: 0 8px 24px #1d1b2224;

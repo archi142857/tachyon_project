@@ -1834,7 +1834,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             <Logo height={24} />
           </h1>
           {example && <span className="tag only-narrow">예시 자료</span>}
-          <span className="date only-wide num">{dateText}</span>
+          <span className="date only-wide num">{page === 'cal' ? '' : dateText}</span>{/* 달력 쪽은 카드 제목이 기간을 말한다(11-29 50명 점검 T39: 넘겨도 머리만 오늘로 남았다) */}
           <span className="only-wide">{controls}</span>
           <span className="grow" />
           {/* 11-27 간소화: '배치 바꾸기'는 자주 누르지 않아 메뉴 '화면' 서랍으로 옮겼다. 바꾸는 동안의 도구(배치 · 기본 배치로 · 완료)만 여기 */}
@@ -2147,6 +2147,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             setSnack({ text: `‘${sheet.act.title}’ 오늘 목록에 다시 넣었어요` });
           }}
           onEdit={() => setSheet({ task: sheet.act })}
+          onLater={() => (setSheet(null), laterTask(sheet.act))}
           onDone={() => {
             const task = sheet.act;
             setSheet(null);

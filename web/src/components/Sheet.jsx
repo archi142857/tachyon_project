@@ -8,8 +8,15 @@ export default function Sheet({ title, onClose, onEnter, front = false, classNam
   // 바깥(바탕) 누르기로 닫기는 누름이 바깥에서 시작했을 때만(칸 안에서 끌어 고르다 바깥에서 뗀 것은 빼고),
   // 두 번 누름의 둘째(detail 2: 일정을 두 번 눌러 창이 막 열림)도 빼고
   const downOut = useRef(false);
-  // 칸을 고쳤으면 바깥 누르기로는 닫지 않고 창을 살짝 흔든다(11-29 50명 점검 E17: 고치던 일정 창이 바깥을 스치자 사라졌다). 닫기 · Esc는 그대로, 찾기 칸은 고친 것으로 치지 않는다
+  // 칸을 고쳤으면 바깥 누르기로는 닫지 않고 창을 살짝 흔든다(11-29 50명 점검 E17: 고치던 일정 창이 바깥을 스치자 사라졌다). '닫기'는 그대로, Esc는 두 번, 찾기 칸은 고친 것으로 치지 않는다
   const dirty = useRef(false);
+  const warned = useRef(false); // 고친 창에서 Esc: 첫 번은 흔들기만, 한 번 더 누르면 닫는다(11-29 T24: '+ 일정'에 적던 제목이 Esc 한 번에 사라졌다)
+  const nudge = () => {
+    const d = ref.current;
+    d.classList.remove('nudge');
+    void d.offsetWidth; // 흔들기를 처음부터 다시
+    d.classList.add('nudge');
+  };
   const [lifted, onFocus] = useLift(); // 폰: 글자판 뜨는 칸에 초점이 가면 위로(날짜 · 시각 칸은 그대로, lift.js)
 
   // layout effect: 닫을 때 close()가 dialog를 문서에서 떼기 전에 돈다 — 그래야 브라우저가 초점을 연 단추로 돌려준다
@@ -28,6 +35,7 @@ export default function Sheet({ title, onClose, onEnter, front = false, classNam
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
+        if (dirty.current && !warned.current) return (warned.current = true), nudge();
         onClose();
       }}
       onPointerDown={(e) => (downOut.current = e.target === ref.current)}
@@ -35,10 +43,7 @@ export default function Sheet({ title, onClose, onEnter, front = false, classNam
       onClick={(e) => {
         if (!downOut.current || e.target !== ref.current || e.detail >= 2) return;
         if (!dirty.current) return onClose();
-        const d = ref.current;
-        d.classList.remove('nudge');
-        void d.offsetWidth; // 흔들기를 처음부터 다시
-        d.classList.add('nudge');
+        nudge();
       }}
       onKeyDown={(e) => onEnter && e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !e.nativeEvent.isComposing && (e.preventDefault(), onEnter())}
     >

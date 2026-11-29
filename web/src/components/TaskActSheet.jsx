@@ -4,17 +4,19 @@ import { useState } from 'react';
 import { fromFeed } from '../api.js';
 import { hm } from '../slots.js';
 import { minutesLabel } from '../tasks.js';
-import { dateInput, deadlineLabel, minuteOfDay } from '../time.js';
+import { dateInput, deadlineLabel, dueAt, minuteOfDay } from '../time.js';
 import { isPinned, snoozeCount, snoozedPast } from '../taskLocal.js';
 import Sheet from './Sheet.jsx';
 
-export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose, onPlace, onFocus, onPin, onUnpin, onSnooze, onUnsnooze, onEdit, onDone }) {
+export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose, onPlace, onFocus, onPin, onUnpin, onSnooze, onUnsnooze, onEdit, onLater, onDone }) {
   const snoozed = snoozeCount(task.id);
   const pinned = isPinned(task.id);
   const later = snoozedPast(task.id, dateInput(now));
   // 추천 자리는 창을 연 때 오늘 화면이 셈한 것 — 그 시각이 지나거나 날이 바뀌면 보이지 않는다
   const [day] = useState(() => dateInput(now));
   const fresh = slot && dateInput(now) === day && slot[0] >= minuteOfDay(now);
+  // 마감이 지난 일은 목록 줄처럼 '마감 내일로'도(11-29 50명 점검 T32: 창의 '내일 하기'는 마감을 그대로 둬 '마감 지남'이 남았다)
+  const late = task.due && !task.done && !fromFeed(task) && dueAt(task.due) < new Date(now);
   return (
     <Sheet title={task.title} onClose={onClose} front>
       <p className="hint num">
@@ -52,6 +54,11 @@ export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose
         <button type="button" className="btn-text" onClick={later ? onUnsnooze : onSnooze}>
           {later ? '미룸 풀기' : '내일 하기'}
         </button>
+        {late && onLater && (
+          <button type="button" className="btn-text" onClick={onLater}>
+            마감 내일로
+          </button>
+        )}
         <button type="button" className="btn-text" onClick={onEdit}>
           고치기
         </button>
