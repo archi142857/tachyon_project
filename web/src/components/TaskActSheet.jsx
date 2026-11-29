@@ -26,7 +26,7 @@ export default function TaskActSheet({ task, slot, fixed, now, focusMin, onClose
       </p>
       {fixed && (
         <p className="act-slot fixed num">
-          예정 {hm(fixed.from)}–{hm(fixed.to)} · 달력에 넣었어요
+          예정 {hm(fixed.from)}–{hm(fixed.to)}{fixed.eventId ? ' · 달력에 넣었어요' : ''}
         </p>
       )}
       {!fixed && fresh && (

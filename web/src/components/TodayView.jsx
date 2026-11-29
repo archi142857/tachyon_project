@@ -82,14 +82,16 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
   // 정한 것·다른 날 하기로 한 것은 자리를 잡지 않고(정한 시간은 다른 할 일이 피한다), 오늘 하기로 한 때가 있으면 그때에서 먼저.
   // 마감 뒤에 끝나는 자리는 잡지 않는다(dueMin — 버린 자리를 다음 할 일이 쓸 수 있게 daySlots가 거른다)
   const slots = daySlots(tasks.map((t) => (fixed[t.id] || later(t) ? { ...t, minutes: 0 } : { ...t, window: windowOf(t), dueMin: dueBy(t) })), [...busy, ...Object.values(fixed)], nowMin);
-  const placed = tasks.map((task, i) => ({ task, slot: slots[i], key: `t${task.id}` })).filter((p) => p.slot);
+  // 팝업에서 '이 시간에 하기'로 정한 할 일은 그 자리에 그린다(달력 일정으로 넣은 것은 일정으로 이미 보인다, 11-29 50명 점검 E11: 고리 · 시간표에 없었다)
+  const mine = (t) => !t.done && fixed[t.id] && !fixed[t.id].eventId;
+  const placed = tasks.map((task, i) => ({ task, slot: mine(task) ? [fixed[task.id].from, fixed[task.id].to] : slots[i], key: `t${task.id}` })).filter((p) => p.slot);
   // 브리핑 '먼저 할 것'도 같은 추천 시간을 쓴다(11-29 50명 점검: 브리핑에서 연 할 일엔 '추천 … 어때요?'가 없었다)
   if (slotsRef) slotsRef.current = Object.fromEntries(placed.filter((p) => !fixed[p.task.id] && !later(p.task)).map((p) => [p.task.id, p.slot]));
 
   // 고를 수 있는 것 모두: 일정 + 넣어 본 자리
   const items = [
     ...busy.map(({ ev, from, to }) => ({ key: `e${ev.id}`, from, to, kind: kindOf(ev), title: ev.title, sub: ev.place, edit: () => onEvent(ev) })),
-    ...placed.map(({ task, slot, key }) => ({ key, from: slot[0], to: slot[1], kind: 'slot', title: task.title, sub: `추천 시간 · 마감 ${deadlineShort(task.due, now)}`, edit: () => onTask(task, slot) })),
+    ...placed.map(({ task, slot, key }) => ({ key, from: slot[0], to: slot[1], kind: 'slot', title: task.title, sub: `${fixed[task.id] ? '정한' : '추천'} 시간 · 마감 ${deadlineShort(task.due, now)}`, edit: () => onTask(task, slot) })),
   ];
   const picked = items.find((x) => x.key === sel);
   const firstAsk = tasks.findIndex((t, i) => slots[i] && !fixed[t.id] && !later(t));
