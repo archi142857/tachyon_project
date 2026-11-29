@@ -513,6 +513,8 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
             </li>
           ))}
         </ul>
+        {/* 혼자뿐인 그룹은 다음 할 일을 알려 준다(11-29 50명 점검 E31: 만든 뒤 무엇을 할지 몰랐다) */}
+        {g.members.length === 1 && link === null && <p className="hint">‘멤버 초대’로 링크를 만들어 보내면 받은 사람이 열어 이 그룹에 들어와요</p>}
         <div className="t-actions">
           <button type="button" className="btn-line" disabled={busy || link !== null} onClick={() => run(() => api.inviteToGroup(id), setLink)}>
             멤버 초대
