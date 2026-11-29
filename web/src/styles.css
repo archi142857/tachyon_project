@@ -446,6 +446,6 @@ select.input { padding-right: 36px; }
 .ai-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .ai-btns .btn-line { height: 40px; padding: 0 14px; font-size: 15px; }
 /* 다섯 테마는 위 고정 모서리(4px · 8px) 대신 테마의 모서리 토큰을 따른다(바우하우스는 그대로, polish1121.css와 같은 꼴) */
-html[data-theme] :is(.ev .late-pill, .etl-tag) { border-radius: var(--r-chip); }
-html[data-theme] :is(.day-map canvas, .warn-box, .one-touch) { border-radius: var(--r-postit); }
-html[data-theme] .seg button { border-radius: var(--r-btn); }
+html :is(.ev .late-pill, .etl-tag) { border-radius: var(--r-chip); }
+html :is(.day-map canvas, .warn-box, .one-touch) { border-radius: var(--r-postit); }
+html .seg button { border-radius: var(--r-btn); }

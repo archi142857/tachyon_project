@@ -13,7 +13,7 @@
 .act-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .act-interest .act-chips { flex-wrap: wrap; overflow: visible; }
 .act-chips::-webkit-scrollbar { display: none; }
-.act-chip { flex: none; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-chip); background: var(--card); color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.act-chip { flex: none; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-btn); background: var(--card); color: var(--text2); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .act-chip[aria-pressed='true'] { border-color: var(--text); color: var(--text); font-weight: 600; background: var(--fill); }
 
 .act-list { display: grid; gap: 10px; }

@@ -90,7 +90,7 @@ html[data-theme] .cal.wk .cal-grid .ev .ev-m { font-size: 12px; line-height: 15p
 }
 /* 키보드 초점 테는 바탕 규칙(styles.css :focus-visible, 테마마다 --focus)대로: 여기서 덮으면 일부러 둔 예외(메모 칸 · 칸 나눔 손잡이 · 안쪽 테)까지 이겼다 */
 /* 달력 칩 · 날짜 칸 모서리는 테마의 --r-chip(themes.css · nine.css)을 따른다 */
-html[data-theme] .cal.wk :is(.cal-top .chip, .cal-days .cal-day), html[data-theme] :is(.today-allday .chip, .conn-line, .cal-days-input, .layout-pick button) { border-radius: var(--r-chip); }
+html .cal.wk :is(.cal-top .chip, .cal-days .cal-day), html :is(.today-allday .chip, .conn-line, .cal-days-input, .layout-pick button) { border-radius: var(--r-chip); }
 /* 연결 상태 줄 · 메뉴 꼬리표(새 부품): 어두운 테마에서 면이 떠 보이지 않게 테만 */
 html[data-theme] .conn-line { background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
 html[data-theme] .conn-line.bad { background: color-mix(in srgb, var(--danger) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent); color: var(--text); }
