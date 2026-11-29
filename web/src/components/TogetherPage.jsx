@@ -169,7 +169,9 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
   // 친구와 둘이 시간 맞추기(11-28 사람 "같이 탭에서 일대일로도 웬투밋 가능하게(카톡처럼)"): 둘만 있는 그룹 '나 · 친구'를 처음 한 번 만들고
   // (서버는 그룹 단위로 모임 시간표를 연다 — 새 표 없이) 바로 모임 시간표를 연다. 11-28 첫사용자 시험 2: 그룹 화면 + 칸 7개 만들기 창을 거치느라
   // '시간 맞추기'가 무엇을 하는지 몰랐다 → 아직 안 끝난 둘의 시간표가 있으면 그것, 없으면 오늘부터 7일 · 9–22시 · 1시간으로 만들어 바로 칠하게
+  const [pairing, setPairing] = useState(null); // 시간표를 여는 중인 친구 id — 그 단추에 '여는 중'(11-29 50명 점검 E66: 표시가 없어 여러 번 눌렀다)
   const meetWith = (f) => {
+    setPairing(f.id);
     once(async () => {
       const me = await api.getMe().catch(() => null);
       const name = `${me?.name || '나'} · ${f.name}`.slice(0, 40);
@@ -185,7 +187,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
       const res = await api.createMeet(gid, { title: `${f.name}님과 약속`, from: dateInput(day), to: dateInput(addDays(day, 6)), dayStart: '09:00', dayEnd: '22:00', slot: 30, length: 60 });
       load();
       return { gid, meetId: res.meet.id };
-    }, ({ gid, meetId }) => setView({ kind: 'meet', id: meetId, groupId: gid, home: true })); // 뒤로 = 친구 목록(둘 그룹 화면은 거치지 않는다)
+    }, ({ gid, meetId }) => setView({ kind: 'meet', id: meetId, groupId: gid, home: true })).finally(() => setPairing(null)); // 뒤로 = 친구 목록(둘 그룹 화면은 거치지 않는다)
   };
   // 한 번만 갈 요청(만들기 · 초대 · 넣기 · 이름 바꾸기): 응답 전에 또 누르면 무시. 칠하기는 막지 않게 run 그대로 쓴다
   const once = async (job, done) => {
@@ -305,7 +307,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
             <li key={f.id}>
               <span className="t-name">{f.name}</span>
               <button type="button" className="btn-line t-pair" disabled={busy} aria-label={`${f.name}님과 둘이 시간 맞추기`} onClick={() => meetWith(f)}>
-                시간 맞추기
+                {pairing === f.id ? '여는 중' : '시간 맞추기'}
               </button>
               <TwoStep label="끊기" sure="한 번 더 누르면 끊어요" name={f.name} className="btn-text quiet" onGo={() => unfriend(f.id)} />
             </li>

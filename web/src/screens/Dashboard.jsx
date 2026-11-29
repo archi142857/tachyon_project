@@ -1355,6 +1355,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     swapEvent(id, event);
     setSheet(null);
     loadEvents();
+    if (event) setSnack({ text: `‘${event.title}’ ${shortDate(event.start)} ${isAllDay(event) ? '하루 종일' : hhmm(event.start)}로 고쳤어요` }); // 어디로 갔는지까지(E23)
   }
 
   // 달력 빈 칸 → 일정 넣기 창 → 저장(11-14). 메모를 거치지 않는다
@@ -1443,9 +1444,10 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const newTaskOn = (day) => setSheet({ newTask: { id: null, title: '', due: day ? `${dateInput(new Date(day))}T23:59:00+09:00` : null, minutes: null, ready: 1, remind: null, source: 'memo' } });
 
   async function saveTask(id, fields) {
-    await api.updateTask(id, fields);
+    const { task } = (await api.updateTask(id, fields)) ?? {};
     setSheet(null);
     loadRank();
+    setSnack({ text: `‘${task?.title ?? fields.title ?? '할 일'}’ 고쳤어요` }); // 저장됐는지 말해 준다(11-29 50명 점검 E23)
   }
 
   /* 지우기(메모·시간표에서 온 것만). 직접 넣은 것은 지운 뒤 [되돌리기]로 같은 내용을 다시 넣는다(11-21 — 그래서 지울 때 두 번 묻지 않는다) */
