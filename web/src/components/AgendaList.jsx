@@ -13,6 +13,7 @@ const dateText = (day) => {
   const p = kst(day);
   return `${p.m}월 ${p.d}일(${WEEKDAYS[p.wd]})`;
 };
+let kept = null; // { from, top } 목록을 마지막으로 굴린 자리(이 탭에서만)
 const weekend = (day) => (holidayOf(dateInput(day)) ? ' sun' : ['', '', '', '', '', ' sat', ' sun'][kst(day).wd]); // 공휴일도 일요일처럼 빨강
 
 // 종강까지(서버 3_memo_popup.js semesterEnd와 같은 규칙: 2학기 12월 14일 — 2026-2 서울대 학사일정 11-28 확인, 1학기 6월 15일)
@@ -58,7 +59,7 @@ export default function AgendaList({ from, n, events, tasks, now, onEvent, onTas
       const dl = dues.filter((x) => x.at >= d0 && x.at < d1);
       const ev = evs.filter((x) => x.s < d1 && x.end > d0);
       const today = sameDay(day, now);
-      if (!dl.length && !ev.length && !today) {
+      if (!dl.length && !ev.length && !today && !holidayOf(dateInput(day))) {
         empty.push(day);
         continue;
       }
@@ -75,12 +76,18 @@ export default function AgendaList({ from, n, events, tasks, now, onEvent, onTas
     const el = todayRef.current;
     if (sc && el) sc.scrollTop = el.offsetTop;
   };
-  useLayoutEffect(toToday, [from]);
+  // 하루 · 월 보기에 갔다 오면 보던 자리 그대로(11-29 3차 점검: 12월 7일까지 내렸다가 돌아오면 오늘로 튀었다). 새로 고침 · 기간이 바뀌면 오늘
+  useLayoutEffect(() => {
+    const sc = scRef.current;
+    if (sc && kept?.from === from) sc.scrollTop = kept.top;
+    else toToday();
+  }, [from]);
   // 오늘이 화면 밖으로 멀어지면 머리에 [오늘](11-28 달력 비교 9: 1,000 px 굴린 뒤 돌아올 단추가 없었다)
   const [away, setAway] = useState(false);
   const onScroll = () => {
     const sc = scRef.current;
     const el = todayRef.current;
+    if (sc) kept = { from, top: sc.scrollTop };
     setAway(!!(sc && el) && Math.abs(sc.scrollTop - el.offsetTop) > sc.clientHeight / 2);
   };
 
@@ -123,8 +130,11 @@ export default function AgendaList({ from, n, events, tasks, now, onEvent, onTas
           }
           const { day, d0, d1, dl, ev, today } = b;
           const past = d1 <= nowMs;
-          // 오늘은 지금 자리에 선: 종일 · 이어진 것 다음, 아직 시작 안 한 첫 일정 앞
-          const nowAt = today ? ev.findIndex((x) => x.s > nowMs && x.s >= d0 && !isAllDay(x.e)) : -1;
+          // 마감과 일정을 한 줄로 시각 순서(11-29 3차 점검: 18:00 마감이 늘 맨 위라 시각 순서가 뒤섞였다).
+          // 종일 · 앞날에서 이어진 일정, 날짜만 있는 마감(23:59)이 맨 위, 시각 있는 마감은 그 시각 자리
+          const items = [...ev.map((x) => ({ x, key: x.s < d0 || isAllDay(x.e) ? -2 : x.s })), ...dl.map((d) => ({ d, key: hhmm(d.at) === '23:59' ? -1 : d.at }))].sort((p, q) => p.key - q.key);
+          // 오늘은 지금 자리에 선: 맨 위 줄 다음, 아직 오지 않은 첫 시각 앞
+          const nowAt = today ? items.findIndex((it) => it.key > nowMs) : -1;
           const nowLine = (
             <div key="now" className="ag-now" role="img" aria-label={`지금 ${hhmm(now)}`}>
               <span className="num">{hhmm(now)}</span>
@@ -141,54 +151,58 @@ export default function AgendaList({ from, n, events, tasks, now, onEvent, onTas
                   {holidayOf(dateInput(day)) && <span className="ag-hol">{holidayOf(dateInput(day))}</span>}
                 </button>
               </h3>
-              {dl.map(({ t, at }) => {
-                const dd = dDay(at, now);
-                const tm = hhmm(at);
-                return (
-                  <button key={`t${t.id}`} type="button" className={`ag-row deadline${dd ? ` ${dd.level}` : ' over'}`} onClick={() => onTask(t)}>
-                    <span className="ag-time num">
-                      <b>마감</b>
-                      {tm !== '23:59' && <small>{tm}</small>}
-                    </span>
-                    <span className="ag-bar" aria-hidden="true" />
-                    <span className="ag-main">
-                      <span className="ag-title">{t.title}</span>
-                    </span>
-                    <span className="dd num">{dd ? dd.text : '지남'}</span>
-                  </button>
-                );
-              })}
-              {ev.map((x, i) => {
-                const tm = timeOf(x.e, d0, d1);
-                // 그날 시작한 일정은 밤을 넘어도 전체 길이(앞날에서 이어진 줄은 그날 몫만)
-                const min = Math.round(((x.s >= d0 ? x.end : Math.min(x.end, d1)) - Math.max(x.s, d0)) / 60000);
-                const row = (
-                  <button
-                    key={`e${x.e.id}`}
-                    type="button"
-                    className={`ag-row cat-${categoryOf(x.e)}${x.end <= nowMs ? ' past' : ''}${x.e.important ? ' important' : ''}`}
-                    style={{ '--c': tint(x.e.title) }}
-                    onClick={() => onEvent(x.e)}
-                  >
-                    <span className="ag-time num">
-                      <b>{tm.main}</b>
-                      {tm.sub && <small>{tm.sub}</small>}
-                    </span>
-                    <span className="ag-bar" aria-hidden="true" />
-                    <span className="ag-main">
-                      <span className="ag-title">{x.e.title}</span>
-                      {x.e.place && <span className="ag-sub">{x.e.place}</span>}
-                    </span>
-                    {tm.main !== '종일' && min > 0 && <span className="ag-len num">{hoursText(min)}</span>}
-                    {x.e.important ? <span className="sr-only">, 중요</span> : null}
-                  </button>
-                );
+              {items.map((it, i) => {
+                const row = it.d ? deadlineRow(it.d) : eventRow(it.x);
                 return i === nowAt ? [nowLine, row] : row;
               })}
               {today && nowAt < 0 && nowLine}
-              {today && !dl.length && !ev.length && <p className="ag-none">오늘은 일정이 없어요</p>}
+              {!dl.length && !ev.length && <p className="ag-none">{today ? '오늘은 일정이 없어요' : '일정 없음'}</p>}
             </section>
           );
+          function deadlineRow({ t, at }) {
+            const dd = dDay(at, now);
+            const tm = hhmm(at);
+            return (
+              <button key={`t${t.id}`} type="button" className={`ag-row deadline${dd ? ` ${dd.level}` : ' over'}`} onClick={() => onTask(t)}>
+                <span className="ag-time num">
+                  <b>마감</b>
+                  {tm !== '23:59' && <small>{tm}</small>}
+                </span>
+                <span className="ag-bar" aria-hidden="true" />
+                <span className="ag-main">
+                  <span className="ag-title">{t.title}</span>
+                </span>
+                <span className="dd num">{dd ? dd.text : '지남'}</span>
+              </button>
+            );
+          }
+          function eventRow(x) {
+            const tm = timeOf(x.e, d0, d1);
+            // 그날 시작한 일정은 밤을 넘어도 전체 길이(앞날에서 이어진 줄은 그날 몫만)
+            const min = Math.round(((x.s >= d0 ? x.end : Math.min(x.end, d1)) - Math.max(x.s, d0)) / 60000);
+            const row = (
+              <button
+                key={`e${x.e.id}`}
+                type="button"
+                className={`ag-row cat-${categoryOf(x.e)}${x.end <= nowMs ? ' past' : ''}${x.e.important ? ' important' : ''}`}
+                style={{ '--c': tint(x.e.title) }}
+                onClick={() => onEvent(x.e)}
+              >
+                <span className="ag-time num">
+                  <b>{tm.main}</b>
+                  {tm.sub && <small>{tm.sub}</small>}
+                </span>
+                <span className="ag-bar" aria-hidden="true" />
+                <span className="ag-main">
+                  <span className="ag-title">{x.e.title}</span>
+                  {x.e.place && <span className="ag-sub">{x.e.place}</span>}
+                </span>
+                {tm.main !== '종일' && min > 0 && <span className="ag-len num">{hoursText(min)}</span>}
+                {x.e.important ? <span className="sr-only">, 중요</span> : null}
+              </button>
+            );
+            return row;
+          }
         })}
         <p className="ag-foot">
           {dateText(last)}까지 보여요

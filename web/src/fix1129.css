@@ -183,7 +183,7 @@ button.best:hover { background: var(--fill); }
 /* 월 보기: 내 일정의 종일 · 여러 날 막대는 진한 면 그대로(흰 글자에 옅은 바탕이라 안 읽혔다) */
 html:not([data-theme^='입자']) .month-grid .mline.allday.cat-mine { background: var(--ink-fill); color: var(--on-ink); }
 /* 겹친 일정끼리 경계: 바탕색 테를 둘러 한 덩어리로 안 보이게 */
-html .cal.wk .cal-grid .ev.stack:not(.selected) { outline: 2px solid var(--card); outline-offset: 0; }
+html .cal.wk .cal-grid .ev.stack:not(.selected):not(:focus-visible) { outline: 2px solid var(--card); outline-offset: 0; }
 /* 폰 7일에서 셋 이상 겹치면(칸 60 px 아래) 셋째 줄부터 숨기고 앞 둘만 반씩 — 셋으로 나누면 글자 없는 12 px 막대였다.
    숨은 일정이 있는 칸은 오른쪽 위 '+'로 알린다(날 머리를 누르면 하루 보기) */
 @container calcol (max-width: 60px) {
@@ -201,7 +201,7 @@ html .cal.wk .cal-grid .ev.stack.front > :is(.ev-t, .ev-m) { max-width: calc(100
 /* 오늘 타임라인 일정: 제목은 표시(■) 옆에서 칸 높이만큼 줄을 접고 말줄임. 이어 붙은 칸끼리 바탕색 선으로 가른다 */
 .cal-grid.one .ev > .ev-tt { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .cal-grid.one .ev.short > .ev-tt { display: inline; } /* 짧은 칸은 한 줄(actions1113: block · 말줄임) 그대로 */
-.cal-grid.one .ev:not(.sel) { outline: 1px solid var(--card); }
+.cal-grid.one .ev:not(.sel):not(:focus-visible) { outline: 1px solid var(--card); }
 /* 하루 고리(바우하우스 등): '잠'과 '빈 시간'이 같은 색으로 보였다 → 잠 띠를 진하게, 범례 견본도 같은 세기. 흐린 앞부분은 '지난 시간'으로 범례에 */
 .ring-wrap:not(.nine) .ring .sleep-band { opacity: 0.75; }
 .key-face.sleep { opacity: 0.75; }
@@ -223,3 +223,18 @@ a.search-row { color: inherit; text-decoration: none; }
 /* '고리 크게' 배치(PC 400 px 넘는 고리)에서 가운데 글이 20 · 12 px에 머물러 비어 보였다 → 고리 크기를 따라 커지게(작은 고리는 그대로) */
 .ring-wrap:not(.nine) .ring-mid .mid-title.next { font-size: clamp(15px, 7cqw, 28px); }
 .ring-wrap:not(.nine) .ring-mid .mid-sub { font-size: clamp(11px, 4cqw, 15px); }
+
+/* ⑧ 3차 시험자(C) 고침 */
+/* 폰 오늘 머리 줄: '오늘 할 일'로 이름이 길어진 뒤 오선지(22 px 날짜)에서 고르기 끝이 화면 밖으로 10 px 나갔다 */
+@media (max-width: 899.98px) { html[data-theme='오선지'] .subbar .date { font-size: 18px; } }
+@media (max-width: 420px) { .subbar .only-narrow .segmented button { padding-inline: 8px; } }
+.cal-grid.one .ev:focus-visible { outline-offset: -2px; z-index: 2; }
+/* 할 일 바로 다루기 창: 네 단추가 3 + 1로 꺾여 '끝내기'만 둘째 줄에 혼자 남았다 → 좁으면 2 × 2 */
+@media (max-width: 599.98px) { .act-row { display: grid; grid-template-columns: 1fr 1fr; } }
+/* 마감 줄이 보이는 칸 아래에 있어 이름표가 아래 끝에 붙은 동안(.stuck, WeekCalendar가 굴릴 때 붙임): 이름 없이 작은 '▾ D-1'
+   (11-29 3차 점검: 붙은 이름표가 그 시각 일정 제목을 덮었다. 이름은 title · 읽어 주기에 남는다) */
+.cal-grid .col > .dl:not(.stuck) > .dl-tag .dd.calm { display: none; }
+.cal-grid .col > .dl.stuck > .dl-tag { height: 18px; padding: 0 6px; gap: 2px; font-size: 11px; line-height: 18px; opacity: 0.92; }
+.cal-grid .col > .dl.stuck > .dl-tag::before { content: '▾'; content: '▾' / ''; }
+.cal-grid .col > .dl.stuck > .dl-tag :is(.dl-t, b) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cal-grid .col > .dl.stuck > .dl-tag .dd { display: inline; padding: 0 3px; line-height: 14px; }

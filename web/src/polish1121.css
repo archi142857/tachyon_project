@@ -152,8 +152,9 @@ html[data-theme='뉴모피즘'] .mcell.today { box-shadow: var(--in); }
 html[data-theme='뉴모피즘'] .ring-card .key-loose { background: #a8452a; } /* 범례 · 정리 단추의 점 = 고리 바깥 점 색(art.css --loose) */
 
 /* ②-다 오선지: 종이 위로 오선 띠와 음표가 비스듬히 지나간다(11-13 바탕 그림을 되살림). 달력은 먹 마디줄 · 수업 = 먹 음표 · 내 일정 = 흰 음표 */
-/* 띠는 글 뒤가 아니라 맨 위에 옅게 얹는다: 칸이 불투명한 종이라 뒤에 두면 좁은 틈에서만 보인다. 검은 띠 10% = 종이가 살짝 어두워질 뿐이라 글 대비는 그대로 */
-html[data-theme='오선지'] .theme-backdrop { display: block; z-index: 90; opacity: 0.1; }
+/* 띠는 글 뒤에 둔다(11-29 50명 점검 셋: 맨 위에 얹은 흰 오선 · 음표가 할 일 · 일정 · 활동 글을 긋고 지나가 화면이 깨진 것처럼 보였다).
+   칸이 불투명한 종이라 띠는 왼쪽 메뉴 · 머리 줄 · 칸 사이 틈에서 보인다 */
+html[data-theme='오선지'] .theme-backdrop { display: block; z-index: -1; opacity: 0.14; }
 html[data-theme='오선지'] .cal.wk .cal-grid .hline { border-top-color: rgb(28 24 19 / 0.16); }
 html[data-theme='오선지'] .cal.wk .cal-grid > .col { border-left-color: rgb(28 24 19 / 0.6); } /* 마디줄 */
 html[data-theme='오선지'] .cal.wk .cal-grid > .hours span, html[data-theme='오선지'] .cal.wk .cal-days .wd { font-family: var(--font-head); }

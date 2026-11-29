@@ -308,6 +308,29 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
     return () => ro.disconnect();
   }, []);
 
+  // 마감 줄이 보이는 칸 아래에 있으면(이름표가 아래 끝에 붙음) .dl에 stuck → 이름표를 작은 '▾ D-1'로(fix1129.css)
+  // (11-29 3차 점검 셋: 아래 끝에 붙은 이름표가 그 시각 일정 제목을 덮었다). 굴릴 때마다 다시 그리지 않게 클래스만 바꾼다
+  useEffect(() => {
+    const sc = scRef.current;
+    const g = gridRef.current;
+    if (!sc || !g) return undefined;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const vis = sc.getBoundingClientRect().bottom - g.getBoundingClientRect().top;
+      for (const d of g.querySelectorAll(':scope > .col > .dl')) d.classList.toggle('stuck', d.offsetHeight > vis + 1);
+    };
+    const later = () => raf || (raf = requestAnimationFrame(update));
+    update();
+    sc.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+    return () => {
+      sc.removeEventListener('scroll', later);
+      window.removeEventListener('resize', later);
+      cancelAnimationFrame(raf);
+    };
+  });
+
   const hPx = hour || 40; // 지금 한 시간 높이(px). 재기 전 첫 그림에만 어림 40
   // 날마다 그날에 걸친 시간 일정과 겹침 자리(밤을 넘거나 여러 날 걸친 일정은 걸친 날마다 — 그날 몫은 그릴 때 자른다)
   const laid = useMemo(() => {
@@ -624,7 +647,8 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
                     <button type="button" className="dl-tag" title={`${item.title} — ${deadlineLabel(item.due, now)}`} onClick={() => onTask(item)}>
                       <span className="sr-only">마감 </span>
                       <span className="dl-t">{item.title}</span>
-                      {dd && dd.level !== 'calm' && <span className="dd num">{dd.text}</span>}
+                      {/* 여유 있는 마감(calm)의 D-n은 줄이 아래 끝에 붙었을 때만(.stuck) 보인다 */}
+                      {dd && <span className={`dd num${dd.level === 'calm' ? ' calm' : ''}`}>{dd.text}</span>}
                       {/* 23:59는 정보가 아니라 시각을 쓰지 않는다(eTL 과제는 거의 다 23:59) — 줄 자리가 시각이다 */}
                       {tm !== '23:59' && <b className="num">{tm}</b>}
                     </button>
