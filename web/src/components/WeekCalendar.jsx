@@ -59,6 +59,12 @@ export const calPad = (n) => Math.max(7, 2 * n);
 
 const ZOOM_KEY = 'tachyon_cal_zoom2'; // 11-20 한 시간 기준이 바뀌어 예전 배율(…_zoom)은 버린다
 const MIN_PX = 22; // 짧은 일정도 한 줄은 읽히게
+// 다 같이 빈 시간에서 지난 시각은 뺀다(30분 단위로 올림). 11-29 50명 점검: 09:13에 09:00부터 그려지고, 누르면 지난 09:00을 제안했다
+const cutPast = (sp, now) => {
+  const at = Math.ceil(new Date(now).getTime() / 1800000) * 1800000;
+  if (Date.parse(sp.end) <= at) return null;
+  return Date.parse(sp.start) >= at ? sp : { ...sp, start: toKstIso(new Date(at)) };
+};
 const MAX_HOUR = 160;
 function readZoom() {
   try {
@@ -505,7 +511,8 @@ export default function WeekCalendar({ start, n = 7, events, tasks, now, density
               }}
             >
               {together?.spans
-                .filter((sp) => dayIndex(from0, sp.start, total) === i)
+                .map((sp) => cutPast(sp, now))
+                .filter((sp) => sp && dayIndex(from0, sp.start, total) === i)
                 .map((sp) => {
                   const s0 = hourAt(sp.start);
                   const top = Math.max(s0, 0);

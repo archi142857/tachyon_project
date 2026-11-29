@@ -15,7 +15,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { collectFeeds, gcalBackText, gcalConnectUrl, getEtl, getFeeds, getGcal, markSetupSkipped, saveFeeds, saveProfile } from '../api.js';
 import { BACK, GCAL_BACK, deviceLinked, gcalInApp, inApp, stopDevice, syncDevice } from '../native.js';
-import DeleteAccount from '../components/DeleteAccount.jsx';
 import FeedbackSheet from '../components/FeedbackSheet.jsx';
 import TopBar from '../components/TopBar.jsx';
 import DeptPicker from '../components/DeptPicker.jsx';
@@ -411,7 +410,17 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
     </section>
   );
   // 첫 설정 몇 장째인지(11-28 첫사용자 시험: "몇 장 남았는지 표시가 없다")
-  const stepLine = again ? null : <p className="setup-step num">첫 설정 {step === 'me' ? 1 : 2} / 2</p>;
+  // 메뉴에서 연 화면(again)은 제목 + '← 돌아가기'(11-29 50명 점검: 제목 · 뒤로가 없어 어디인지 몰랐다)
+  const stepLine = again ? (
+    <div className="setup-again-head">
+      <button type="button" className="btn-text" onClick={finish}>
+        ← 돌아가기
+      </button>
+      <h1>애플 · 네이버 캘린더와 학과</h1>
+    </div>
+  ) : (
+    <p className="setup-step num">첫 설정 {step === 'me' ? 1 : 2} / 2</p>
+  );
 
   // 의견 보내기(대시보드 메뉴와 같은 창): 첫 설정에서 막혀도 알릴 수 있게
   const feedbackPart = (
@@ -497,12 +506,15 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
             </p>
           )}
           <ul className="cal-links" aria-label="캘린더">
+            {/* 메뉴에서 연 화면에서는 eTL · 구글 줄을 뺀다 — 메뉴에 제 줄이 따로 있다(11-28 '두 군데라 헷갈린다', 11-29 50명 점검) */}
+            {!again && (
             <CalRow name="eTL" sub={etlSub} state={etlOn ? 'on' : feedOf('etl')?.stopped ? 'stopped' : null}>
               <button type="button" className={etlOn ? 'btn-line' : 'btn'} disabled={busy !== null} onClick={() => setEtlOpen(true)}>
                 {etlOn ? '보기' : '연결'}
               </button>
             </CalRow>
-            <GoogleRow key={gcalTurn} app={inApp()} disabled={busy !== null} />
+            )}
+            {!again && <GoogleRow key={gcalTurn} app={inApp()} disabled={busy !== null} />}
             {inApp() && !example && <PhoneCalendar />}
             <CalRow name="애플 캘린더" sub="아이폰 캘린더의 공개 캘린더 주소로" state={rowState('apple')}>
               <button type="button" className="btn-line" disabled={busy !== null} onClick={() => openDirect('apple')}>
@@ -723,12 +735,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
             {primary.label}
           </button>
         </div>
-        {again && feedbackPart}
-        {again && onDeleted && (
-          <section className="card" aria-labelledby="delete-account">
-            <DeleteAccount example={example} heading onDeleted={onDeleted} />
-          </section>
-        )}
+        {/* 의견 보내기 · 계정 삭제는 메뉴에 있다 — 메뉴에서 연 화면에는 다시 두지 않는다(11-29 50명 점검) */}
       </main>
     </>
   );

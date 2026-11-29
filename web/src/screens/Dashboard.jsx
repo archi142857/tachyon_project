@@ -1712,8 +1712,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   const calHead = (
     <>
       {calFailed && (
-        <button type="button" className="btn-text" aria-label="달력을 불러오지 못했어요, 다시 시도" title="달력을 불러오지 못했어요" onClick={() => loadCal()}>
-          다시 시도
+        <button type="button" className="btn-text nowrap" aria-label="달력을 불러오지 못했어요, 다시 시도" title="달력을 불러오지 못했어요" onClick={() => loadCal()}>
+          불러오지 못함 · 다시 시도
         </button>
       )}
     </>
@@ -1900,6 +1900,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
                 onDay={focusDay}
                 onMonth={() => pickView('month')}
                 tools={calHead}
+                failed={calFailed}
+                onRetry={() => loadCal()}
               />
             ) : calDays ? (
               <WeekCalendar

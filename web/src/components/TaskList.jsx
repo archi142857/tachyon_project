@@ -128,6 +128,8 @@ export default function TaskList({ tasks, now, plan, subjects = [], onDone, onEd
         </div>
       </section>
 
+      {/* 할 일이 없거나 못 받았으면 빈 고리 7줄을 그리지 않는다(11-29 50명 점검) */}
+      {tasks.length > 0 && !failed && (
       <section className="card share" aria-label="날마다 할 양">
         <div className="tasks-head">
           <h2 className="card-title">날마다 할 양</h2>
@@ -156,6 +158,7 @@ export default function TaskList({ tasks, now, plan, subjects = [], onDone, onEd
           })}
         </div>
       </section>
+      )}
     </>
   );
 }

@@ -37,7 +37,8 @@ function timeOf(ev, d0, d1) {
   return { main: hhmm(s), sub: e <= d1 ? hhmm(e) : '다음 날' };
 }
 
-export default function AgendaList({ from, n, events, tasks, now, onEvent, onTask, onDay, onMonth, tools }) {
+// failed = 그 기간 일정을 못 받음 → '일정 없음' 줄 대신 한 줄 + [다시 시도](onRetry). 11-29 50명 점검: 못 받았는데 두 달 내내 '일정 없음'으로 보였다
+export default function AgendaList({ from, n, events, tasks, now, onEvent, onTask, onDay, onMonth, tools, failed = false, onRetry }) {
   const scRef = useRef(null);
   const todayRef = useRef(null);
   const nowMs = new Date(now).getTime();
@@ -98,7 +99,17 @@ export default function AgendaList({ from, n, events, tasks, now, onEvent, onTas
         {tools}
       </div>
       <div className="ag-scroll" ref={scRef} onScroll={onScroll}>
-        {blocks.map((b) => {
+        {failed && (
+          <p className="empty">
+            일정을 불러오지 못했어요.{' '}
+            {onRetry && (
+              <button type="button" className="btn-line" onClick={onRetry}>
+                다시 시도
+              </button>
+            )}
+          </p>
+        )}
+        {!failed && blocks.map((b) => {
           if (b.empty) {
             const a = b.empty[0];
             const z = b.empty[b.empty.length - 1];

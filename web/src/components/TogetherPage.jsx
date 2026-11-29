@@ -256,6 +256,7 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
             그룹
           </h2>
           <span className="tag num">{data.groups.length}</span>
+          <span className="grow" />
         </div>
         {data.groups.length === 0 && <p className="empty">아직 그룹이 없어요. ‘그룹 만들기’로 만들고 초대 링크를 보내면 다 같이 빈 시간을 고를 수 있어요.</p>}
         <div className="t-list">

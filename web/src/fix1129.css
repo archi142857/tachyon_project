@@ -86,3 +86,34 @@ a.memo-file:hover .memo-file-name { text-decoration: underline; }
 a.memo-file:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-bubble); }
 @media (max-width: 599px) { .composer .clip-btn { width: 32px; } } /* 폰: 메모 칸 예시 글이 잘리지 않게 */
 .memo-file-up { font-size: 11px; line-height: 14px; color: var(--text3); }
+.hint a { color: var(--accent-text); } /* 메모 창 '붙은 파일' 이름이 브라우저 기본 파랑으로 튀었다 */
+
+/* ⑤ 11-29 50명 점검 고침 */
+/* 메뉴에서 연 '애플 · 네이버 캘린더와 학과' 머리(← 메뉴 + 제목), '직접 연결' 서랍도 메뉴 서랍처럼 오른쪽 꺾쇠 */
+.setup-again-head { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.setup-again-head h1 { margin: 0; font-family: var(--font-head); font-size: 20px; line-height: 28px; font-weight: 700; color: var(--heading, var(--text)); }
+.setup-again-head .btn-text { flex: none; padding-left: 0; }
+.cal-more > summary { list-style: none; display: flex; align-items: center; }
+.cal-more > summary::-webkit-details-marker { display: none; }
+.cal-more > summary::after { content: ''; width: 7px; height: 7px; margin-left: auto; margin-right: 8px; border-right: 2px solid var(--text2); border-bottom: 2px solid var(--text2); transform: rotate(-45deg); transition: transform 0.15s; }
+.cal-more[open] > summary::after { transform: rotate(45deg); }
+/* 그룹 이름이 길면 줄이 카드보다 넓어져 '달력에 겹쳐 보기' 칩 · 'N명 · 방장'이 밖으로 밀렸다 */
+.t-list { grid-template-columns: minmax(0, 1fr); }
+.t-group { min-width: 0; }
+.t-row > .hint { flex: none; white-space: nowrap; }
+.t-meet-form .form-row { grid-template-columns: 1fr 1fr; } /* 두 칸만 들어가 셋째 열이 비었다 */
+/* 칸 머리의 빈 칸은 어느 테마에서나 늘어난다(바우하우스는 data-theme이 없어 request1119.css 고침이 안 먹었다) */
+.tasks-head > .grow { flex: 1; }
+/* 불러오기 실패 줄의 '다시 시도'는 다음 줄에(문장 끝에 붙어 '주세요 다시 시도'로 깨졌다) */
+.empty > :is(.btn-text, .btn-line) { display: block; margin-top: 8px; }
+/* 메모 빈 화면: 가운데에, 무엇을 적는지 예시 한 줄 */
+.memo-card .empty { margin: auto; text-align: center; font-size: 15px; line-height: 22px; color: var(--text2); }
+.memo-card .empty .memo-ex { display: block; margin-top: 4px; font-size: 13px; color: var(--text3); }
+.memo-card .empty > .btn-text { margin: 8px auto 0; }
+/* 글자 '아주 크게'에서 머리 줄 ☰이 화면 밖으로 잘렸다: 단추는 줄지 않고 로고 · 꼬리표가 먼저 준다 */
+.shell .topbar > :is(.icon-btn, .btn-text, button) { flex: none; }
+.shell .topbar > :is(.wordmark, .tag) { flex-shrink: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 폰 메뉴: 서랍을 열 때마다 창 높이가 바뀌어 누른 머리가 손가락 밑에서 달아났다 → 처음부터 높이를 정하고 안에서 굴린다 */
+@media (max-width: 599px) {
+  dialog.sheet.menu-sheet { height: min(88dvh, 660px); }
+}

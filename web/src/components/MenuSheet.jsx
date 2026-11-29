@@ -27,7 +27,7 @@ export default function MenuSheet({ example, email, state, admin = false, canIns
   const broken = states.includes('끊김');
   const none = !example && states.every((s) => !s);
   return (
-    <Sheet title="메뉴" onClose={onClose}>
+    <Sheet title="메뉴" className="menu-sheet" onClose={onClose}>
       <div className="drawers">
         <Drawer title="연결" note={broken ? '끊김' : null} bad={broken} open={broken || none} group="menu">
           <div className="menu-list">

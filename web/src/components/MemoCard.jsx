@@ -58,7 +58,7 @@ export default function MemoCard({ memos, now, activeId, jump, waiting, loading 
         <h2 className="card-title">메모</h2>
         <span className="grow" />
         {/* 11-28 첫사용자: '지금 정리'는 무엇을 어디로 정리하는지 몰랐다 → 오늘 화면과 같은 이름 '메모 정리'(창이 일정 · 할 일을 찾는다고 말한다). 되돌릴 수 없는 '모두 삭제'는 뒤에, 흐리게 */}
-        {onTidy && (
+        {onTidy && memos.length > 0 && !failed && (
           <button type="button" className="btn-text" onClick={onTidy}>
             메모 정리
           </button>
@@ -74,7 +74,12 @@ export default function MemoCard({ memos, now, activeId, jump, waiting, loading 
         {/* 못 받았으면 그 뒤 새로 쓴 메모가 있어도 남긴다(옛 메모가 사라진 것처럼 보이지 않게) */}
         {(failed || memos.length === 0) && (
           <p className="empty">
-            {failed ? '메모를 불러오지 못했어요. 잠시 후 다시 시도해 주세요' : loading ? '불러오는 중' : '아래 칸에 적으면 여기에 쌓여요'}
+            {failed ? '메모를 불러오지 못했어요. 잠시 후 다시 시도해 주세요' : loading ? '불러오는 중' : (
+              <>
+                아래 칸에 적으면 여기에 쌓여요
+                <span className="memo-ex">‘내일 3시 팀플’ → 일정 · ‘금요일까지 과제’ → 할 일</span>
+              </>
+            )}
             {failed && onRetry && (
               <button type="button" className="btn-text" onClick={onRetry}>
                 다시 시도

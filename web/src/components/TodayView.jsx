@@ -216,9 +216,10 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
             </>
           ) : (
             <>
-              <span className="mid-sub">{waiting ? '불러오는 중' : '오늘 남은 빈 시간'}</span>
-              {!waiting && <strong className="mid-big num">{bigSpan(freeMinutes(busy, nowMin))}</strong>}
-              {!waiting && <span className="mid-sub">남은 일정이 없어요</span>}
+              {/* 못 받았으면 빈 날처럼 그리지 않는다(11-29 50명 점검: 실패인데 '남은 일정이 없어요') */}
+              <span className="mid-sub">{waiting ? '불러오는 중' : failed ? '일정을 불러오지 못했어요' : '오늘 남은 빈 시간'}</span>
+              {!waiting && !failed && <strong className="mid-big num">{bigSpan(freeMinutes(busy, nowMin))}</strong>}
+              {!waiting && !failed && <span className="mid-sub">남은 일정이 없어요</span>}
             </>
           )}
         </DayRing>
