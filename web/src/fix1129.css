@@ -141,3 +141,35 @@ button.best:hover { background: var(--fill); }
 .cal-links { border-radius: min(var(--r-btn, 8px), 16px); }
 /* 네 칸 배치: 고리 칸은 고리 + 범례 높이만(위아래 400 px가 비었다) */
 @media (min-width: 1200px) { .today-grid[data-layout='four'] > .ring-card { align-self: start; } }
+
+/* ⑥ 50명 점검 바우하우스 PC(B06) */
+/* 월 · 목록 칸도 주간 칸처럼 안쪽 여백(제목이 테두리에 붙었다, 보기를 바꾸면 제목이 옆으로 튀었다) */
+@media (min-width: 900px) {
+  .page-cal > .card { padding: 8px 16px 16px; }
+  .page-cal > .card.agenda { padding-bottom: 0; }
+  .agenda > .cal-head { max-width: 760px; } /* 목록(760 px)과 같은 폭 */
+}
+/* 위 줄 조절 단추 높이를 40 px 하나로('다 같이 빈 시간' 40 · '+ 일정' 34 · 보기 묶음 46이었다) */
+.topbar .chip-btn { height: 40px; }
+.topbar .cal-pick { padding: 2px; }
+.topbar .cal-pick button { min-height: 36px; height: 36px; }
+/* 넓은 화면의 보통 창은 위에 붙여 아래로만 자란다(서랍을 열거나 찾기 결과가 생기면 머리가 위로 튀었다). 앞 창(.front)은 가운데 그대로 */
+@media (min-width: 600px) { dialog.sheet:not(.front) { margin: 12vh auto auto; } }
+/* 길잡이: 그림 없는 장도 같은 높이(3장에서 창이 121 px 줄어 '다음'이 옮겨 갔다). 높이 = 그림(폭의 2/3) + 제목 + 글 다섯 줄 */
+.guide .sheet-inner { container-type: inline-size; }
+.guide .guide-swipe { min-height: calc(100cqi * 2 / 3 + 200px); } /* 폰 1장(글이 여섯 줄로 꺾임)까지 */
+/* 테마 창: 입자 밤 · 낮을 옆 알약과 같은 높이 · 모서리의 한 묶음으로 */
+.theme-row { gap: 6px; }
+.theme-row .seg { display: flex; align-self: stretch; border: 1px solid var(--line); border-radius: var(--r-btn); overflow: hidden; background: var(--card); }
+.theme-row .seg { gap: 0; }
+.theme-row .seg button { min-width: 52px; min-height: 0; border: 0; border-radius: 0; }
+.theme-row .seg button + button { border-left: 1px solid var(--line); }
+.theme-row .seg button[aria-pressed='true'] { background: var(--fill); }
+/* PC 주간 겹친 일정: 칸 170 px 아래면 계단(1.7배) 대신 나란히 — 뒤 일정이 앞 일정 장소를 덮었다.
+   일정 폭 56~72 px은 시각 줄을 두고 장소만 뺀다(시각 없는 검은 네모가 툴팁처럼 보였다) */
+@container calcol (max-width: 170px) { html .cal.wk .cal-grid .ev { --ovw: 1; } }
+@container (min-width: 56.01px) and (max-width: 72px) {
+  html .cal.wk .cal-grid .ev:not(.one) .ev-m { display: block; }
+  html .cal.wk .cal-grid .ev:not(.one) .ev-m .pl { display: none; }
+  html .cal.wk .cal-grid .ev:not(.one) .ev-t { -webkit-line-clamp: var(--lines, 1); }
+}

@@ -108,6 +108,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
         <div className="tasks-head">
           <h2 className="card-title">오늘 일정</h2>
           {!waiting && <span className="tag num">{busy.length + allDay.length}</span>}
+          <span className="grow" />
           <button type="button" className="btn-text" disabled={editing}>
             달력
           </button>

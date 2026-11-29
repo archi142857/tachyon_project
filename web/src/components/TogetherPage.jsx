@@ -111,6 +111,14 @@ export default function TogetherPage({ example, now, onSnack, startCreate = fals
       .catch((err) => setError({ text: err.message || '같이 쓰기를 불러오지 못했어요. 잠시 후 다시 시도해 주세요', wait: err.status === 503 && !err.code }));
   }, []);
   useEffect(load, [load]);
+  // 넓은 화면(목록 옆에 칸이 보일 때)은 첫 그룹을 열어 둔다(11-29 50명 점검: 오른쪽 3분의 2가 빈 칸으로 열렸다)
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !data) return;
+    opened.current = true;
+    const first = data.groups[0];
+    if (first && view.kind === 'home' && !view.groupId && window.matchMedia?.('(min-width: 900px)').matches) setView({ kind: 'group', id: first.id, groupId: first.id });
+  }, [data, view]);
   // 목록을 이미 받았으면 다시 불러오기가 실패해도 목록은 두고 스낵바로 알린다
   useEffect(() => {
     if (!error || !data) return;
@@ -504,7 +512,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
           ))}
         </ul>
         <div className="t-actions">
-          <button type="button" className="btn-text" disabled={busy || link !== null} onClick={() => run(() => api.inviteToGroup(id), setLink)}>
+          <button type="button" className="btn-line" disabled={busy || link !== null} onClick={() => run(() => api.inviteToGroup(id), setLink)}>
             멤버 초대
           </button>
           {addable.length > 0 && (
@@ -564,7 +572,7 @@ function GroupPanel({ id, friends, now, run: once, busy, onBack, onLeft, onChang
           ))}
         </div>
         {form === null ? (
-          <button type="button" ref={formBtn} className="btn-text" onClick={openForm}>
+          <button type="button" ref={formBtn} className="btn-line" onClick={openForm}>
             모임 시간표 만들기
           </button>
         ) : (
