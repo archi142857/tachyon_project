@@ -295,7 +295,7 @@ function Segmented({ label, items, value, onChange }) {
   );
 }
 
-export default function Dashboard({ user, example, installPrompt, installed, ttwLink, joinCode, onOpenSetup, onLogout, onDeleted }) {
+export default function Dashboard({ user, example, installPrompt, installed, ttwLink, joinCode, onOpenSetup, backNote, onLogout, onDeleted }) {
   const now = useNow();
   const today = dayStart(now).toISOString(); // 자정이 지나면 저절로 하루 밀린다
   const [page, setPageState] = useState(startPage); // 보던 쪽(이 탭) → 없으면 '첫 화면'으로 고른 쪽
@@ -394,6 +394,10 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     if (!sheet || sheet === 'menu') fromMenu.current = false;
   }, [sheet]);
   const [snack, setSnack] = useState(null);
+  const [searchQ, setSearchQ] = useState(''); // 찾기 창을 닫았다 열어도 남는 찾을 말
+  useEffect(() => {
+    if (backNote) setSnack({ text: backNote }); // 메뉴에서 연 설정을 저장하고 돌아옴
+  }, [backNote]);
   const [focus, setFocus] = useState(null); // 집중 타이머 { task, min, end }
   const [seed, setSeed] = useState(null); // 달력 '+ 일정' · '+ 할 일' · 날짜 누르기 → 메모 칸에 날짜를 미리 적는다
   const [localTick, setLocalTick] = useState(0); // 이 기기에 적은 할 일 차례(taskLocal.js)가 바뀌면 다시 셈
@@ -2020,7 +2024,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           onChanged={loadRank}
         />
       )}
-      {sheet === 'me' && <MeSheet onClose={() => (setSheet(null), setLocalTick((n) => n + 1))} onDoneList={() => setSheet('done')} />}
+      {sheet === 'me' && <MeSheet user={user} onSetup={onOpenSetup} onClose={() => (setSheet(null), setLocalTick((n) => n + 1))} onDoneList={() => setSheet('done')} />}
       {sheet === 'news' && <NewsSheet onClose={() => setSheet(null)} />}
       {sheet?.act && (
         <TaskActSheet
@@ -2029,7 +2033,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           fixed={fixedToday[sheet.act.id]}
           now={now}
           focusMin={readPrefs().focus}
-          onClose={() => setSheet(null)}
+          onClose={() => setSheet(sheet.back ?? null)}
           onPlace={(slot) => placeTask(sheet.act, slot)}
           onFocus={() => {
             // 다른 집중이 돌던 중이면 지난 분을 먼저 적는다('집중 끝내기'와 같은 셈)
@@ -2174,7 +2178,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           leg={legs.get(sheet.event.id)}
           campus={campus}
           events={allEvents}
-          onClose={() => setSheet(null)}
+          onClose={() => setSheet(sheet.back ?? null)}
           onEdit={() => setSheet({ event: sheet.event, edit: true })}
           onDelete={sheet.event.source === 'memo' && !sheet.event.edited ? () => deleteEvent(sheet.event) : undefined}
         />
@@ -2197,14 +2201,17 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           tasks={rank.tasks}
           memos={memos}
           now={now}
-          onEvent={(event) => setSheet({ event })}
-          onTask={(task) => setSheet(task.done ? { task } : { act: task })}
+          q={searchQ}
+          setQ={setSearchQ}
+          // 찾은 것을 열고 닫으면 찾기로 돌아온다(back), 찾을 말도 그대로(11-29 50명 점검: 여러 개를 차례로 보려면 매번 다시 쳐야 했다)
+          onEvent={(event) => setSheet({ event, back: 'search' })}
+          onTask={(task) => setSheet(task.done ? { task, back: 'search' } : { act: task, back: 'search' })}
           onMemo={(m) => (setSheet(null), setPage('memo'), setMemoJump(m.id), setTimeout(() => setMemoJump((j) => (j === m.id ? null : j)), 2500))}
           onClose={() => setSheet(null)}
         />
       )}
       {sheet?.newTask && <TaskEditSheet task={sheet.newTask} onClose={() => setSheet(null)} onSave={addTask} />}
-      {sheet?.task && <TaskEditSheet task={sheet.task} onClose={() => setSheet(null)} onSave={(fields) => saveTask(sheet.task.id, fields)} onDelete={() => deleteTask(sheet.task)} />}
+      {sheet?.task && <TaskEditSheet task={sheet.task} onClose={() => setSheet(sheet.back ?? null)} onSave={(fields) => saveTask(sheet.task.id, fields)} onDelete={() => deleteTask(sheet.task)} />}
       {snack && <Snackbar {...snack} snack={snack} onDone={closeSnack} />}
     </div>
   );

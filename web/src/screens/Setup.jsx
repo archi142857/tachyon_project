@@ -244,7 +244,7 @@ export default function Setup({ user, example, again, onDone, onDeleted, onLogou
       if (profile.wants && changed) await saveProfile({ dept: dept.trim(), entry });
       else if (!again && !profileSaved) markSetupSkipped(user.id);
       if (!Object.keys(clean).length) {
-        onDone();
+        onDone(again && profile.wants && changed ? '학과와 학번을 저장했어요' : undefined); // 메뉴에서 연 화면은 저장했다고 한 줄(11-29 50명 점검: 아무 말 없이 돌아갔다)
         return;
       }
       const { results, feeds: list } = await saveFeeds(clean);

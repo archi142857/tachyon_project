@@ -138,12 +138,23 @@ export function ScreenRows() {
   );
 }
 
-export default function MeSheet({ onClose, onDoneList }) {
+// user · onSetup = 학과 · 학번을 보고 바꾸러 가기(11-29 50명 점검: '나'에서 학과 · 학번을 볼 수 없었다)
+export default function MeSheet({ user, onSetup, onClose, onDoneList }) {
   const [p, change] = usePrefs();
   const week = focusWeek(dateKey(new Date()));
 
   return (
     <Sheet title="나" onClose={onClose} front>
+      {onSetup && (
+        <div className="menu-list">
+          <button type="button" onClick={onSetup}>
+            <span className="menu-name">
+              학과 · 학번
+              <span className="inbox-sub">{user?.dept ? `${user.dept}${user.entry ? ` · ${user.entry}학번` : ''}` : '아직 정하지 않았어요 · 정하면 맞는 활동을 골라 줘요'}</span>
+            </span>
+          </button>
+        </div>
+      )}
       <Pick label="몇 시에 일어나요?" items={WAKES.map((h) => [h, `${h}시`])} value={p.wake} onChange={(v) => change('wake', v)} />
       <Pick label="한 번에 몇 분 집중해요?" items={FOCUSES.map((m) => [m, `${m}분`])} value={p.focus} onChange={(v) => change('focus', v)} />
       <p className="hint num">이번 주 집중한 시간: {week ? `${week}분` : '아직 없어요'} (할 일을 눌러 ‘지금 집중’을 시작하면 쌓여요)</p>

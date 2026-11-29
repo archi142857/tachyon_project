@@ -3,14 +3,15 @@
 
 /* ── 고리 칸이 옆으로 넓으면 설명(색 뜻, 고르면 고치기 · 고르기 풀기 단추)을 고리 오른쪽에 세로로 → 고리가 칸 높이를 다 쓴다.
    전에는 설명 줄이 고리 밑에서 50~70px을 먹어 넓은 칸의 양옆이 비었다 */
-html[data-theme] .today-grid[data-layout] > .ring-card { container-name: ring; position: relative; }
+/* 11-29: 바우하우스(data-theme 없음)에도 — 2×2에서 고리 칸 양옆이 160 px씩 비었다 */
+html .today-grid[data-layout] > .ring-card { container-name: ring; position: relative; }
 @container ring (min-aspect-ratio: 6/5) and (min-width: 520px) {
-  html[data-theme] .today-grid > .ring-card .ring-wrap, html[data-theme] .today-grid[data-layout='ring'] > .ring-card[data-slot='a'] .ring-wrap { width: max(160px, min(720px, 100cqh - 24px, 100cqw - 176px)); margin-right: 156px; }
-  html[data-theme] .today-grid > .ring-card :is(.ring-key, .ring-cap) {
+  html .today-grid > .ring-card .ring-wrap, html .today-grid[data-layout='ring'] > .ring-card[data-slot='a'] .ring-wrap { width: max(160px, min(720px, 100cqh - 24px, 100cqw - 176px)); margin-right: 156px; }
+  html .today-grid > .ring-card :is(.ring-key, .ring-cap) {
     position: absolute; right: 12px; top: 50%; width: 144px; max-width: none; margin: 0; transform: translateY(-50%);
     display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; min-height: 0; text-align: left;
   }
-  html[data-theme] .today-grid > .ring-card .ring-cap { display: block; line-height: 1.6; }
+  html .today-grid > .ring-card .ring-cap { display: block; line-height: 1.6; }
 }
 
 /* ── 넓은 화면 글자: 폰 크기 그대로라 넓은 칸에서 작고 비어 보였다 */

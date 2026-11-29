@@ -231,7 +231,9 @@ export default function App() {
   };
 
   // 첫 설정을 마치면 다시 연다 — 로고 화면에서(답이 멈추면 15초 뒤 '다시 시도' 화면, load)
-  const doneSetup = () => {
+  const [backNote, setBackNote] = useState(); // 메뉴에서 다시 연 설정을 저장하고 돌아오면 대시보드가 띄울 한 줄
+  const doneSetup = (note) => {
+    setBackNote(typeof note === 'string' ? note : undefined);
     setAgain(false);
     if (!again) {
       setScreen('loading');
@@ -333,6 +335,7 @@ export default function App() {
         setAgain(true);
         setScreen('setup');
       }}
+      backNote={backNote}
       onLogout={logout}
       onDeleted={onDeleted}
     />

@@ -137,3 +137,7 @@ button.best:hover { background: var(--fill); }
 .boot p { text-wrap: balance; }
 .boot .hint { font-size: 13px; color: var(--text3); }
 .act-empty .btn-line { margin-top: 8px; }
+/* 첫 설정 캘린더 목록: 단추 반지름(999 px 테마)을 써서 타원으로 잘렸다 */
+.cal-links { border-radius: min(var(--r-btn, 8px), 16px); }
+/* 네 칸 배치: 고리 칸은 고리 + 범례 높이만(위아래 400 px가 비었다) */
+@media (min-width: 1200px) { .today-grid[data-layout='four'] > .ring-card { align-self: start; } }

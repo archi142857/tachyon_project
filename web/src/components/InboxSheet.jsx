@@ -19,7 +19,7 @@ export default function InboxSheet({ tasks, events = [], now = new Date(), warni
   const [asked, setAsked] = useState(null); // 답한 질문의 할 일 id
   const [saving, setSaving] = useState(false);
   const [fail, setFail] = useState(null); // 답을 저장하지 못한 글
-  const [snoozed, setSnoozed] = useState(null); // 내일로 미룬 할 일 id(한 번만 누르게)
+  const [snoozed, setSnoozed] = useState(null); // 내일로 미룬 할 일(그 자리에 '내일 하기로 했어요'를 남긴다)
 
   useEffect(() => {
     let live = true;
@@ -45,7 +45,8 @@ export default function InboxSheet({ tasks, events = [], now = new Date(), warni
   // 바로 다루기 창도 화면의 할 일을 받는다
   const inList = (t) => tasks.find((x) => x.id === t.id);
   const top3 = b.top3.map(inList).filter(Boolean);
-  const postpone = b.postpone && inList(b.postpone);
+  // 미룬 뒤에는 그 할 일을 그대로 보인다(11-29 50명 점검: 미루자마자 다른 할 일이 '미뤄도 되는 것'으로 바뀌었다)
+  const postpone = snoozed ?? (b.postpone && inList(b.postpone));
   const newTasks = (b.new_tasks ?? []).flatMap((t) => {
     const cur = inList(t);
     return cur ? [{ ...cur, memo: t.memo }] : [];
@@ -114,10 +115,10 @@ export default function InboxSheet({ tasks, events = [], now = new Date(), warni
           <h3 className="group-title">미뤄도 되는 것</h3>
           <p className="inbox-line">
             ‘{postpone.title}’, 여유가 가장 많아요{' '}
-            {snoozed === postpone.id ? (
+            {snoozed?.id === postpone.id ? (
               '내일 하기로 했어요'
             ) : (
-              <button type="button" className="btn-text" onClick={() => (onSnooze(postpone), setSnoozed(postpone.id))}>
+              <button type="button" className="btn-text" onClick={() => (onSnooze(postpone), setSnoozed(postpone))}>
                 내일 하기
               </button>
             )}

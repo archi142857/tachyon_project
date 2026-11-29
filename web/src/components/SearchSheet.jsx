@@ -2,6 +2,7 @@
 // 이미 받아 둔 일정(이름 · 장소) · 할 일 · 메모 글에서 찾는다(서버에 묻지 않는다 — 받은 기간 밖의 일정은 안 나온다고 아래에 적는다).
 // 누르면 일정 → 일정 정보 창, 할 일 → 할 일 창, 메모 → 메모 쪽. 머리 줄 돋보기 · 컴은 '/' 키
 import { useMemo, useState } from 'react';
+import { isAllDay } from '../layout.js';
 import { shortDate, hhmm } from '../time.js';
 import Sheet from './Sheet.jsx';
 
@@ -27,8 +28,10 @@ export function findAll(q, { events = [], tasks = [], memos = [], now = new Date
   };
 }
 
-export default function SearchSheet({ events, tasks, memos, now, onEvent, onTask, onMemo, onClose }) {
-  const [q, setQ] = useState('');
+// q · setQ = 찾을 말(Dashboard가 들고 있어 찾은 것을 열고 돌아와도 남는다)
+export default function SearchSheet({ events, tasks, memos, now, q: q0, setQ: setQ0, onEvent, onTask, onMemo, onClose }) {
+  const [own, setOwn] = useState('');
+  const [q, setQ] = setQ0 ? [q0, setQ0] : [own, setOwn];
   const found = useMemo(() => findAll(q, { events, tasks, memos, now }), [q, events, tasks, memos, now]);
   const total = found.events.length + found.tasks.length + found.memos.length;
   return (
@@ -55,7 +58,8 @@ export default function SearchSheet({ events, tasks, memos, now, onEvent, onTask
           {found.events.map((e) => (
             <button key={`e${e.id}`} type="button" className="search-row" onClick={() => onEvent(e)}>
               <span className="search-when num">
-                {shortDate(e.start)} {hhmm(e.start)}
+                {/* 하루 종일이 '0:00'으로 나왔다(11-29 50명 점검) */}
+                {shortDate(e.start)} {isAllDay(e) ? '하루 종일' : hhmm(e.start)}
               </span>
               <span className="search-text">
                 {e.title}

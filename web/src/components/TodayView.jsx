@@ -58,7 +58,7 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
   const waiting = loading && !failed && busy.length + allDay.length === 0;
   // 고리 가운데: 지금 하는 일정, 없으면 다음 일정을 크게(이름 · 시각 · 장소), 빈 시간은 그 밑 작은 줄(11-21 '지금 무엇을 · 다음은 무엇').
   // 11-28 첫사용자 시험: 가장 큰 글자가 '남은 빈 시간 13시간'이라 "오늘 뭐 있지?"에 30초 안에 답을 못 했다 — 남은 일정이 없을 때만 빈 시간을 크게
-  const span = (m) => parts(m).map(([n, u]) => `${n}${u}`).join(' ') || '0분';
+  const span = (m) => parts(m).map(([n, u]) => `${n}${u}`).join('\u00a0') || '0분'; // '12시간 51분'이 숫자 사이에서 꺾이지 않게(11-29)
   const going = busy.find((b) => b.from <= nowMin && b.to > nowMin);
   const coming = busy.find((b) => b.from > nowMin);
   const head = going || coming;
@@ -275,7 +275,8 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
         {w.tasks.grip}
         <div className="tasks-head">
           <h2 className="card-title">할 일</h2>
-          {total > tasks.length && (
+          {/* 넓은 화면은 칸이 작아 끝까지 안 보일 때가 많다 → 늘 '전체 N개'(11-29 50명 점검) */}
+          {total > 0 && (
             <button type="button" className="btn-text" onClick={onAll}>
               전체 {total}개
             </button>
