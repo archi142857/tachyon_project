@@ -793,7 +793,9 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
               setOverlay({ groupId: null, on: false }); // 나간 그룹
               setGroups((list) => list?.filter((g) => g.id !== overlayGroup.id) ?? null);
             }
-            setSnack({ text: err.status === 404 ? '그룹을 찾지 못해 다 같이 빈 시간 보기를 껐어요. ‘같이’에서 그룹을 다시 골라 주세요' : why(err, '다 같이 빈 시간을 불러오지 못했어요. 잠시 후 다시 시도해 주세요') });
+            // 떠 있는 되돌리기 알림은 덮지 않는다(11-29 50명 점검 E57: 일정을 옮긴 뒤 다시 받기가 실패하자 되돌릴 기회가 사라졌다)
+            const text = err.status === 404 ? '그룹을 찾지 못해 다 같이 빈 시간 보기를 껐어요. ‘같이’에서 그룹을 다시 골라 주세요' : why(err, '다 같이 빈 시간을 불러오지 못했어요. 잠시 후 다시 시도해 주세요');
+            setSnack((cur) => (cur?.onAction ? cur : { text }));
           },
         ),
       300,

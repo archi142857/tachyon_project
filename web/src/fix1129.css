@@ -384,3 +384,7 @@ html:has(.snackbar) .cal-sel-hint { bottom: 66px; }
   .meet-best > * { flex: none; }
   .meet-best > button.best { min-height: 40px; }
 }
+/* E61 폰 · 좁은 화면에서는 'N분 지각' 알약이 숨어 늦는지 알 수 없었다 → 글 없이 빨간 점(화면 읽기는 글 그대로) */
+@media (max-width: 1023.98px) {
+  html .ev .late-pill { clip: auto; overflow: hidden; width: 8px; height: 8px; top: 3px; right: 3px; padding: 0; border-radius: 50%; background: var(--danger); color: transparent; font-size: 0; line-height: 0; }
+}
