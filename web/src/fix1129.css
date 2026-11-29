@@ -378,3 +378,9 @@ html[data-theme^='입자'] .memo-saved { font-size: 12px; }
 html:has(.snackbar) .cal-sel-hint { bottom: 66px; }
 /* E55 새 일정이 이미 있는 일정과 겹치면 팝업에 한 줄(주황 글) */
 .popup .popup-clash { color: var(--warn); }
+/* E30 모임 후보 시간 칩이 폰에서 세 줄로 쌓여 격자를 밀어냈다 → 폰은 한 줄 가로 굴리기, 누를 자리는 40 px */
+@media (max-width: 599.98px) {
+  .meet-best { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .meet-best > * { flex: none; }
+  .meet-best > button.best { min-height: 40px; }
+}
