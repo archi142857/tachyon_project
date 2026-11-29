@@ -69,3 +69,7 @@ html .cal.wk .cal-grid > .col { container: calcol / inline-size; }
   }
   html .cal.wk .cal-grid .ev .ev-t::before { content: none; }
 }
+
+/* ③ 폰 보기 줄 가운데 'N일': 골라진 채로 한 번 더 누르면 날 수를 직접 적는다는 표시(11-29 — 11-28에 폰에서 날 수 고르기가 사라졌다) */
+.cal-views .segmented button:nth-child(3)[aria-pressed='true']::after { content: '▾'; content: '▾' / ''; margin-left: 2px; font-size: 10px; opacity: 0.7; }
+.cal-days-typing { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text2); white-space: nowrap; }

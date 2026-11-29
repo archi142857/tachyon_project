@@ -1547,6 +1547,31 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     const m = Date.parse(calDay) === t0 && nowMin >= 7 * 60 ? Math.min(23 * 60, Math.ceil((nowMin + 1) / 30) * 30) : 9 * 60; // 새벽에 넣는 일정은 보통 그날 낮 일
     newEventAt(day, m);
   };
+  // 'N일'을 한 번 더 누르면 날 수를 바로 적는다(1~14, Enter) — PC '− N일 +'와 폰 보기 줄의 가운데 칸이 같이 쓴다(11-29: 폰에서 사라졌던 것)
+  const daysInput = (
+    <input
+      className="num cal-days-input"
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={CAL_MAX}
+      defaultValue={cal.days}
+      autoFocus
+      aria-label={`보여 줄 날 수(1~${CAL_MAX})`}
+      onFocus={(e) => e.target.select()}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        if (e.key === 'Escape') e.target.value = cal.days; // Esc = 그만두기(적던 값은 버린다)
+        e.target.blur();
+        requestAnimationFrame(() => daysBtn.current?.focus());
+      }}
+      onBlur={(e) => {
+        const n = Math.round(Number(e.target.value));
+        if (e.target.value !== '' && n) setCal({ month: false, list: false, days: Math.min(CAL_MAX, Math.max(1, n)) }); // 범위 밖이면 가까운 끝(1 · 14)으로
+        setTypingDays(false);
+      }}
+    />
+  );
   // 폰 보기 고르기: 목록 · 하루 · 3일(다른 날 수를 골라 두었으면 그 수) · 7일 · 월
   const midDays = [1, 7].includes(cal.days) ? 3 : cal.days;
   const phoneViews = [['list', '목록'], ['1', '하루'], [String(midDays), `${midDays}일`], ['7', '7일'], ['month', '월']];
@@ -1619,7 +1644,15 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
         </button>
         {/* 폰: 보기 고르기를 늘 보이는 한 줄로(11-28 — 예전엔 조절 단추 뒤에 숨어 월까지 두 번 · 7일까지 다섯 번 눌러야 했다) */}
         <span className="only-narrow cal-views">
-          <Segmented label="달력 보기" items={phoneViews} value={cal.list ? 'list' : cal.month ? 'month' : String(cal.days)} onChange={pickView} />
+          {typingDays && calDays ? (
+            <span className="cal-days-typing">
+              {daysInput}
+              <span aria-hidden="true">일씩 보기 (1~{CAL_MAX})</span>
+            </span>
+          ) : (
+            // 가운데 'N일'이 골라진 채로 한 번 더 누르면 날 수를 직접 적는다(▾ 표시, fix1129.css)
+            <Segmented label="달력 보기" items={phoneViews} value={cal.list ? 'list' : cal.month ? 'month' : String(cal.days)} onChange={(k) => (calDays && k === String(cal.days) && k === String(midDays) ? setTypingDays(true) : pickView(k))} />
+          )}
         </span>
         <span className="segmented cal-pick only-wide" role="group" aria-label="달력 보기">
           <button type="button" aria-pressed={cal.list} onClick={() => pickView('list')}>
@@ -1629,29 +1662,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
             −
           </button>
           {typingDays && calDays ? (
-            // 'N일'을 한 번 더 누르면 날 수를 바로 적는다(1~14, Enter)
-            <input
-              className="num cal-days-input"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={CAL_MAX}
-              defaultValue={cal.days}
-              autoFocus
-              aria-label={`보여 줄 날 수(1~${CAL_MAX})`}
-              onFocus={(e) => e.target.select()}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' && e.key !== 'Escape') return;
-                if (e.key === 'Escape') e.target.value = cal.days; // Esc = 그만두기(적던 값은 버린다)
-                e.target.blur();
-                requestAnimationFrame(() => daysBtn.current?.focus());
-              }}
-              onBlur={(e) => {
-                const n = Math.round(Number(e.target.value));
-                if (e.target.value !== '' && n) setCal({ month: false, list: false, days: Math.min(CAL_MAX, Math.max(1, n)) }); // 범위 밖이면 가까운 끝(1 · 14)으로
-                setTypingDays(false);
-              }}
-            />
+            daysInput
           ) : (
             <button ref={daysBtn} type="button" className="num" aria-pressed={calDays > 0} title={calDays ? '눌러서 날 수를 직접 적기' : undefined} onClick={() => (calDays ? setTypingDays(true) : toDays(cal.days))}>
               {cal.days}일
