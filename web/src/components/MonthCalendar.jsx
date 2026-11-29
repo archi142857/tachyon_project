@@ -21,7 +21,8 @@ const WRAP_LINE = 13; // 폰에서 이름을 두 줄로 쓸 때 한 줄 높이(c
 
 // 칸에 들어가는 줄 수를 잰다(11-28 재확인: 작은 폰 · 입자 테마에서 셋째 줄과 '+N'이 칸 밑으로 잘리거나 줄이 눌려 글자 위쪽만 보였다).
 // all = '+N' 없이 들어가는 줄 수, more = '+N' 한 줄과 같이 들어가는 줄 수. 판 크기 · 테마가 바뀌면 다시 잰다
-function useFit(ref, theme) {
+// again = 일정 수 · 달: 첫 그림에 줄이 없으면 재지 못한 채 남았다(1차 점검 E13) → 일정이 오거나 달이 바뀌면 다시 잰다
+function useFit(ref, theme, again) {
   const [fit, setFit] = useState(null);
   useLayoutEffect(() => {
     const g = ref.current;
@@ -44,7 +45,7 @@ function useFit(ref, theme) {
     const ro = new ResizeObserver(measure);
     ro.observe(g);
     return () => ro.disconnect();
-  }, [ref, theme]);
+  }, [ref, theme, again]);
   return fit;
 }
 
@@ -89,7 +90,7 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
   const evs = useMemo(() => events.filter((e) => !isLong(e)).map((e) => ({ e, s: Date.parse(e.start), end: endOf(e) })).sort((a, b) => a.s - b.s), [events]);
   const bars = useMemo(() => barRows(cells, events), [events, anchor.y, anchor.m]);
   const gridRef = useRef(null);
-  const fit = useFit(gridRef, useThemeName()) || { all: MAX_LINES, more: MAX_LINES }; // cells는 그릴 때마다 새로 만들어 anchor로 대신 본다
+  const fit = useFit(gridRef, useThemeName(), `${events.length}:${tasks.length}:${anchor.y}-${anchor.m}`) || { all: MAX_LINES, more: MAX_LINES }; // cells는 그릴 때마다 새로 만들어 anchor로 대신 본다
   const dues = useMemo(() => tasks.filter((x) => x.due).map((x) => ({ x, at: dueAt(x.due).getTime() })), [tasks]); // 날짜만 마감은 그날 23:59(바로 읽으면 9:00)
 
   const linesOf = (day) => {
@@ -178,7 +179,7 @@ export default function MonthCalendar({ anchor, events, tasks, now, density, onP
             <button
               key={day.toISOString()}
               type="button"
-              className={`mcell${out ? ' out' : ''}${today ? ' today' : ''}${past ? ' past' : ''}${hol ? ' hol' : ''}${p.wd === 6 ? ' sun' : p.wd === 5 ? ' sat' : ''}${roomy ? ' roomy' : ''}`}
+              className={`mcell${out ? ' out' : ''}${today ? ' today' : ''}${past ? ' past' : ''}${hol ? ' hol' : ''}${p.wd === 6 ? ' sun' : p.wd === 5 && !hol ? ' sat' : ''}${roomy ? ' roomy' : ''}`}
               onClick={() => onDay(day)}
             >
               {/* 이름 = 화면 읽기용 날짜 한 줄(오늘 · 밀도 고리 몫 포함) + 보이는 글자(보이는 글자가 이름 안에 있어야 한다). 누르면 그날부터 주간 달력 */}

@@ -42,7 +42,7 @@ import { dropDeadlineTwins, endOf, isAllDay } from '../layout.js';
 import { setCourses, useThemeName } from '../themeName.js';
 import { PARTICLE, applyTheme } from '../themes.js';
 import { PLAN_DAYS, dateKey, eventOnlyDay, fromServerPlan, planDensity } from '../density.js';
-import { WEEKDAYS, addDays, dateInput, dayStart, fromKst, hhmm, isDateOnly, isoFromInputs, kst, minuteOfDay, monthGrid, sameDay, shiftMonth, shortDate, timeInput, toKstIso } from '../time.js';
+import { WEEKDAYS, addDays, dateInput, dayStart, dueAt, fromKst, hhmm, isDateOnly, isoFromInputs, kst, minuteOfDay, monthGrid, sameDay, shiftMonth, shortDate, timeInput, toKstIso } from '../time.js';
 
 // 가끔 여는 창 · 쪽은 열 때 받는다(11-21 — 첫 화면에 실리는 코드를 줄인다). 받는 동안은 처음엔 아무것도 안 그린다(보통 한 장면 안).
 // 0.4초를 넘기면(느린 망 · 새 판을 처음 받음) 그 자리에 '불러오는 중…'(창이면 창으로) — 누른 것이 무시된 것처럼 보이지 않게(11-22)
@@ -348,10 +348,11 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     if (page !== 'today' || !wide) setArranging(false);
   }, [page, wide]);
   const [cal, setCalState] = useState(() => readCal(wide));
-  const setCal = useCallback((patch) => {
+  // save = false: 날짜 머리로 잠깐 연 하루 보기처럼 고른 보기가 아닌 것은 다음에 열 때 보기로 남기지 않는다(11-29 50명 점검 E08)
+  const setCal = useCallback((patch, save = true) => {
     setCalState((c) => {
       const next = { ...c, ...patch };
-      try {
+      if (save) try {
         localStorage.setItem(CAL_KEY, next.month ? 'month' : next.list ? 'list' : String(next.days));
         localStorage.setItem(CAL_DAYS_KEY, String(next.days));
       } catch {
@@ -1421,8 +1422,10 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   function snooze(task) {
     const n = snoozeTask(task.id, dateKey(addDays(today, 1)));
     setLocalTick((k) => k + 1);
+    // 오늘까지인 일은 내일 하면 늦는다 — 마감은 과제가 정한 것이라 몰래 옮기지 않고 알려만 준다(11-29 50명 점검 E15)
+    const lateTomorrow = task.due && dueAt(task.due) < addDays(today, 1);
     setSnack({
-      text: n >= 3 ? `‘${task.title}’ ${n}번 미뤘어요. ${api.fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요' : '안 해도 되는 일이면 ‘고치기’에서 삭제해도 돼요'}` : `‘${task.title}’ 내일 하기로 했어요 · 마감은 그대로예요`,
+      text: n >= 3 ? `‘${task.title}’ ${n}번 미뤘어요. ${api.fromFeed(task) ? '안 할 일이면 ‘끝내기’로 목록에서 빼도 돼요' : '안 해도 되는 일이면 ‘고치기’에서 삭제해도 돼요'}` : `‘${task.title}’ 내일 하기로 했어요 · ${lateTomorrow ? '마감이 오늘이라 내일이면 늦어요' : '마감은 그대로예요'}`,
       actionLabel: '되돌리기',
       onAction: () => (unsnoozeTask(task.id), setLocalTick((k) => k + 1)),
     });
@@ -1682,7 +1685,9 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
   // 폰 보기 고르기: 목록 · 하루 · 3일(다른 날 수를 골라 두었으면 그 수) · 7일 · 월
   const midDays = [1, 7].includes(cal.days) ? 3 : cal.days;
   const phoneViews = [['list', '목록'], ['1', '하루'], [String(midDays), `${midDays}일`], ['7', '7일'], ['month', '월']];
+  const prevView = useRef(null); // 날짜 머리로 하루 보기를 열기 전 보기(아래 focusDay)
   const pickView = (key) => {
+    prevView.current = null; // 직접 고른 보기가 새 '돌아갈 보기'
     if (key === 'list') return setCal({ list: true, month: false });
     if (key === 'month') {
       if (cal.list) setMonth({ y: date.y, m: date.m }); // 목록(오늘부터)에서는 이번 달로
@@ -1692,16 +1697,17 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     toDays(Number(key));
   };
   // 날짜 머리를 누르면 그날 하루 보기, 하루 보기에서 다시 누르면 보던 보기로(11-28 — 예전엔 메모 칸에 날짜를 적었다)
-  const prevView = useRef(null);
   const focusDay = (day) => {
     if (calDays === 1) {
-      setCal(prevView.current || { days: wide ? 7 : 3 });
+      const back = prevView.current;
+      if (back?.weekFrom) setWeekFrom(back.weekFrom); // 보던 주로(11-29 점검 E08: 돌아오면 누른 날부터 시작했다)
+      setCal(back ? { list: back.list, month: back.month, days: back.days } : { days: wide ? 7 : 3 }, false);
       prevView.current = null;
       return;
     }
-    prevView.current = { list: cal.list, month: cal.month, days: cal.days }; // 폰 월 칸을 눌러 왔으면 다시 월로(11-29 점검: 꽉 찬 날을 누르면 좁은 N일 보기로 가 읽을 수 없었다)
+    prevView.current = { list: cal.list, month: cal.month, days: cal.days, weekFrom }; // 폰 월 칸을 눌러 왔으면 다시 월로(11-29 점검: 꽉 찬 날을 누르면 좁은 N일 보기로 가 읽을 수 없었다)
     setWeekFrom(dayStart(day).toISOString());
-    setCal({ list: false, month: false, days: 1 });
+    setCal({ list: false, month: false, days: 1 }, false);
   };
 
   // 쪽마다 머리 줄에 붙는 고르기

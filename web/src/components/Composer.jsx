@@ -4,7 +4,7 @@
 // 보내기 단추 모양만 테마 몫: 입자는 흰 '남기기 →'(nine.css), 나머지는 화살표 그림.
 // seed = { text } — 달력의 '+ 일정' · '+ 할 일'이 날짜를 미리 적어 두고 칸에 초점을 준다(일정은 메모 → 팝업 → 저장, 또는 달력 빈 칸 → 일정 넣기 창으로 생긴다).
 // onFloat = 데스크탑 작은 메모 창 열기/닫기(MemoFloat.jsx, 크롬 · 엣지 PC만 — 없으면 단추도 없음), floating = 열려 있는지(단추 이름은 그대로, 눌림 aria-pressed로만).
-// waiting = 앞 메모를 살펴보는 중(AI 답 기다림) — 그동안은 보내지 않고 빈 칸에 '살펴보는 중…'(작은 창과 같게).
+// waiting = 앞 메모를 살펴보는 중(AI 답 기다림) — 그동안 보낸 글은 줄 세워 두었다가 끝나면 보낸다, 빈 칸에는 '살펴보는 중…'(작은 창과 같게).
 // inert = 이 창에 메모 팝업이 떠 있는 동안(Dashboard) — Tab이 막 뒤의 이 칸으로 나가 새 메모가 팝업을 덮지 않게.
 // onFile(file, text) = 클립 단추로 고른 사진 · 파일 하나와 칸에 쓰던 글(11-29, 카톡 나와의 채팅처럼). 없으면 단추도 없다
 import { useEffect, useRef, useState } from 'react';
@@ -36,10 +36,18 @@ export default function Composer({ onSend, onFile = null, waiting = false, seed,
     input.current?.focus();
   }, [seed]);
 
+  // 살펴보는 중에 보낸 글은 버리지 않고 줄 세워 두었다가 앞 메모가 끝나면 하나씩 보낸다(11-29 50명 점검 E16: Enter가 아무 표시 없이 무시됐다)
+  const [held, setHeld] = useState([]);
+  useEffect(() => {
+    if (waiting || !held.length) return;
+    onSend(held[0]);
+    setHeld((h) => h.slice(1));
+  }, [waiting, held]); // eslint-disable-line react-hooks/exhaustive-deps
   const send = () => {
     const value = text.trim();
-    if (!value || waiting) return;
-    onSend(value);
+    if (!value) return;
+    if (waiting) setHeld((h) => [...h, value]);
+    else onSend(value);
     setText('');
   };
 
@@ -64,7 +72,7 @@ export default function Composer({ onSend, onFile = null, waiting = false, seed,
           maxLength={1000}
           autoComplete="off"
           enterKeyHint="send"
-          placeholder={offline ? '인터넷이 끊겼어요. 연결되면 보낼 수 있어요' : waiting ? '살펴보는 중' : '예: 내일 3시 팀플'}
+          placeholder={offline ? '인터넷이 끊겼어요. 연결되면 보낼 수 있어요' : held.length ? `메모 ${held.length}개는 앞 메모를 살펴본 뒤 보내요` : waiting ? '살펴보는 중' : '예: 내일 3시 팀플'}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return;
@@ -98,7 +106,7 @@ export default function Composer({ onSend, onFile = null, waiting = false, seed,
           </button>
         )}
         {/* 누를 때 입력에서 초점을 빼지 않는다: 자판이 그대로 남아 이어 적을 수 있고, 폰 아래 탭이 그 순간 다시 나타나 단추가 밀리는 일도 없다(11-28) */}
-        <button type="submit" className="send" aria-label="메모 남기기" disabled={!text.trim() || waiting} onMouseDown={(e) => e.preventDefault()}>
+        <button type="submit" className="send" aria-label="메모 남기기" disabled={!text.trim()} onMouseDown={(e) => e.preventDefault()}>
           {nine ? '남기기' : <Icon name="send" />}
         </button>
       </form>

@@ -82,12 +82,16 @@ export default function AgendaList({ from, n, events, tasks, now, onEvent, onTas
     if (sc && kept?.from === from) sc.scrollTop = kept.top;
     else toToday();
   }, [from]);
+  // 일정이 늦게 오면 오늘 위 빈 날 묶음이 펼쳐져 오늘이 아래로 밀렸다(1차 점검 E12: 처음 열면 지난 날에 머묾) → 아직 손으로 굴리지 않았으면 오늘을 다시 맨 위로
+  useLayoutEffect(() => {
+    if (kept?.from !== from) toToday();
+  }, [blocks]); // eslint-disable-line react-hooks/exhaustive-deps
   // 오늘이 화면 밖으로 멀어지면 머리에 [오늘](11-28 달력 비교 9: 1,000 px 굴린 뒤 돌아올 단추가 없었다)
   const [away, setAway] = useState(false);
   const onScroll = () => {
     const sc = scRef.current;
     const el = todayRef.current;
-    if (sc) kept = { from, top: sc.scrollTop };
+    if (sc) kept = el && Math.abs(sc.scrollTop - el.offsetTop) < 2 ? null : { from, top: sc.scrollTop }; // 오늘 자리(처음 · [오늘])는 '굴린 자리'로 치지 않는다
     setAway(!!(sc && el) && Math.abs(sc.scrollTop - el.offsetTop) > sc.clientHeight / 2);
   };
 

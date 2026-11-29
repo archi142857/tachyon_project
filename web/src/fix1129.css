@@ -342,3 +342,13 @@ html[data-theme^='입자'] dialog .menu-list:not(.drawer-body > .menu-list) { di
   .task-list .tasks-head .segmented button { padding-inline: 8px; }
   .task-list .tasks-head .btn-text { padding-inline: 6px; }
 }
+
+/* E17 고치던 창은 바깥을 눌러도 닫히지 않고 살짝 흔든다(Sheet.jsx) */
+@keyframes sheet-nudge { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
+html dialog.sheet.nudge { animation: sheet-nudge 0.24s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { html dialog.sheet.nudge { animation: none; outline: 2px solid var(--accent-text); outline-offset: -2px; } }
+
+/* E14 할 일 줄: 제목 글자 밖(마감 줄)을 눌러도 열린다 */
+.task .body { position: relative; }
+.task .body > .title::after { content: ''; position: absolute; inset: 0; }
+.task .body .due-track { pointer-events: none; }

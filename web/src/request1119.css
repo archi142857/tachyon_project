@@ -27,8 +27,8 @@ html .today-grid[data-layout] > .ring-card { container-name: ring; position: rel
 
 /* ── 메모 쪽: 화면 오른쪽 끝에 붙던 말풍선을 가운데 읽기 좋은 폭으로, 글자는 크게 */
 @media (min-width: 900px) {
-  html[data-theme] .memo-page > .memo-card { width: min(100%, 920px); margin-inline: auto; }
-  html[data-theme] .memo-page .memo-log .bubble { font-size: 16px; line-height: 24px; }
+  html .memo-page > .memo-card { width: min(100%, 920px); margin-inline: auto; }
+  html .memo-page .memo-log .bubble { font-size: 16px; line-height: 24px; }
 }
 
 /* 칸 머리(제목 · 단추): 단추를 오른쪽에 모은다(전에는 빈 칸이 늘지 않아 '모두 지우기'가 가운데 떠 있었다) */
