@@ -388,3 +388,27 @@ html:has(.snackbar) .cal-sel-hint { bottom: 66px; }
 @media (max-width: 1023.98px) {
   html .ev .late-pill { clip: auto; overflow: hidden; width: 8px; height: 8px; top: 3px; right: 3px; padding: 0; border-radius: 50%; background: var(--danger); color: transparent; font-size: 0; line-height: 0; }
 }
+
+/* ── 11-30 사람(폰 입자 캡처 "더 보기 힘들어졌잖아"): 키가 낮은 폰에서 고리가 가장 작은 160 px로 눌리고,
+   가운데 글(최대 150 px, 다섯 줄)이 고리 안쪽 빈 곳(고리 폭의 52 %)을 넘어 입자 띠 · 시각 글 위에 겹쳤다.
+   ① 고리 쪽 아래 할 일은 화면 키에 맞춰 3 → 2 → 1개('전체 N개'는 그대로) — 고리가 먼저 자리를 갖는다
+   ② 입자 고리 가운데 글은 안쪽 폭(54cqw) 안에서만. 모든 테마: 장소는 다음 줄, 작은 고리(260 px 아래)에선 빈 시간 줄을 뺀다 */
+@media (max-width: 899.98px) and (max-height: 820px) {
+  .page-today[data-pane='ring'] .today-grid > .tasks > .pick ~ .pick ~ .pick { display: none; }
+}
+@media (max-width: 899.98px) and (max-height: 700px) {
+  .page-today[data-pane='ring'] .today-grid > .tasks > .pick ~ .pick { display: none; }
+}
+/* 뉴모피즘 · 오선지 · 태양계는 머리 · 테두리(태양계는 가운데 해)가 커서 640 px 아래에선 할 일 하나만 있어도 고리 가운데 글이 잘렸다 → 그 키에선 고리만('오늘 할 일' 칸은 그대로) */
+@media (max-width: 899.98px) and (max-height: 640px) {
+  html:is([data-theme='뉴모피즘'], [data-theme='오선지'], [data-theme='태양계']) .page-today[data-pane='ring'] .today-grid > .tasks { display: none; }
+}
+.ring-mid .mid-place { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 모든 테마: 'HH:MM–HH:MM ·' / '26동'으로 꺾이던 것 */
+.ring-wrap.nine .ring-mid :is(.mid-sub, .mid-title),
+.ring-wrap.nine .mid-title.next,
+.ring-wrap.nine .ring-mid:has(.mid-title.next) .mid-sub:not(.mid-free) { max-width: min(150px, 54cqw); }
+.ring-wrap.nine .mid-title.next { font-size: clamp(15px, 8cqw, 20px); }
+@container (max-width: 259.98px) {
+  .ring-mid .mid-free { display: none; }
+  .ring-wrap.nine .ring-mid .mid-now { display: none; } /* 윗줄은 원이 좁다: '지금 · 1시간 15분 …'으로 잘리던 것 → '1시간 15분 남음' */
+}

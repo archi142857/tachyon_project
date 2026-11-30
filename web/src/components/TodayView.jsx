@@ -212,11 +212,13 @@ export default function TodayView({ today, events, tasks, total, now, fixed = {}
             </>
           ) : head ? (
             <>
-              <span className="mid-sub">{going ? `지금 · ${span(going.to - nowMin)} 남음` : `${span(coming.from - nowMin)} 뒤`}</span>{/* 11-28 테마 점검: '다음 일정 · 5시간 52분 / 뒤'로 쪼개져 고리 위(원 윗부분은 좁다)에 겹쳤다 */}
+              <span className="mid-sub">{going ? (<><span className="mid-now">지금 · </span>{span(going.to - nowMin)} 남음</>) : `${span(coming.from - nowMin)} 뒤`}</span>{/* 11-28 테마 점검: '다음 일정 · 5시간 52분 / 뒤'로 쪼개져 고리 위(원 윗부분은 좁다)에 겹쳤다 */}
               <strong className="mid-title next">{head.ev.title}</strong>
               <span className="mid-sub num">
                 {hm(head.from)}–{hm(head.to)}
-                {head.ev.place ? ` · ${head.ev.place}` : ''}
+                {/* 장소는 따로 — 입자 고리는 작아지면 장소를 다음 줄로(fix1129.css 11-30) */}
+                {head.ev.place && <span className="sr-only"> · </span>}
+                {head.ev.place && <span className="mid-place">{head.ev.place}</span>}
               </span>
               <span className="mid-sub mid-free num">오늘 남은 빈 시간 {span(freeMinutes(busy, nowMin))}</span>
             </>
