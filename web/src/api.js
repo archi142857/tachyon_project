@@ -2,7 +2,7 @@
 // '예시로 둘러보기'(또는 주소 끝 ?example)일 때는 서버 대신 example.js의 지어낸 자료를 쓴다.
 // 시각은 schema.sql 머리말대로 '…T15:00:00+09:00', 종일 일정은 날짜만('2026-11-13').
 import { exampleAdmin } from './adminExample.js';
-import { applyExampleTidy, examplePopup, exampleTidy, makeExample } from './example.js';
+import { applyExampleTidy, exampleDelete, examplePopup, exampleTidy, makeExample } from './example.js';
 import { ME, groupDetail, groupFree, makeTogether, meetView, summary } from './togetherExample.js';
 import { CROWDED, dueThisWeek, topThree } from './tasks.js';
 import { clearTaskLocal, forgetTask, keepInMemory } from './taskLocal.js';
@@ -296,9 +296,10 @@ export async function collectFeeds() {
 /* ── 7_items (서버 세션, worker/7_items.js): 할 일·일정 읽기·고치기 ── */
 
 // eTL·구글·애플·폰 캘린더에서 온 것은 그 캘린더가 원본이다.
-// 일정: 고치면 서버가 고친 사본(새 id, edited 1)을 넣고 원본을 가린다(Tachyon에서만 바뀜). 지우기는 409.
+// 일정: 고치면 서버가 고친 사본(새 id, edited 1)을 넣고 원본을 가린다(Tachyon에서만 바뀜). 지우면 Tachyon에서만 가린다(12-04, 전에는 409).
 // 할 일: 제목·마감 고치기와 지우기는 409, done·minutes·ready·remind는 된다.
 const FEED_SOURCES = ['etl', 'google', 'apple', 'naver', 'device']; // device = 앱이 읽은 폰 캘린더, naver = 네이버 캘린더(CalDAV)
+export const FEED_NAME = { etl: 'eTL', google: '구글 캘린더', apple: '애플 캘린더', naver: '네이버 캘린더', device: '폰 캘린더' };
 // 구글 캘린더를 연동했으면(12_gcal.js) 구글 일정도 Tachyon에서 바로 고치고 지운다(구글에도 그대로 감)
 // null = 아직 모름(상태를 받기 전 · 못 받음): 고치기 창이 구글 일정에 '여기서만 바뀜' 안내를 하지 않는다(EditSheets, gcalKnown)
 let gcalOn = null;
@@ -402,17 +403,43 @@ export function deleteTask(id) {
   return call('DELETE', `/api/tasks/${encodeURIComponent(id)}`).then((r) => (forgetTask(id), r));
 }
 
-// 지우기: 메모·시간표에서 온 것과 고친 사본만 된다(캘린더에서 온 것은 서버가 409). 고친 사본을 지우면 가린 원본이 다시 보인다
-// → { ok, restored } restored = 가려 둔 옛 일정이 다시 보임(화면은 그때 되돌리기를 뺀다)
-export function deleteEvent(id) {
+// 지우기(12-04 사람: "반복되는 일정 지울 때 전체/일부"): scope 'one' = 이 일정만 · 'after' = 이 일정부터 · 'all' = 반복 모두(지난 것도).
+// 메모 · 시간표에서 온 것과 고친 사본은 지운다(고친 사본을 지우면 가린 원본이 다시 보인다). 다른 캘린더에서 온 것은 그 캘린더가 원본이라
+// Tachyon에서만 가린다(hidden — 되돌리기 = showEvents). 묶음 = 서버 worker/lib/series.js, 예시는 같은 이름 · 같은 출처
+// → { ok, ids: 화면에서 뺄 일정, hidden, deleted, restored } restored = 가려 둔 옛 일정이 다시 보임(화면은 그때 되돌리기를 뺀다)
+export function deleteEvent(id, scope = 'one') {
   if (ex) {
-    ex.events = ex.events.filter((e) => e.id !== id);
-    const hidden = ex.events.filter((e) => e.moved_to === id);
-    for (const e of hidden) e.moved_to = null;
-    ex.memos = ex.memos.map((m) => (m.event_id === id ? { ...m, event_id: null } : m));
-    return reply({ ok: true, restored: hidden.length > 0 });
+    const row = ex.events.find((e) => e.id === id);
+    const picked = !row ? [] : scope === 'one' ? [row] : exampleSeries(row).filter((e) => scope === 'all' || e.start >= row.start);
+    const hidden = picked.filter(fromFeed).map((e) => e.id);
+    const drop = new Set(picked.filter((e) => !fromFeed(e)).map((e) => e.id));
+    for (const e of picked) if (fromFeed(e)) e.moved_to = -1;
+    ex.events = ex.events.filter((e) => !drop.has(e.id));
+    const back = ex.events.filter((e) => drop.has(e.moved_to));
+    for (const e of back) e.moved_to = null;
+    ex.memos = ex.memos.map((m) => (drop.has(m.event_id) ? { ...m, event_id: null } : m));
+    return reply({ ok: true, ids: picked.map((e) => e.id), hidden, deleted: drop.size, restored: back.length > 0 });
   }
-  return call('DELETE', `/api/events/${encodeURIComponent(id)}`);
+  return call('DELETE', `/api/events/${encodeURIComponent(id)}${scope === 'one' ? '' : `?scope=${scope}`}`);
+}
+const exampleSeries = (row) => ex.events.filter((e) => e.title === row.title && e.source === row.source && !e.moved_to);
+// 반복 묶음 크기 → { count: 보이는 것 모두, after: 이 일정부터, hide: 가리기만 하는 출처인가 }. 지우기 단추가 count > 1이면 범위를 묻는다
+export function eventSeries(id) {
+  if (ex) {
+    const row = ex.events.find((e) => e.id === id);
+    const rows = row ? exampleSeries(row) : [];
+    return reply({ count: rows.length, after: rows.filter((e) => e.start >= row.start).length, hide: !!row && fromFeed(row) }, 60);
+  }
+  return call('GET', `/api/events/${encodeURIComponent(id)}/series`);
+}
+// 가린 일정을 다시 보이기(가리기의 되돌리기) → { ok, shown }
+export function showEvents(ids) {
+  if (ex) {
+    const shown = ex.events.filter((e) => ids.includes(e.id) && e.moved_to < 0);
+    for (const e of shown) e.moved_to = null;
+    return reply({ ok: true, shown: shown.length });
+  }
+  return call('POST', '/api/events/show', { ids });
 }
 
 /* ── 8_calendar_feed (서버 세션, worker/8_calendar_feed.js): 폰 달력에서 구독하는 Tachyon 주소 ── */
@@ -554,7 +581,7 @@ export function sendMemo(text, { suggest = true } = {}) {
   if (ex) {
     const memo = { id: Date.now(), text, created_at: toKstIso(new Date()), handled: 0, event_id: null };
     ex.memos.push(memo);
-    return reply({ memo, popup: suggest ? examplePopup(text) : null }, 450);
+    return reply({ memo, popup: suggest ? exampleDelete(text, ex.events) ?? examplePopup(text) : null }, 450);
   }
   return call('POST', '/api/memo', suggest ? { text } : { text, suggest: false });
 }
@@ -592,6 +619,14 @@ export function findInChats(items) {
 // changeId = 옮길 일정(popup.change.id). 주면 서버가 그 일정을 달력에서 가린다.
 // weekly = 매주 되풀이(popup.repeat가 있고 켜 둠). 서버가 학기 끝까지 주마다 넣고 { event(첫 주), repeat: 넣은 횟수 }를 준다.
 export function savePopup(memoId, fields, suggested, changeId, weekly) {
+  // 지우기 팝업(12-04): fields = { kind: 'delete', items: [{ id, scope }] } → { ids, hidden, deleted }(deleteEvent를 일정마다)
+  if (ex && fields.kind === 'delete') {
+    return Promise.all(fields.items.map((it) => deleteEvent(it.id, it.scope))).then((rs) => {
+      const memo = ex.memos.find((m) => m.id === memoId);
+      if (memo) memo.handled = 1;
+      return { ok: true, ids: rs.flatMap((r) => r.ids), hidden: rs.flatMap((r) => r.hidden), deleted: rs.reduce((n, r) => n + r.deleted, 0) };
+    });
+  }
   if (ex && fields.kind === 'task') {
     const due = fields.date && fields.date !== '?' ? `${fields.date}T${fields.time && fields.time !== '?' ? fields.time : '23:59'}:00+09:00` : null;
     const tasks = [fields, ...(fields.also ?? [])].map((t, i) => ({ id: Date.now() + i, title: t.title, due, minutes: t.minutes ?? null, ready: 1, done: 0, source: 'memo', remind: due ? fields.remind ?? null : null }));
@@ -626,15 +661,15 @@ export function tidyApply(plan) {
   return call('POST', '/api/briefing/now', { apply: plan });
 }
 
-// 팝업 취소: 메모는 메모로 남는다. 일정 팝업이면 밤 정리가 다시 읽고, 할 일 팝업(kind 'task')이면 메모로만 둔다
+// 팝업 취소: 메모는 메모로 남는다. 일정 팝업이면 밤 정리가 다시 읽고, 할 일 · 지우기 팝업(kind 'task' · 'delete')이면 메모로만 둔다
 // app = 앱이 쓴 메모의 팝업('이 시간에 넣기' · 모임 잡기) — AI가 고른 게 아니라 서버가 취소 기록(팝업 정확도)에 넣지 않는다
 export function cancelPopup(memoId, kind, app) {
   if (ex) {
-    const memo = kind === 'task' && ex.memos.find((m) => m.id === memoId);
+    const memo = kind && ex.memos.find((m) => m.id === memoId);
     if (memo) memo.handled = 1; // 서버처럼: 할 일로 넣지 않겠다고 했으니 지금 정리도 다시 내밀지 않는다
     return reply({ ok: true });
   }
-  return call('POST', `/api/memo/${encodeURIComponent(memoId)}/cancel`, kind === 'task' ? { kind, ...(app ? { app: true } : {}) } : undefined);
+  return call('POST', `/api/memo/${encodeURIComponent(memoId)}/cancel`, kind ? { kind, ...(app ? { app: true } : {}) } : undefined);
 }
 
 /* ── 6_feedback (서버 세션) ── */

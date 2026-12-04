@@ -11,8 +11,10 @@
 // popup.together = 주 달력의 다 같이 빈 시간 띠에서 잡은 모임이면 그 그룹 이름(11-13). 내 달력에만 넣는다고 알려 준다.
 // 리마인드(11-16 사람 "팝업에서 바로 리마인드 할지 말지"): 일정·할 일 모두 맨 아래 '리마인드' — 기본 꺼짐(옮길 일정에 걸어 둔 알림은 그 값), 켜면 저장 때 remind(몇 분 전)를 같이 보낸다(RemindRow).
 // source = 메신저에서 찾은 후보(11-26, chatFind.js)면 { line: 출처 줄, text: 메시지 글 } — 제목 아래에 보이고, '취소' · '메모로만' 대신 '버리기'(메모가 아직 없어서).
+// popup.kind = 'delete'(12-04 사람: "이렇게 넣으면 일정 사라지게", 메모 '…일정에서 지우기')는 '이 일정을 지울까요?' — 찾은 일정을 묶음마다 한 줄(DeletePopup).
 // popup.guessed = 사람이 안 썼는데 서버가 채운 칸 이름(AI b5fe7db: date · time · end_time · place) → 그 칸만 추천처럼 점선(사람 피드백 5, 모양은 디자인이 정하면 맞춘다).
 import { useEffect, useRef, useState } from 'react';
+import { FEED_NAME } from '../api.js';
 import { useLift } from '../lift.js';
 import { endOf, isAllDay } from '../layout.js';
 import { dayEvents, daySlots, hm } from '../slots.js';
@@ -204,7 +206,59 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing, sour
 
 // error = 이 메모의 저장 실패 글(Dashboard, 없으면 null) — 작은 창 · 가운데 창엔 스낵바가 없어 팝업 안에 보인다
 // onEditing(on) = 고치기 칸이 열렸는지(Dashboard: 그동안은 막을 눌러도 닫지 않는다 — 고친 값을 잃지 않게)
+// 지우기 팝업: popup { items: [{ id, title, start, source, count: 이것부터 앞으로 몇 번, days: 요일(0 = 일), hide: 가리기만 }], date: 메모에 쓴 날, missing: 못 찾은 낱말 }.
+// 반복 일정은 '앞으로 모두'(날을 안 썼으면 켜 둠 — 지난 것은 남는다, 날을 썼으면 그날 하나만). 다른 캘린더에서 온 것은 Tachyon에서만 지운다고 알린다
+function DeletePopup({ popup, busy, error, onSave, onCancel }) {
+  const { items, date, missing = [] } = popup;
+  const [ahead, setAhead] = useState(!date);
+  const repeats = items.some((it) => it.count > 1);
+  const feeds = [...new Set(items.filter((it) => it.hide).map((it) => FEED_NAME[it.source]))].join(' · ');
+  const weekly = (days) => days.map((d) => (d + 6) % 7).sort().map((i) => WEEKDAYS[i]).join('·');
+  return (
+    <div className="popup front" role="dialog" aria-modal="true" aria-labelledby="memo-popup-title">
+      <p className="popup-title" id="memo-popup-title">{!items.length ? '지울 일정을 찾지 못했어요' : items.length > 1 ? `일정 ${items.length}개를 지울까요?` : '이 일정을 지울까요?'}</p>
+      {items.length > 0 && (
+        <dl className="popup-rows">
+          {items.map((it, i) => (
+            <div key={it.id} className="popup-task">
+              <dt>{items.length > 1 ? `일정 ${i + 1}` : '일정'}</dt>
+              <dd>
+                {it.title}
+                <small className="popup-plan num">{ahead && it.count > 1 ? `${whenText(it.start)}부터 ${it.count}번 · 매주 ${weekly(it.days)}` : whenText(it.start)}</small>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {repeats && (
+        <label className="hint popup-move">
+          <input type="checkbox" checked={ahead} onChange={(e) => setAhead(e.target.checked)} />
+          <span>{date ? '그날부터 앞으로 모두 지우기' : '반복 일정은 앞으로 모두 지우기 · 끄면 다음 하나만'}</span>
+        </label>
+      )}
+      {feeds && <p className="hint">{feeds}에서 온 일정은 Tachyon 달력에서만 지워요. {feeds}에는 그대로 남아요.</p>}
+      {missing.length > 0 && <p className="hint">달력에서 못 찾은 말: {missing.join(', ')}. 달력에 보이는 이름대로 써 주세요.</p>}
+      {error && (
+        <p className="error" role="alert" style={{ marginTop: 6 }}>
+          {error}
+        </p>
+      )}
+      <div className="popup-actions">
+        {items.length > 0 && (
+          <button type="button" className="btn" autoFocus disabled={busy} onClick={() => onSave({ kind: 'delete', items: items.map((it) => ({ id: it.id, scope: ahead && it.count > 1 ? 'after' : 'one' })) })}>
+            지우기
+          </button>
+        )}
+        <button type="button" className="btn-text quiet" autoFocus={!items.length} disabled={busy} onClick={onCancel}>
+          메모로만
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function MemoPopup({ popup, plan, busy, error = null, onSave, onCancel, onEditing, source = null }) {
+  if (popup.kind === 'delete') return <DeletePopup popup={popup} busy={busy} error={error} onSave={onSave} onCancel={onCancel} />;
   if (popup.kind === 'task') return <TaskPopup popup={popup} plan={plan} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} source={source} />;
   return <EventPopup popup={popup} events={plan?.events} busy={busy} error={error} onSave={onSave} onCancel={onCancel} onEditing={onEditing} source={source} />;
 }

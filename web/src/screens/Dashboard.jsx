@@ -1067,6 +1067,17 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     setPopupError(null);
     try {
       const memoId = await memoForPopup();
+      if (fields.kind === 'delete') {
+        // 지우기 팝업(메모 '…일정에서 지우기', 12-04): 지운 이름을 말하고, 모두 가리기만 했으면(캘린더에서 온 것) 되돌리기 = 다시 보이기
+        const r = await api.savePopup(memoId, fields);
+        setMemos((m) => m.map((x) => (x.id === memoId ? { ...x, handled: 1 } : x)));
+        setPopup(null);
+        forgetEvent(r.ids);
+        tick();
+        const names = [...new Set(popup.popup.items.map((it) => `‘${it.title}’`))].join(' · ');
+        setSnack({ text: `${names} 삭제했어요`, ...(r.hidden.length && !r.deleted ? { actionLabel: '되돌리기', onAction: () => api.showEvents(r.hidden).then(loadEvents, undoFailed(loadEvents)) } : {}) });
+        return;
+      }
       if (fields.kind === 'task') {
         // 할 일 팝업 → 할 일 목록에 바로(걸리는 시간은 팝업의 어림, 없으면 밤 정리가 채운다). 한 메모에 여럿이면 tasks
         const { task, tasks = [task] } = await api.savePopup(memoId, fields, 'suggested' in popup ? popup.suggested : popup.popup);
@@ -1186,7 +1197,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
       return;
     }
     const app = 'suggested' in popup; // 앱이 쓴 메모의 팝업 — AI가 고른 게 아니라 팝업 정확도(취소 기록)에 넣지 않는다
-    const kind = popup.popup.kind === 'task' || app ? 'task' : undefined;
+    const kind = app ? 'task' : ['task', 'delete'].includes(popup.popup.kind) ? popup.popup.kind : undefined; // 지우기 팝업도 메모로만(밤 정리가 다시 읽지 않게)
     const last = popup;
     api.cancelPopup(popup.memoId, kind, app).catch((err) => kind && setSnack({ text: why(err, '메모로만 두지 못했어요. 밤에 Tachyon이 메모를 정리하며 할 일로 만들면 그때 삭제해 주세요') }));
     if (kind) setMemos((m) => m.map((x) => (x.id === popup.memoId ? { ...x, handled: 1 } : x)));
@@ -1452,7 +1463,8 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     setSnack({ text: `‘${task?.title ?? fields.title ?? '할 일'}’ 고쳤어요` }); // 저장됐는지 말해 준다(11-29 50명 점검 E23)
   }
 
-  /* 지우기(메모·시간표에서 온 것만). 직접 넣은 것은 지운 뒤 [되돌리기]로 같은 내용을 다시 넣는다(11-21 — 그래서 지울 때 두 번 묻지 않는다) */
+  /* 지우기. 직접 넣은 것은 지운 뒤 [되돌리기]로 같은 내용을 다시 넣는다(11-21 — 그래서 지울 때 두 번 묻지 않는다).
+     캘린더에서 온 것은 Tachyon에서만 가리고(12-04) 되돌리기 = 다시 보이기. scope = 반복 일정의 범위('one' · 'after' · 'all', EditSheets DeleteButton) */
   // id 하나 또는 여럿(매주 반복 되돌리기). 목록은 한 번만 다시 받는다(11-29 점검: 반복 횟수 × 2번 받았다)
   function forgetEvent(idOrIds) {
     const gone = new Set([].concat(idOrIds));
@@ -1461,15 +1473,17 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
     setMemos((m) => m.map((x) => (gone.has(x.event_id) ? { ...x, event_id: null } : x)));
     loadEvents();
   }
-  async function deleteEvent(event) {
-    const r = await api.deleteEvent(event.id);
+  async function deleteEvent(event, scope = 'one') {
+    const r = await api.deleteEvent(event.id, scope);
     setSheet(null);
-    forgetEvent(event.id);
+    forgetEvent(r?.ids?.length ? r.ids : event.id);
     const again = { title: event.title, place: event.place || null, ...(event.all_day ? { start: event.start.slice(0, 10), end: event.end.slice(0, 10) } : { start: event.start, end: event.end }) };
     // 메모 '일정 변경'으로 넣은 일정이면 지우면서 가려 둔 옛 일정이 다시 보인다(서버 restored) — 새로 넣는 되돌리기는 둘 다 보이게 해서 뺀다
-    const undo = event.source === 'memo' && !event.edited && !r?.restored;
+    const undo = scope === 'one' && event.source === 'memo' && !event.edited && !r?.restored;
+    const hidden = r?.hidden ?? [];
     setSnack({
-      text: `‘${event.title}’ 삭제했어요`,
+      text: `‘${event.title}’ ${{ all: '반복 일정을 모두 ', after: '이 일정부터 ' }[scope] ?? ''}삭제했어요`,
+      ...(hidden.length && !r.deleted && { actionLabel: '되돌리기', onAction: () => api.showEvents(hidden).then(loadEvents, undoFailed(loadEvents)) }),
       ...(undo && {
         actionLabel: '되돌리기',
         onAction: () =>
@@ -2277,7 +2291,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           events={allEvents}
           onClose={() => setSheet(sheet.back ?? null)}
           onEdit={() => setSheet({ event: sheet.event, edit: true })}
-          onDelete={sheet.event.source === 'memo' && !sheet.event.edited ? () => deleteEvent(sheet.event) : undefined}
+          onDelete={(scope) => deleteEvent(sheet.event, scope)}
         />
       )}
       {sheet?.event && sheet.edit && (
@@ -2288,7 +2302,7 @@ export default function Dashboard({ user, example, installPrompt, installed, ttw
           events={allEvents}
           onClose={() => setSheet(null)}
           onSave={(fields) => saveEvent(sheet.event.id, fields)}
-          onDelete={() => deleteEvent(sheet.event)}
+          onDelete={(scope) => deleteEvent(sheet.event, scope)}
         />
       )}
       {sheet?.newEvent && <EventEditSheet event={sheet.newEvent} events={allEvents} onClose={() => setSheet(null)} onSave={addEvent} />}

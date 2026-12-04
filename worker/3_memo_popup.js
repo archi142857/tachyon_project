@@ -9,6 +9,8 @@
 // 아는 일정으로 채우기(lib/known.js, AI 없이): '공수2 휴강 16일' → 내 '공학수학 2' 수업 시각·장소(popup.from),
 //       '12일 늦은 밤에 회의'처럼 시간대만 쓰면 그 시간대의 비어 있는 시간(popup.free), '운동 2시간'처럼 길이를 쓰면 그 길이로(안 쓰면 1시간),
 //       '… 16일로 변경' → 옮길 일정(popup.change). 저장 때 change_id를 주면 새 일정을 넣고 옛 일정은 가린다(events.moved_to, 구글 연동 중인 구글 일정은 그 자리에서 고침).
+// 일정 지우기(12-04 사람 "‘아큐모, 채플 일정에서 지우기’처럼 넣으면 일정 사라지게"): 끝이 지우기 말이고 앞의 글에 내 일정 이름이 있으면
+//       popup.kind = 'delete'(findDeletion, AI 없이). 저장하면 그 일정(반복이면 앞으로 모두 또는 한 번)을 지운다 — lib/series.js.
 // 매주 되풀이(11-11 사람 "매주 목요일마다 하는 걸로 메모했는데"): '매주 …'·'목요일마다' → popup.repeat = { until: 학기 끝 }.
 //       저장 때 repeat: true를 주면 그날부터 학기 끝까지 같은 요일·시각으로 주마다 한 줄씩 넣는다(ext_id 'memo:<id>', 'memo:<id>:w1' …).
 //
@@ -25,7 +27,8 @@
 //                                 prep = [{ title, minutes }] 일정 전에 끝낼 할 일(11-14) → 마감 = 일정 시작인 할 일로, 응답 tasks
 //                                 할 일: { kind: 'task', title, date, time, minutes, also, suggested, edited? } → { task, tasks }  (마감 날짜만 있으면 그날 23:59, 없으면 마감 없음)
 //                                 also = [{ title, minutes }] 같은 메모의 나머지 할 일(마감은 같게, ext_id 'memo:<id>:2' …), tasks = 넣은 할 일 모두
-//   POST   /api/memo/:id/cancel   { kind?, app? }             → { ok }            일정 팝업 취소: 메모는 남아서 밤 정리가 읽는다. 할 일 팝업 취소: 메모로만(handled = 1)
+//                                 일정 지우기: { kind: 'delete', items: [{ id, scope: 'one' | 'after' }] } → { ids, hidden, deleted } (lib/series.js removeEvents를 일정마다)
+//   POST   /api/memo/:id/cancel   { kind?, app? }             → { ok }            일정 팝업 취소: 메모는 남아서 밤 정리가 읽는다. 할 일 · 지우기 팝업 취소: 메모로만(handled = 1)
 //                                 app = true면 앱이 쓴 메모의 팝업('이 시간에 넣기' · 모임 잡기)이라 취소 기록(popup_cancel)을 남기지 않는다
 //   PATCH  /api/memo/:id          { text }                    → { memo }          글만 고치기(11-28 달력 비교 시험: 오타 하나에 모두 지우기뿐이었다). 넣은 일정 · 할 일은 그대로
 //   DELETE /api/memo/:id                                      → { ok }            붙은 파일도 지운다
@@ -41,11 +44,14 @@
 //               from: "공학수학 2"(시각·장소를 가져온 내 일정, 없으면 없음), free: "늦은 밤"(이 시간대의 빈 시간을 골랐음, 없으면 없음), change: { id, title, start, remind }(옮길 일정, 없으면 없음. remind = 그 일정의 알림 몇 분 전, 없으면 null),
 //               repeat: { until: "2026-12-14", term?: false }(매주 되풀이 메모, term: false = 종강일이 아닌 6주 뒤 끝. 넣을 다음 주가 없거나 매주가 아니면 없음), guessed: ["end_time"](사람이 안 쓴 칸, markGuessed),
 //               usual: true(free를 AI의 '보통 하는 때'로 골랐음), prep: [{ title, minutes }](일정 전에 끝낼 할 일) — 셋도 없으면 없음 }
+// 지우기 popup 모양: { kind: "delete", by: "rule", date: 쓴 날짜 또는 null, items: [{ id: 지울 첫 줄, title, start, end, source, count: 그 줄부터 앞으로 몇 번,
+//               days: 그 요일들(0 = 일), hide: 다른 캘린더에서 온 것이라 Tachyon에서만 가림 }], missing: [못 찾은 이름] }
 // 표: memos(쓰기·읽기), events·tasks(source='memo', ext_id='memo:<메모 id>' — 밤 정리와 같은 이름), log(popup_save·popup_edit·popup_cancel·llm·llm_fail)
 
 import { askJson, usageDetail } from "./llm.js";
 import { SYSTEM, SCHEMA, userMessage } from "./prompts/memo_popup.js";
-import { useKnown, suggestFree, lengthOf, useLength, partWindow } from "./lib/known.js";
+import { useKnown, suggestFree, lengthOf, useLength, partWindow, squeeze, abbreviates } from "./lib/known.js";
+import { SCOPES, hides, removeEvents, seriesKey } from "./lib/series.js";
 import { json, fail } from "./lib/http.js";
 import { isLinked } from "./12_gcal.js";
 
@@ -112,6 +118,7 @@ async function listMemos(url, env, user) {
 async function savePopup(request, env, ctx, user, memoId) {
   const body = (await request.json().catch(() => null)) ?? {};
   if (body.kind === "task") return saveTask(body, env, ctx, user, memoId);
+  if (body.kind === "delete") return saveDelete(body, env, ctx, user, memoId);
   const f = popupFields(body);
   if (!f.title || !f.date) return fail(400, "이름과 날짜를 넣어 주세요");
 
@@ -179,6 +186,28 @@ async function savePopup(request, env, ctx, user, memoId) {
   return json({ event: saved.results[0], ...(weeks.length ? { repeat: weeks.length + 1, ids } : {}), ...(tasks.length ? { tasks } : {}) }); // repeat = 넣은 횟수, tasks = 일정 전 할 일
 }
 
+/** 지우기 팝업 저장: 고른 일정마다 지우기(반복이면 scope 'after' = 그 줄부터 앞으로 모두). 메모는 handled(밤 정리가 할 일로 만들지 않게) */
+async function saveDelete(body, env, ctx, user, memoId) {
+  const items = (Array.isArray(body.items) ? body.items : []).filter((it) => Number.isInteger(it?.id) && it.id > 0).slice(0, 20);
+  if (!items.length) return fail(400, "지울 일정을 골라 주세요");
+  const memo = await env.DB.prepare("SELECT id FROM memos WHERE id = ? AND user_id = ?").bind(memoId, user.id).first();
+  if (!memo) return fail(404, NO_MEMO);
+  let linked;
+  const linkedOf = () => (linked ??= isLinked(env, user.id));
+  const out = { ids: [], hidden: [], deleted: 0 };
+  for (const it of items) {
+    const r = await removeEvents(env, user.id, it.id, SCOPES.has(it.scope) ? it.scope : "one", linkedOf);
+    if (!r) continue; // 고르는 사이 지워짐
+    out.ids.push(...r.ids);
+    out.hidden.push(...r.hidden);
+    out.deleted += r.deleted;
+  }
+  if (!out.ids.length) return fail(404, "지울 일정을 찾지 못했어요. 이미 지웠는지 달력에서 확인해 주세요");
+  await env.DB.prepare("UPDATE memos SET handled = 1 WHERE id = ? AND user_id = ?").bind(memoId, user.id).run();
+  background(ctx, writeLog(env, user.id, "popup_save", JSON.stringify({ memo_id: memoId, by: "rule", kind: "delete", n: out.ids.length })));
+  return json(out);
+}
+
 /** 할 일 팝업 저장 → tasks(source 'memo', ext_id 'memo:<id>' — 밤 정리가 만드는 것과 같은 줄이라 두 번 생기지 않는다).
  *  같은 메모의 나머지 할 일(also)은 'memo:<id>:2', ':3' …. 걸리는 시간은 팝업의 어림, 없으면 밤 정리가 채운다 */
 async function saveTask(body, env, ctx, user, memoId) {
@@ -234,9 +263,10 @@ async function cancelPopup(request, env, ctx, user, memoId) {
   const memo = await env.DB.prepare("SELECT id FROM memos WHERE id = ? AND user_id = ?").bind(memoId, user.id).first();
   if (!memo) return fail(404, NO_MEMO);
   // 할 일로 넣지 않겠다고 했으니 밤 정리도 할 일로 만들지 않는다(메모로만 남음)
-  if (body.kind === "task") await env.DB.prepare("UPDATE memos SET handled = 1 WHERE id = ? AND user_id = ?").bind(memoId, user.id).run();
+  // 지우기 팝업(kind 'delete')도 같다 — '…일정에서 지우기'를 밤 정리가 할 일로 만들지 않게
+  if (body.kind === "task" || body.kind === "delete") await env.DB.prepare("UPDATE memos SET handled = 1 WHERE id = ? AND user_id = ?").bind(memoId, user.id).run();
   // 앱이 쓴 메모의 팝업(app: true — '이 시간에 넣기' · 모임 잡기)은 AI가 고른 게 아니라 팝업 정확도(popup_cancel)에 넣지 않는다
-  if (body.app !== true) background(ctx, writeLog(env, user.id, "popup_cancel", JSON.stringify({ memo_id: memoId, kind: body.kind === "task" ? "task" : "event" })));
+  if (body.app !== true) background(ctx, writeLog(env, user.id, "popup_cancel", JSON.stringify({ memo_id: memoId, kind: body.kind === "task" || body.kind === "delete" ? body.kind : "event" })));
   return json({ ok: true });
 }
 
@@ -349,6 +379,8 @@ async function dropFiles(env, prefix) {
  * 지난 날짜 메모는 규칙(looksLikeSchedule · looksLikeTodo)처럼 그냥 메모 — 밤 정리가 읽는다.
  */
 export async function suggestEvent(env, text, now = new Date(), { ctx, userId, fetch } = {}) {
+  const del = await findDeletion(env, userId, text, now).catch(() => null); // 일정을 못 읽으면 여느 메모처럼
+  if (del) return del;
   const when = findWhen(text, now);
   if (when?.past || (!when && !worthAsking(text))) return null;
 
@@ -386,6 +418,75 @@ export async function suggestEvent(env, text, now = new Date(), { ctx, userId, f
   const until = repeatUntil(filled.date);
   // term: false = 종강일이 아니라 6주 규칙으로 정한 끝(1 · 7월 · 종강 뒤 메모) → 화면이 '(학기 끝)'을 붙이지 않는다
   return { ...filled, title, repeat: { until, ...(semesterEnd(until) === until ? {} : { term: false }) } };
+}
+
+// ── 일정 지우기 메모 ─────────────────────────────────────────────
+// '아큐모, 채플 일정에서 지우기' · '채플 삭제해 줘' · '내일 회의 취소'. 끝의 지우기 말 앞 글에 든 내 일정 이름(띄어쓰기 · 쉼표 무시, 줄임말 '공수2'도)을 찾는다.
+// 날짜를 썼으면 그날 것부터(저장 기본 = 그날 하나), 안 썼으면 앞으로의 것(기본 = 앞으로 모두). 이름이 다 맞지 않으면:
+// '일정'이라는 말을 썼으면 못 찾은 이름을 알리는 팝업, 안 썼으면 null(여느 메모 — '사진 지우기'는 할 일)
+const DELETE_END = /(?:지우기|지워\s*(?:줘|주세요|줄래|라)?|지움|삭제(?:\s*(?:하기|해\s*(?:줘|주세요)?|해|함))?|빼\s*(?:기|줘|주세요)|없애\s*(?:기|줘|주세요)|취소(?:\s*(?:하기|해\s*(?:줘|주세요)?|함))?)\s*[.!~]*\s*$/;
+const DELETE_WHERE = /\s*(?:일정|약속|스케줄|달력|캘린더)\s*(?:에서|에|은|는|을|를|도)?\s*$/;
+const DELETE_SPLIT = /[,，、·/+&]|\s+/;
+const DELETE_TAIL = /(?:이랑|랑|하고|와|과|이|가|은|는|을|를|도|좀|및|그리고)$/;
+const DELETE_DAYS = 183; // 앞으로 이만큼(폰 · 주소 캘린더 수집 기간과 같게)
+
+export async function findDeletion(env, userId, text, now = new Date()) {
+  const m = DELETE_END.exec(text);
+  if (!m || !env.DB || !userId) return null;
+  let head = text.slice(0, m.index).replace(/\s*(?:을|를|은|는|도|좀)\s*$/, "");
+  const said = DELETE_WHERE.test(head);
+  head = head.replace(DELETE_WHERE, "").replace(/\s*(?:을|를|은|는|도|좀)\s*$/, "");
+  const when = findWhen(head, now);
+  const date = when?.dateExplicit ? when.date : null;
+  const names = when ? cutSpans(head, when.spans) : head;
+  const tokens = names.split(DELETE_SPLIT).filter((w) => squeeze(w).length >= 2);
+  if (!tokens.length) return null;
+
+  const nowIso = isoKst(now);
+  const today = nowIso.slice(0, 10);
+  const from = date && date < today ? date : today;
+  const { results } = await env.DB.prepare(
+    `SELECT id, title, start, "end", source, ext_id, gcal_id FROM events
+      WHERE user_id = ? AND moved_to IS NULL AND start >= ? AND start < ? ORDER BY start LIMIT 3000`,
+  )
+    .bind(userId, from, addDays(today, DELETE_DAYS))
+    .all();
+  // 이름 찾기: 글에 통째로 든 일정 이름(긴 이름 안의 짧은 이름은 뺀다 — '고3 초청채플'이면 '채플'은 아님), 남은 낱말은 줄임말로
+  const flat = squeeze(names);
+  const titles = [...new Set(results.map((r) => r.title))];
+  let hit = titles.filter((t) => squeeze(t).length >= 2 && flat.includes(squeeze(t)));
+  hit = hit.filter((t) => !hit.some((o) => o !== t && squeeze(o).includes(squeeze(t))));
+  const missing = [];
+  for (const w of tokens) {
+    // 낱말 그대로, 안 맞으면 끝의 '랑 · 과 · 를' 같은 토씨를 뗀 것으로('요가'의 '가'처럼 이름 끝일 수도 있어 그대로 먼저)
+    const forms = [...new Set([w, w.replace(DELETE_TAIL, "")])].map(squeeze).filter((x) => x.length >= 2);
+    if (forms.some((sw) => hit.some((t) => squeeze(t).includes(sw) || sw.includes(squeeze(t))))) continue;
+    const short = forms.map((sw) => titles.filter((t) => abbreviates(sw, squeeze(t)))).find((list) => list.length === 1);
+    if (short) hit.push(short[0]);
+    else missing.push(w);
+  }
+  if (missing.length && !said) return null;
+
+  // 반복 일정은 묶음 하나로(lib/series.js seriesKey). 첫 줄 = 그 날짜의 첫 것, 날짜가 없으면 앞으로의 첫 것(오늘 것이 다 지났으면 마지막 것)
+  const groups = new Map();
+  for (const r of results) {
+    if (!hit.includes(r.title)) continue;
+    const k = `${r.source}\n${r.title}\n${seriesKey(r)}`;
+    groups.set(k, [...(groups.get(k) ?? []), r]);
+  }
+  const linked = [...groups.values()].some((g) => g[0].source === "google") && (await isLinked(env, userId));
+  const items = [];
+  for (const rows of groups.values()) {
+    const first = date ? rows.find((r) => r.start.slice(0, 10) === date) : rows.find((r) => r.start >= (r.start.length > 10 ? nowIso : today)) ?? rows.at(-1);
+    if (!first) continue; // 그날에는 없는 묶음
+    const next = rows.filter((r) => r.start >= first.start);
+    const days = [...new Set(next.map((r) => new Date(`${r.start.slice(0, 10)}T00:00:00Z`).getUTCDay()))].sort();
+    items.push({ id: first.id, title: first.title, start: first.start, end: first.end, source: first.source, count: next.length, days, hide: hides(first, linked) });
+  }
+  if (!items.length && !said) return null;
+  items.sort((a, b) => (a.start < b.start ? -1 : 1));
+  const gone = date && !items.length ? hit.map((t) => `${t}(${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일)`) : [];
+  return { kind: "delete", by: "rule", date, items: items.slice(0, 10), missing: [...missing, ...gone] };
 }
 
 /**

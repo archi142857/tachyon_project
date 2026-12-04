@@ -126,6 +126,28 @@ function taskPopup(title, date, time) {
   return { kind: 'task', title: first || '?', date, time, minutes: 30, ...(also.length ? { also } : {}), by: 'rule' };
 }
 
+// 메모 '…일정에서 지우기'(12-04): 서버 findDeletion(worker/3_memo_popup.js)의 줄인 판. 끝말이 지우기 · 삭제 · 취소 · 빼기이고
+// 다가오는 일정 이름이 글에 있으면 묶음(같은 이름 · 같은 출처)마다 다음 것 하나 + 앞으로 몇 번. ponytail: 날짜 · 줄임말 · 토씨는 읽지 않는다(서버는 읽는다)
+const DELETE_END = /(지우기|지워\s?줘|지워|삭제(해\s?줘|하기)?|취소|빼기|빼\s?줘|없애\s?줘)[.!\s]*$/;
+const FEEDS = ['etl', 'google', 'apple', 'naver', 'device'];
+export function exampleDelete(text, events, now = new Date()) {
+  if (!DELETE_END.test(text)) return null;
+  const flat = text.replace(/\s/g, '');
+  const nowIso = toKstIso(now);
+  const ahead = events.filter((e) => !e.moved_to && e.start >= (e.start.length > 10 ? nowIso : nowIso.slice(0, 10))).sort((a, b) => (a.start < b.start ? -1 : 1));
+  const hit = [...new Set(ahead.map((e) => e.title))].filter((t) => flat.includes(t.replace(/\s/g, '')));
+  const names = hit.filter((t) => !hit.some((o) => o !== t && o.includes(t))); // '일반화학 퀴즈'를 썼으면 '일반화학'은 빼기
+  if (!names.length) return /일정|약속/.test(text) ? { kind: 'delete', by: 'rule', date: null, items: [], missing: [] } : null;
+  const items = names.flatMap((title) =>
+    [...new Set(ahead.filter((e) => e.title === title).map((e) => e.source))].map((source) => {
+      const rows = ahead.filter((e) => e.title === title && e.source === source);
+      const days = [...new Set(rows.map((e) => new Date(`${e.start.slice(0, 10)}T00:00:00Z`).getUTCDay()))].sort(); // 서버처럼 0 = 일요일
+      return { id: rows[0].id, title, start: rows[0].start, end: rows[0].end, source, count: rows.length, days, hide: FEEDS.includes(source) };
+    }),
+  );
+  return { kind: 'delete', by: 'rule', date: null, items, missing: [] };
+}
+
 export function examplePopup(text, now = new Date()) {
   let rest = ` ${text} `;
   const today = kst(now);

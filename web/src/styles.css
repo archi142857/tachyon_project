@@ -124,6 +124,11 @@ h1, h2, h3, p { margin: 0; }
 a.btn, a.btn-text { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; } /* 링크로 쓰는 단추 */
 .sheet-actions { display: flex; gap: 8px; align-items: center; }
 .sheet-actions .btn { flex: 1; }
+/* 반복 일정 지우기 범위(12-04, EditSheets DeleteButton): 단추 줄 위에 한 줄을 다 쓰고, 고르는 단추는 남는 폭을 나눠 채운다 */
+.sheet-actions:has(.scope-choice) { flex-wrap: wrap; }
+.scope-choice { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.scope-choice .hint { flex: 1 0 100%; margin: 0; }
+.scope-choice .btn-text { flex: 1 1 auto; min-height: 44px; }
 @media (hover: hover) { .btn-text:hover, .icon-btn:hover { background: var(--grid); } } /* 폰은 누른 뒤 회색 면이 남지 않게 */
 .icon-btn { width: 48px; height: 48px; flex: none; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--heading); display: inline-flex; align-items: center; justify-content: center; }
 .icon-btn:disabled { color: var(--dot-off); cursor: default; background: transparent; }

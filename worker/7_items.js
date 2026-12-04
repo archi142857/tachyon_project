@@ -15,7 +15,11 @@
 //   PATCH  /api/events/:id        { important, remind, title, start, end, place } 가운데 바꿀 것만 → { event }
 //                                 시각 일정의 끝이 없으면(안 보냄·null·옛 끝이 안 맞음) 시작 + 1시간. important·remind는 합쳐 보이는 다른 줄에도 같이
 //                                 바뀐 칸이 없으면 쓰지 않고 지금 줄을 그대로, 가려진 원본(사본이 있음)은 409
-//   DELETE /api/events/:id        → { ok, restored } restored = 가려 둔 옛 일정('일정 변경' · 고친 사본의 원본)이 다시 보임
+//   DELETE /api/events/:id?scope=one|after|all  → { ok, ids, hidden, deleted, restored } (lib/series.js removeEvents, 12-04 사람 "반복되는 일정 지울 때 전체/일부")
+//                                 scope = 이 일정만(기본) · 이 일정과 그 뒤 · 반복 모두. ids = 화면에서 뺄 줄, hidden = 가리기만 한 줄(다른 캘린더에서 온 것 — 되돌리기는 show),
+//                                 restored = 가려 둔 옛 일정('일정 변경' · 고친 사본의 원본)이 다시 보임
+//   GET    /api/events/:id/series → { count, after, hide } 같은 반복 묶음의 보이는 줄 수(after = 이 일정과 그 뒤), hide = 지우면 Tachyon에서만 가림
+//   POST   /api/events/show       { ids } → { ok, shown } 가린 줄을 다시 보이기(지우기 되돌리기)
 //   GET    /api/reminders?auto=1&morning=1&wake=7  앞으로 14일 안에 울릴 알림 → { reminders: [{ id, title, body, at, kind, ref, auto? }], mornings?: [{ date, title, body, large }] }
 //                                 (11-16 사람 "하고 싶은 일정에만, 할 일·일정 모두" + 11-21 마감 임박(auto) · 아침 브리핑(morning))
 //                                 remind = 시작·마감 몇 분 전(0~1440, null = 안 함). 고치기 PATCH의 remind로 켜고 끈다(캘린더에서 온 것도 사본 없이).
@@ -23,6 +27,7 @@
 //                                 폰 앱(web/src/native.js planReminders)이 이 목록대로 알림을 잡는다. 브라우저는 알림을 띄우지 않는다
 //
 // 캘린더(eTL·구글·애플·폰)에서 온 것은 그 캘린더가 원본이다. 그 줄의 제목·시각·장소를 바꾸면 다음 수집(ICS 15분 · eTL API 약 1시간마다) 때 되돌아가고, 지우면 다시 생긴다.
+//   일정을 지우면: 줄을 지우지 않고 Tachyon에서만 가린다(lib/series.js, 12-04 전에는 409로 막았다). 그 캘린더에는 남는다.
 //   일정을 고치면: 고친 사본(source memo, ext_id 'edit:<원본 id>')을 넣고 원본은 가린다(events.moved_to, 메모의 '일정 변경'과 같은 길).
 //                  Tachyon 안에서만 바뀌고 그 캘린더는 그대로다. 사본을 지우면 원본이 다시 보인다. 사본은 응답에 edited: 1.
 //   할 일의 제목·마감, 지우기: 막는다(409). 그런 것도 바꿀 수 있는 칸: 할 일 done·minutes·ready·remind, 일정 important·remind.
@@ -37,6 +42,7 @@ import { logStatement } from './lib/log.js';
 import { isLinked } from './12_gcal.js';
 import { addDays, repeatUntil } from './3_memo_popup.js';
 import { mergeTwins, twinGroups, visibleFilter } from './lib/twins.js';
+import { SCOPES, hides, removeEvents, seriesCount, seriesOf } from './lib/series.js';
 
 const FEED_SOURCES = new Set(['etl', 'google', 'apple', 'naver', 'device']);
 const FEED_NAMES = { etl: 'eTL', google: '구글 캘린더', apple: '애플 캘린더', naver: '네이버 캘린더', device: '폰 캘린더' };
@@ -60,8 +66,10 @@ export async function handle(request, env, ctx, user) {
   const url = new URL(request.url);
   const [, , table, idPart, extra] = url.pathname.split('/'); // '' / api / tasks|events / :id
   const id = idPart === undefined ? null : Number(idPart);
-  if (extra !== undefined || (idPart !== undefined && !(Number.isInteger(id) && id > 0))) return fail(404, '없는 주소예요');
   const method = request.method;
+  if (table === 'events' && idPart === 'show' && extra === undefined && method === 'POST') return showEvents(request, env, user);
+  if (table === 'events' && extra === 'series' && method === 'GET' && Number.isInteger(id) && id > 0) return seriesInfo(env, user, id);
+  if (extra !== undefined || (idPart !== undefined && !(Number.isInteger(id) && id > 0))) return fail(404, '없는 주소예요');
 
   if (table === 'tasks') {
     if (id === null && method === 'GET') return listTasks(url, env, user);
@@ -74,7 +82,7 @@ export async function handle(request, env, ctx, user) {
     if (id === null && method === 'GET') return listEvents(url, env, user);
     if (id === null && method === 'POST') return createEvent(request, env, user);
     if (id !== null && method === 'PATCH') return patchItem(request, env, user, 'events', id);
-    if (id !== null && method === 'DELETE') return deleteItem(env, user, 'events', id);
+    if (id !== null && method === 'DELETE') return deleteEvent(url, env, user, id);
   }
   return fail(404, '없는 주소예요');
 }
@@ -243,8 +251,10 @@ async function createEvent(request, env, user) {
   const weeks = [0];
   if (body.repeat === true) for (let k = 1, until = repeatUntil(day0); addDays(day0, 7 * k) <= until; k++) weeks.push(k);
   const at = (iso, k) => iso && addDays(iso.slice(0, 10), 7 * k) + iso.slice(10);
+  // 매주 줄에는 묶음 이름표 'add:<열쇠>' · 'add:<열쇠>:w1' …(12-04, lib/series.js — 반복 모두 · 그 뒤 지우기가 묶음을 찾는다). 한 번짜리는 이름표 없음
+  const tag = weeks.length > 1 ? `add:${crypto.randomUUID()}` : null;
   const rows = await env.DB.batch([
-    ...weeks.map((k) => env.DB.prepare(`INSERT INTO events (user_id, title, start, "end", place, source, remind) VALUES (?, ?, ?, ?, ?, 'memo', ?) RETURNING ${EVENT_COLUMNS}`).bind(user.id, e.title, at(e.start, k), at(e.end, k), e.place, e.remind)),
+    ...weeks.map((k) => env.DB.prepare(`INSERT INTO events (user_id, title, start, "end", place, source, ext_id, remind) VALUES (?, ?, ?, ?, ?, 'memo', ?, ?) RETURNING ${EVENT_COLUMNS}`).bind(user.id, e.title, at(e.start, k), at(e.end, k), e.place, tag && (k ? `${tag}:w${k}` : tag), e.remind)),
     logStatement(env, user.id, 'item_add', { table: 'events', ...(weeks.length > 1 ? { weekly: weeks.length } : {}) }),
   ]);
   const made = rows.slice(0, weeks.length).map((r) => r.results[0]);
@@ -278,18 +288,35 @@ async function gcalOwn(env, user, table, row) {
 async function deleteItem(env, user, table, id) {
   const row = await env.DB.prepare(`SELECT source FROM ${table} WHERE id = ? AND user_id = ?`).bind(id, user.id).first();
   if (!row) return fail(404, GONE);
-  if (FEED_SOURCES.has(row.source) && !(await gcalOwn(env, user, table, row))) {
-    const name = FEED_NAMES[row.source];
-    return fail(409, table === 'tasks' ? `${name}에서 온 할 일은 삭제할 수 없어요. 끝낸 일은 체크해 주세요` : `${name}에서 온 일정은 ${name}에서 삭제해 주세요`);
-  }
-  const done = await env.DB.batch([
-    env.DB.prepare(`DELETE FROM ${table} WHERE id = ? AND user_id = ?`).bind(id, user.id),
-    // 메모로 '일정 변경'한 새 일정을 지우면 가려 둔 옛 일정이 다시 보인다(3_memo_popup.js)
-    ...(table === 'events' ? [env.DB.prepare('UPDATE events SET moved_to = NULL WHERE moved_to = ? AND user_id = ?').bind(id, user.id)] : []),
-    logStatement(env, user.id, 'item_delete', { table, id }),
-  ]);
-  // restored = 옛 일정이 다시 보임 → 화면은 '되돌리기'를 뺀다(되살리면 옛 일정과 둘 다 보임)
-  return json(table === 'events' ? { ok: true, restored: (done[1].meta?.changes ?? 0) > 0 } : { ok: true });
+  if (FEED_SOURCES.has(row.source)) return fail(409, `${FEED_NAMES[row.source]}에서 온 할 일은 삭제할 수 없어요. 끝낸 일은 체크해 주세요`);
+  await env.DB.batch([env.DB.prepare(`DELETE FROM ${table} WHERE id = ? AND user_id = ?`).bind(id, user.id), logStatement(env, user.id, 'item_delete', { table, id })]);
+  return json({ ok: true });
+}
+
+// 일정 지우기: 이 일정만 · 그 뒤 · 반복 모두(scope). 다른 캘린더에서 온 것은 Tachyon에서만 가린다(lib/series.js)
+async function deleteEvent(url, env, user, id) {
+  const asked = url.searchParams.get('scope');
+  const scope = SCOPES.has(asked) ? asked : 'one';
+  const r = await removeEvents(env, user.id, id, scope, () => isLinked(env, user.id));
+  if (!r) return fail(404, GONE);
+  await logStatement(env, user.id, 'item_delete', { table: 'events', id, ...(scope === 'one' ? {} : { scope, n: r.ids.length }), ...(r.hidden.length ? { hidden: r.hidden.length } : {}) }).run();
+  return json({ ok: true, ...r });
+}
+
+async function seriesInfo(env, user, id) {
+  const found = await seriesOf(env, user.id, id);
+  if (!found) return fail(404, GONE);
+  const linked = found.row.source === 'google' && (await isLinked(env, user.id));
+  return json({ ...seriesCount(found), hide: hides(found.row, linked) });
+}
+
+// 가린 줄 다시 보이기(지우기의 되돌리기). 가린 줄(moved_to 0 · -1)만 — 고친 사본에 가려진 원본은 그대로
+async function showEvents(request, env, user) {
+  const body = await readJson(request);
+  const ids = Array.isArray(body?.ids) ? body.ids.filter((x) => Number.isInteger(x) && x > 0).slice(0, 1000) : [];
+  if (!ids.length) return fail(400, '다시 보일 일정 id를 보내 주세요');
+  const r = await env.DB.prepare('UPDATE events SET moved_to = NULL WHERE user_id = ? AND moved_to IN (0, -1) AND id IN (SELECT value FROM json_each(?))').bind(user.id, JSON.stringify(ids)).run();
+  return json({ ok: true, shown: r.meta?.changes ?? 0 });
 }
 
 // ── 리마인드 · 마감 임박 · 아침 브리핑(앱이 폰 알림으로 잡는 목록) ─────────────────

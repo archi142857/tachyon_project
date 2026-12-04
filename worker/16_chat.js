@@ -53,7 +53,8 @@ async function find(request, env, ctx, user) {
     const part = items.slice(k, k + AT_ONCE);
     const popups = await Promise.all(part.map((it) => suggestEvent(env, it.text, new Date(it.at), { ctx, userId: user.id }).catch(() => null)));
     popups.forEach((popup, j) => {
-      if (popup && !isPast(popup, today)) found.push({ i: part[j].i, popup });
+      // 지우기 팝업(메모 '…일정에서 지우기', 12-04)은 남이 쓴 메시지로 내 일정을 지우지 않게 뺀다
+      if (popup && popup.kind !== 'delete' && !isPast(popup, today)) found.push({ i: part[j].i, popup });
     });
   }
   if (ctx?.waitUntil)

@@ -588,9 +588,14 @@ test('폰 캘린더·주소 수집의 겹침 확인은 (user_id, start) 색인�
     assert.ok(inner.length > 0 && inner.every((line) => /^SEARCH x .*start=\?/.test(line)), `${sql}\n${plan.join('\n')}`);
   }
   // 주소에서 사라진 일정 지우기(기간과 겹침)도 시작 범위(기간 첫날 1년 전 ~ 기간 끝)로 찾는다
-  const gone = [...seen].find((sql) => sql.includes("date(?3, '-1 year')"));
+  const gone = [...seen].find((sql) => /^\s*DELETE/.test(sql) && sql.includes("date(?3, '-1 year')"));
   const plan = env.DB.sqlite.prepare(`EXPLAIN QUERY PLAN ${gone}`).all().map((r) => r.detail).join('\n');
   assert.match(plan, /^SEARCH events USING INDEX events_user_start \(user_id=\? AND start>\? AND start<\?\)/m, plan);
+  // 가린 반복 묶음 잇기(12-04, lib/series.js HIDE_ON)도 색인으로, 가린 묶음은 한 번만 모은다(줄마다 다시 훑지 않게)
+  const hid = [...seen].find((sql) => sql.includes('WITH hid AS MATERIALIZED'));
+  const hidPlan = env.DB.sqlite.prepare(`EXPLAIN QUERY PLAN ${hid}`).all().map((r) => r.detail);
+  assert.ok(hidPlan.filter((l) => /^(SEARCH|SCAN) events\b/.test(l)).every((l) => /USING INDEX events_user_start/.test(l)), hidPlan.join('\n'));
+  assert.ok(hidPlan.includes('MATERIALIZE hid'), hidPlan.join('\n'));
 });
 
 test('eTL 주소를 처음 붙일 때 이미 마감이 지난 과제는 끝낸 것으로 넣는다(eTL 토큰이 없을 때만, 있는 줄은 그대로)', async () => {

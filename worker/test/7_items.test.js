@@ -158,7 +158,9 @@ test('캘린더에서 온 것: 체크·중요 표시는 되고, 할 일 제목 �
 
   const star = await read(await call(env, cookieA, `/api/events/${ids.class}`, { method: 'PATCH', body: { important: true } }));
   assert.equal(star.data.event.important, 1);
-  assert.equal((await call(env, cookieA, `/api/events/${ids.class}`, { method: 'DELETE' })).status, 409);
+  // 일정 지우기는 12-04부터 막지 않고 Tachyon에서만 가린다(lib/series.js — 시험은 series.test.js)
+  const hid = await read(await call(env, cookieA, `/api/events/${ids.class}`, { method: 'DELETE' }));
+  assert.deepEqual([hid.status, hid.data.hidden], [200, [ids.class]]);
 });
 
 test('캘린더에서 온 일정 고치기: 사본을 넣고 원본은 가린다. 사본을 지우면 원본이 다시 보인다', async () => {

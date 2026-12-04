@@ -1,11 +1,12 @@
 // 눌러서 고치기: 일정(이름·시간·장소·중요)과 할 일(이름·마감·걸리는 시간), 그리고 지우기.
 // eTL·구글·애플·폰 캘린더에서 온 일정도 여기서 고친다: Tachyon 안에서만 바뀌고(서버가 고친 사본을 넣고 원본을 가린다, 7_items.js)
-// 그 캘린더는 그대로다. 고친 것을 지우면 원래 일정이 다시 보인다. 캘린더에서 온 일정 자체를 지우는 것은 그 캘린더에서 한다.
+// 그 캘린더는 그대로다. 고친 것을 지우면 원래 일정이 다시 보인다. 캘린더에서 온 일정을 지우면 Tachyon에서만 가린다(12-04, 되돌리기가 있다).
+// 반복 일정(같은 이름 · 같은 반복 묶음이 둘 이상, 서버 worker/lib/series.js)을 지우면 '이 일정만 · 이 일정부터 · 모두'를 묻는다(12-04 사람: "전체/일부").
 // 다만 구글 캘린더를 연결했으면(12_gcal.js, api.js gcalOn) 구글 일정은 직접 넣은 것처럼 여기서 고치고 지운다 — 구글에도 간다(창에 그렇게 알린다).
 // 캘린더에서 온 할 일(eTL 과제)은 이름·마감을 바꿀 수 없다(서버도 막는다). 여기서 바꿀 수 있는 것: 걸리는 시간·'수업·자료 뒤'.
 // 지우기는 한 번 더 눌러야 지운다. 리마인드(11-16)는 일정·할 일 모두 — 캘린더에서 온 것도 사본 없이 켠다(서버 7_items.js remind).
-import { useState } from 'react';
-import { fromFeed, gcalKnown } from '../api.js';
+import { useEffect, useRef, useState } from 'react';
+import { FEED_NAME, eventSeries, fromFeed, gcalKnown } from '../api.js';
 import { isAllDay } from '../layout.js';
 import { WEEKDAYS, addDays, dateInput, dayStartKst, endOrHour, hhmm, isDateOnly, isoFromInputs, kst, popupTime, repeatEnd, timeInput } from '../time.js';
 const addDaysIso = (date, n) => dateInput(addDays(dayStartKst(date), n)); // 'YYYY-MM-DD' + n일
@@ -13,8 +14,6 @@ import EventForm, { eventToForm, formToEvent } from './EventForm.jsx';
 import RemindRow from './RemindRow.jsx';
 import RouteInfo, { PlaceMap } from './RouteInfo.jsx';
 import Sheet from './Sheet.jsx';
-
-const FEED_NAME = { etl: 'eTL', google: '구글 캘린더', apple: '애플 캘린더', naver: '네이버 캘린더', device: '폰 캘린더' };
 
 // 체크 줄(중요 · 수업·자료 뒤). 누를 곳 높이 44px(알림 줄과 같게)
 const CHECK_ROW = { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44 };
@@ -50,13 +49,52 @@ function useRun() {
 }
 
 // 처음 누르면 '한 번 더 누르면 지워요'(confirm)로 바뀌고, 두 번째에 지운다. once = 지운 뒤 [되돌리기]가 있는 것(직접 넣은 것)은 한 번에(11-21)
-function DeleteButton({ busy, onDelete, once = false, confirm = '한 번 더 누르면 삭제해요' }) {
+// series = 반복 묶음 크기를 묻는 함수(일정만, 창을 열 때 미리 묻는다). 둘 이상이면 누를 때 범위를 고르게 한다 — 고르는 것이 확인이라 두 번 누르지 않는다.
+// onDelete(scope): 'one' · 'after' · 'all'
+function DeleteButton({ busy, onDelete, once = false, confirm = '한 번 더 누르면 삭제해요', series }) {
   const [sure, setSure] = useState(once);
+  const [choose, setChoose] = useState(null);
+  const asked = useRef(null);
+  useEffect(() => {
+    if (series) asked.current = series().catch(() => null); // 못 물으면 지금처럼 이 일정만
+  }, []);
+  async function press() {
+    const s = await asked.current;
+    if (s?.count > 1) return setChoose(s);
+    if (sure) onDelete('one');
+    else setSure(true);
+  }
+  if (choose)
+    return (
+      <div className="scope-choice" role="group" aria-label="반복 일정 삭제">
+        <p className="hint">반복 일정이에요. 어디까지 삭제할까요?</p>
+        <button type="button" className="btn-text danger" disabled={!!busy} onClick={() => onDelete('one')}>
+          이 일정만
+        </button>
+        {choose.after > 1 && choose.after < choose.count && (
+          <button type="button" className="btn-text danger num" disabled={!!busy} onClick={() => onDelete('after')}>
+            이 일정부터 · {choose.after}개
+          </button>
+        )}
+        <button type="button" className="btn-text danger num" disabled={!!busy} onClick={() => onDelete('all')}>
+          모두 · {choose.count}개
+        </button>
+        <button type="button" className="btn-text quiet" disabled={!!busy} onClick={() => setChoose(null)}>
+          {busy === 'delete' ? '삭제하는 중' : '취소'}
+        </button>
+      </div>
+    );
   return (
-    <button type="button" className="btn-text danger" disabled={!!busy} onClick={() => (sure ? onDelete() : setSure(true))}>
+    <button type="button" className="btn-text danger" disabled={!!busy} onClick={press}>
       {busy === 'delete' ? '삭제하는 중' : sure && !once ? confirm : '삭제'}
     </button>
   );
+}
+// 일정 지우기 단추: 직접 넣은 것 · 가리기만 하는 것(캘린더에서 온 것)은 되돌리기가 있어 한 번에. 구글은 연동 상태를 알기 전엔 숨긴다(지우면 구글에서도 지워지는지 몰라서)
+function EventDeleteButton({ event, busy, run, onDelete, confirm }) {
+  if (!onDelete || !event.id || (event.source === 'google' && !gcalKnown())) return null;
+  const once = (event.source === 'memo' && !event.edited) || fromFeed(event);
+  return <DeleteButton busy={busy} once={once} confirm={confirm} series={() => eventSeries(event.id)} onDelete={(scope) => run('delete', () => onDelete(scope))} />;
 }
 
 // leg·campus·events: 수업 사이 동선(campus.js dayLegs), 캠퍼스 표, 그 주 일정(하루 동선 지도). 없으면 장소 '지도' 단추만
@@ -80,7 +118,7 @@ export function EventEditSheet({ event, leg, campus, events, onSave, onDelete, o
       <EventForm form={form} onChange={setForm} idPrefix="edit-event" autoFocus={!event.id} />
       {feed && (event.source !== 'google' || gcalKnown()) && (/* 구글 연동 상태를 아직 모르면 안내를 빼고 지우기만 숨긴다 */
         <p className="hint">
-          {FEED_NAME[event.source]}에서 온 일정이에요. 여기서 고치면 Tachyon에서만 바뀌어요. 삭제는 {FEED_NAME[event.source]}에서 해 주세요.
+          {FEED_NAME[event.source]}에서 온 일정이에요. 여기서 고치거나 삭제하면 Tachyon에서만 바뀌고, {FEED_NAME[event.source]}에는 그대로 남아요.
           {/* 11-28 달력 비교 12: 주소로 붙인 구글은 고친 것이 구글에 안 간다 — 가게 하는 길을 같이 */}
           {event.source === 'google' && ' 구글 계정을 연결하면(☰ 메뉴 → 연결 → 구글 캘린더) 여기서 고치고 지운 것이 구글에도 가요.'}
         </p>
@@ -107,9 +145,7 @@ export function EventEditSheet({ event, leg, campus, events, onSave, onDelete, o
       )}
       {!ready && (event.id || form.title.trim()) && <p className="hint">{form.title.trim() ? '시작 날짜를 골라 주세요' : '이름을 적어 주세요'}</p>}{/* 새 일정은 처음부터 꾸짖지 않는다 — 저장 단추가 꺼져 있다 */}
       <div className="sheet-actions">
-        {!feed && onDelete && (
-          <DeleteButton busy={busy} once={event.source === 'memo' && !event.edited} confirm={linked ? '한 번 더 누르면 구글 캘린더에서도 삭제해요' : undefined} onDelete={() => run('delete', onDelete)} />
-        )}
+        <EventDeleteButton event={event} busy={busy} run={run} onDelete={onDelete} confirm={linked ? '한 번 더 누르면 구글 캘린더에서도 삭제해요' : undefined} />
         <button type="button" className="btn" disabled={!!busy || !ready} onClick={save}>
           {busy === 'save' ? '저장하는 중' : '저장'}
         </button>
@@ -133,7 +169,7 @@ function whenText(event) {
   if (isAllDay(event)) return `${dayText(event.start)}${oneDay ? '' : ` ~ ${dayText(last)}`} · 하루 종일`;
   return oneDay ? popupTime(event.start, event.end) : `${dayText(event.start)} ${hhmm(event.start)} ~ ${dayText(end)} ${hhmm(end)}`;
 }
-// onDelete = 직접 넣은 일정만(지운 뒤 되돌리기가 있다): 정보 창에서 바로 한 번에 지운다(11-28 재확인: 내 일정 하나 지우는 데 세 번 눌렀다)
+// 정보 창에서도 바로 지운다(11-28 재확인: 내 일정 하나 지우는 데 세 번 눌렀다). 12-04부터 캘린더에서 온 일정 · 반복 일정도(EventDeleteButton)
 export function EventInfoSheet({ event, leg, campus, events, onEdit, onDelete, onClose }) {
   const when = whenText(event);
   const { busy, error, run } = useRun();
@@ -160,7 +196,7 @@ export function EventInfoSheet({ event, leg, campus, events, onEdit, onDelete, o
         </p>
       )}
       <div className="sheet-actions">
-        {onDelete && <DeleteButton busy={busy} once onDelete={() => run('delete', onDelete)} />}
+        <EventDeleteButton event={event} busy={busy} run={run} onDelete={onDelete} />
         <button type="button" className="btn" data-autofocus onClick={onEdit}>
           고치기
         </button>

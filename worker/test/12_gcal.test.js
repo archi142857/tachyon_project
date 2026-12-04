@@ -243,11 +243,25 @@ test('연동 중: 구글 일정도 고치기·지우기 되고 구글에 바로 
   assert.deepEqual(items.items, []);
 });
 
-test('연동 안 하면 예전 그대로: 구글 일정 지우기 409, 상태 linked false', async () => {
+test('연동 중 구글 반복 일정 모두 지우기: 날마다 줄을 지우고 반복 원본 id도 구글에 지우라고 남긴다(12-04)', async () => {
+  const { env, a, cookie, all } = await setup();
+  const ins = (gid, start) =>
+    env.DB.prepare("INSERT INTO events (user_id, title, start, source, ext_id, gcal_id) VALUES (?, '예시 반복', ?, 'google', ?, ?) RETURNING id").bind(a.id, start, gid, gid).first();
+  const first = (await ins('rec1_20261120T010000Z', '2026-11-20T10:00:00+09:00')).id;
+  await ins('rec1_20261127T010000Z', '2026-11-27T10:00:00+09:00');
+  const r = await (await call(env, cookie, `/api/events/${first}?scope=all`, { method: 'DELETE' })).json();
+  assert.deepEqual([r.ids.length, r.hidden, r.deleted], [2, [], 2]);
+  const gone = (await all('SELECT gcal_id FROM gcal_gone WHERE user_id = ? ORDER BY gcal_id', a.id)).map((x) => x.gcal_id);
+  assert.deepEqual(gone, ['rec1', 'rec1_20261120T010000Z', 'rec1_20261127T010000Z']);
+});
+
+test('연동 안 하면 구글에 안 간다: 구글 일정 지우기 = Tachyon에서만 가림(12-04 전에는 409), 상태 linked false', async () => {
   fakeGoogle();
   const { env, event, cookie } = await setup({ link: false });
   const id = (await event('예시 구글', '2026-11-19T10:00:00+09:00', null, 'google', 'uid-2@google.com')).id;
-  assert.equal((await call(env, cookie, `/api/events/${id}`, { method: 'DELETE' })).status, 409);
+  const hid = await call(env, cookie, `/api/events/${id}`, { method: 'DELETE' });
+  assert.deepEqual([hid.status, (await hid.json()).hidden], [200, [id]]);
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) n FROM gcal_gone').get().n, 0);
   assert.deepEqual(await (await call(env, cookie, '/api/gcal')).json(), { ok: true, ready: true, linked: false, live: false, error: null, pulled_at: null });
   assert.deepEqual(await (await call(env, cookie, '/api/gcal/sync', { method: 'POST' })).json(), { ok: true, ready: true, linked: false, live: false, error: null, pulled_at: null, prev: null });
 });

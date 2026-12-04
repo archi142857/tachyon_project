@@ -13,7 +13,7 @@ const CHANGE_WORDS = new RegExp(`\\s*(?:일정\\s*)?(?:(?:으로|로)\\s+)?\\S*(
 const CHANGE_AT_END = new RegExp(`${CHANGE_WORDS.source}$`); // 이름 끝의 '(으)로 변경' 꼴만
 const REGULAR = 3; // 같은 이름이 이만큼 있으면 되풀이 일정(수업·모임)
 
-const squeeze = (s) => s.replace(/[\s·ㆍ.,()[\]~-]/g, "").toLowerCase();
+export const squeeze = (s) => s.replace(/[\s·ㆍ.,()[\]~-]/g, "").toLowerCase();
 
 /** short가 full의 글자를 순서대로 골라 만든 말인가. 첫 글자는 같고 2글자 이상: '공수2' ↔ '공학수학2' */
 export function abbreviates(short, full) {

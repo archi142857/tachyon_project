@@ -188,9 +188,47 @@ describe('예시 모드 고치기도 서버 모양 { task } · { event }(일정 
       expect(done.task).toMatchObject({ id: task.id, done: 1 });
       expect(done.task.done_at).toMatch(/\+09:00$/);
       expect((await api.getDoneTasks()).tasks[0].id).toBe(task.id);
-      expect(await api.deleteEvent(event.id)).toEqual({ ok: true, restored: false }); // 가려 둔 옛 일정이 없으면 되돌리기를 그대로 둔다
+      expect(await api.deleteEvent(event.id)).toMatchObject({ ok: true, ids: [event.id], hidden: [], restored: false }); // 가려 둔 옛 일정이 없으면 되돌리기를 그대로 둔다
     } finally {
       await api.logout(); // 예시를 끝내 다른 시험에 남지 않게
+    }
+  });
+});
+
+describe('예시 모드 반복 일정 지우기 · 메모 "…일정에서 지우기"(12-04)', () => {
+  it('묶음 크기 · 이 일정부터 지우기 · 캘린더 일정은 가리기와 다시 보이기 · 지우기 팝업', async () => {
+    const api = await import('./api.js');
+    vi.useFakeTimers({ toFake: ['Date'] }); // 메모 지우기는 '지금'부터 찾는다 — 날만 고정(예시 응답의 setTimeout은 그대로)
+    vi.setSystemTime(new Date('2026-11-23T09:00:00+09:00'));
+    api.startExample(); // 월요일 9시: 시간표 '유기화학'은 이번 주 화 · 목, 다음 주 화 · 목
+    try {
+      const all = async () => (await api.getEvents('2026-11-23T00:00:00+09:00', 14)).events;
+      const chem = (await all()).filter((e) => e.title === '유기화학');
+      expect(chem).toHaveLength(4);
+      expect(await api.eventSeries(chem[1].id)).toEqual({ count: 4, after: 3, hide: false });
+      const r = await api.deleteEvent(chem[1].id, 'after');
+      expect([r.ids.length, r.deleted, r.hidden]).toEqual([3, 3, []]);
+      expect((await all()).filter((e) => e.title === '유기화학')).toHaveLength(1);
+
+      // 구글에서 온 '가족 저녁'(연동 안 함) = 가리기 → 다시 보이기
+      const dinner = (await all()).find((e) => e.title === '가족 저녁');
+      const hid = await api.deleteEvent(dinner.id);
+      expect([hid.hidden, hid.deleted]).toEqual([[dinner.id], 0]);
+      expect((await all()).some((e) => e.id === dinner.id)).toBe(false);
+      expect((await api.showEvents([dinner.id])).shown).toBe(1);
+      expect((await all()).some((e) => e.id === dinner.id)).toBe(true);
+
+      // 메모로 지우기: 이름이 글에 있고 끝말이 '지우기'면 지우기 팝업, 저장하면 메모는 처리됨
+      const { memo, popup } = await api.sendMemo('가족 저녁, 미적분학 일정에서 지우기');
+      expect(popup.kind).toBe('delete');
+      expect(popup.items.map((it) => [it.title, it.source, it.hide]).sort()).toEqual([['가족 저녁', 'google', true], ['미적분학', 'timetable', false]]);
+      const saved = await api.savePopup(memo.id, { kind: 'delete', items: popup.items.map((it) => ({ id: it.id, scope: 'after' })) });
+      expect(saved.hidden).toEqual([dinner.id]);
+      expect((await all()).filter((e) => ['가족 저녁', '미적분학'].includes(e.title)).every((e) => e.start < '2026-11-23T09:00')).toBe(true);
+      expect((await api.sendMemo('사진 지우기')).popup?.kind).not.toBe('delete'); // 일정 이름이 없으면 여느 메모
+    } finally {
+      vi.useRealTimers();
+      await api.logout();
     }
   });
 

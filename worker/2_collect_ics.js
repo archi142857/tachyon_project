@@ -41,6 +41,7 @@ import { logStatement, logAction } from './lib/log.js';
 import { dbProblem, DB_PROBLEM_REPLY } from './lib/dberror.js';
 import { fetchCalDav, CalDavError, TOO_BIG as NAVER_TOO_BIG } from './lib/caldav.js';
 import { isLinked } from './12_gcal.js';
+import { HIDE_ON } from './lib/series.js';
 
 // naver = 네이버 캘린더(11-13 컨셉, 사람 요청). 구독 주소가 없어 CalDAV로 읽는다(lib/caldav.js):
 // PUT {"naver": {"id": "네이버 아이디", "password": "애플리케이션 비밀번호"}}. 둘을 JSON으로 묶어 주소처럼 잠가 feeds.url에 둔다.
@@ -720,6 +721,20 @@ function eventStatements(env, userId, source, events, [from, to], allowDelete, {
          WHERE events.title IS NOT excluded.title OR events.start IS NOT excluded.start
             OR events."end" IS NOT excluded."end" OR events.place IS NOT excluded.place`,
       ).bind(userId, source, JSON.stringify(rows)),
+    );
+    // 반복 일정을 '그 뒤 · 모두' 지웠으면(lib/series.js HIDE_ON, 12-04) 기간이 밀려 새로 들어온 같은 묶음의 줄도 가린다.
+    // 묶음 = 같은 이름 · 같은 열쇠(폰 일정 id = '@' 앞, ICS UID = '#' 앞 — series.js seriesKey와 같게), 가린 첫 줄보다 뒤.
+    // 가린 묶음을 먼저 한 번 모아(MATERIALIZED) 줄마다 다시 훑지 않는다 — 읽기 ≈ 그 사람 그 출처 일정 수 × 2
+    const sep = source === 'device' ? '@' : '#';
+    const key = (t) => `substr(${t}ext_id, 1, instr(${t}ext_id || '${sep}', '${sep}') - 1)`;
+    list.push(
+      env.DB.prepare(
+        `WITH hid AS MATERIALIZED (SELECT title, ${key('')} AS k, min(start) AS s FROM events
+           WHERE user_id = ?1 AND source = ?2 AND moved_to = ${HIDE_ON} AND start >= date(?3, '-1 year') GROUP BY 1, 2)
+         UPDATE events SET moved_to = ${HIDE_ON}
+          WHERE user_id = ?1 AND source = ?2 AND moved_to IS NULL AND start >= ?3
+            AND EXISTS (SELECT 1 FROM hid WHERE hid.title = events.title AND hid.k = ${key('events.')} AND hid.s <= events.start)`,
+      ).bind(userId, source, from),
     );
   }
   if (allowDelete) {
