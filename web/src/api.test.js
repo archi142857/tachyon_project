@@ -226,6 +226,9 @@ describe('예시 모드 반복 일정 지우기 · 메모 "…일정에서 지�
       expect(saved.hidden).toEqual([dinner.id]);
       expect((await all()).filter((e) => ['가족 저녁', '미적분학'].includes(e.title)).every((e) => e.start < '2026-11-23T09:00')).toBe(true);
       expect((await api.sendMemo('사진 지우기')).popup?.kind).not.toBe('delete'); // 일정 이름이 없으면 여느 메모
+      // '…오늘부로 종료'(12-07): 끝남 말도 지우기 팝업, 앞으로 모두가 기본(from)
+      const stop = (await api.sendMemo('유기화학 오늘부로 종료')).popup;
+      expect([stop.kind, stop.from, stop.items.map((it) => it.title)]).toEqual(['delete', true, ['유기화학']]);
     } finally {
       vi.useRealTimers();
       await api.logout();

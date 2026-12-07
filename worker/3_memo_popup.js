@@ -44,14 +44,15 @@
 //               from: "공학수학 2"(시각·장소를 가져온 내 일정, 없으면 없음), free: "늦은 밤"(이 시간대의 빈 시간을 골랐음, 없으면 없음), change: { id, title, start, remind }(옮길 일정, 없으면 없음. remind = 그 일정의 알림 몇 분 전, 없으면 null),
 //               repeat: { until: "2026-12-14", term?: false }(매주 되풀이 메모, term: false = 종강일이 아닌 6주 뒤 끝. 넣을 다음 주가 없거나 매주가 아니면 없음), guessed: ["end_time"](사람이 안 쓴 칸, markGuessed),
 //               usual: true(free를 AI의 '보통 하는 때'로 골랐음), prep: [{ title, minutes }](일정 전에 끝낼 할 일) — 셋도 없으면 없음 }
-// 지우기 popup 모양: { kind: "delete", by: "rule", date: 쓴 날짜 또는 null, items: [{ id: 지울 첫 줄, title, start, end, source, count: 그 줄부터 앞으로 몇 번,
-//               days: 그 요일들(0 = 일), hide: 다른 캘린더에서 온 것이라 Tachyon에서만 가림 }], missing: [못 찾은 이름] }
+// 지우기 popup 모양: { kind: "delete", by: "rule", date: 쓴 날짜(from이면 지울 첫 날) 또는 null, from: true(그날부터 앞으로 끝남 — '오늘부로 종료', 아니면 없음),
+//               items: [{ id: 지울 첫 줄, title, start, end, source, count: 그 줄부터 앞으로 몇 번, days: 그 요일들(0 = 일), hide: 다른 캘린더에서 온 것이라 Tachyon에서만 가림 }],
+//               missing: [못 찾은 낱말], none: [이름은 있는데 지울 것이 없는 일정('이름(12월 7일)' — 그날 없음 · 앞으로 남은 것 없음)] }
 // 표: memos(쓰기·읽기), events·tasks(source='memo', ext_id='memo:<메모 id>' — 밤 정리와 같은 이름), log(popup_save·popup_edit·popup_cancel·llm·llm_fail)
 
 import { askJson, usageDetail } from "./llm.js";
 import { SYSTEM, SCHEMA, userMessage } from "./prompts/memo_popup.js";
 import { useKnown, suggestFree, lengthOf, useLength, partWindow, squeeze, abbreviates } from "./lib/known.js";
-import { SCOPES, hides, removeEvents, seriesKey } from "./lib/series.js";
+import { SCOPES, hides, removeEvents, sameSeries } from "./lib/series.js";
 import { json, fail } from "./lib/http.js";
 import { isLinked } from "./12_gcal.js";
 
@@ -422,34 +423,59 @@ export async function suggestEvent(env, text, now = new Date(), { ctx, userId, f
 
 // ── 일정 지우기 메모 ─────────────────────────────────────────────
 // '아큐모, 채플 일정에서 지우기' · '채플 삭제해 줘' · '내일 회의 취소'. 끝의 지우기 말 앞 글에 든 내 일정 이름(띄어쓰기 · 쉼표 무시, 줄임말 '공수2'도)을 찾는다.
-// 날짜를 썼으면 그날 것부터(저장 기본 = 그날 하나), 안 썼으면 앞으로의 것(기본 = 앞으로 모두). 이름이 다 맞지 않으면:
+// 날짜를 썼으면 그날 것(저장 기본 = 그날 하나), 안 썼으면 앞으로의 것(기본 = 앞으로 모두). 이름이 다 맞지 않으면:
 // '일정'이라는 말을 썼으면 못 찾은 이름을 알리는 팝업, 안 썼으면 null(여느 메모 — '사진 지우기'는 할 일)
+// 12-07 사람: '에클레샤 기도회, 아큐모 오늘부로 종료'도. 끝남 말(종료 · 종강 · 그만 · 중단 · 폐지 · 없어짐)이나 날짜 뒤 '부터 · 부로 · 까지(만)'는
+// 반복이 그날부터 끝난다는 말이다 → 그날(까지면 다음 날)부터 앞으로 모두가 기본. '끝'은 '오늘 것 끝남'일 수 있어 넣지 않는다
 const DELETE_END = /(?:지우기|지워\s*(?:줘|주세요|줄래|라)?|지움|삭제(?:\s*(?:하기|해\s*(?:줘|주세요)?|해|함))?|빼\s*(?:기|줘|주세요)|없애\s*(?:기|줘|주세요)|취소(?:\s*(?:하기|해\s*(?:줘|주세요)?|함))?)\s*[.!~]*\s*$/;
+const STOP_END = /(?:종료|종강|중단|폐지|해산)(?:\s*(?:됨|됐어|됐음|했어|함|해|돼|된대|래|예정|이야|임))?\s*[.!~]*\s*$|(?:그만(?:\s*(?:둠|뒀어|두기|함|할래|둘래|해))?|없어짐|없어졌어|없어진대)\s*[.!~]*\s*$/;
+const FROM_MARK = /^\s*(?:에서\s*)?(?:부로|부터)/; // 날짜 바로 뒤
+const UNTIL_MARK = /^\s*(?:까지(?:만|는)?|(?:이|가)\s*마지막(?:이고|으로|이야|임)?)(?:\s*하고)?/;
+const WEEK = /(이번|다음|담)\s*주(?=\s|,|부|까|가|이|$)/; // findWhen이 읽지 않는 '이번 주 · 다음 주'(요일 없이)
 const DELETE_WHERE = /\s*(?:일정|약속|스케줄|달력|캘린더)\s*(?:에서|에|은|는|을|를|도)?\s*$/;
 const DELETE_SPLIT = /[,，、·/+&]|\s+/;
 const DELETE_TAIL = /(?:이랑|랑|하고|와|과|이|가|은|는|을|를|도|좀|및|그리고)$/;
 const DELETE_DAYS = 183; // 앞으로 이만큼(폰 · 주소 캘린더 수집 기간과 같게)
+const NAME_DAYS = 60; // 이름은 지난 일정에서도 찾는다(이미 앞으로의 것을 지운 이름을 '못 찾음'이라 하지 않게)
 
 export async function findDeletion(env, userId, text, now = new Date()) {
-  const m = DELETE_END.exec(text);
+  const m = DELETE_END.exec(text) ?? STOP_END.exec(text);
   if (!m || !env.DB || !userId) return null;
+  const stop = !DELETE_END.test(text);
   let head = text.slice(0, m.index).replace(/\s*(?:을|를|은|는|도|좀)\s*$/, "");
   const said = DELETE_WHERE.test(head);
   head = head.replace(DELETE_WHERE, "").replace(/\s*(?:을|를|은|는|도|좀)\s*$/, "");
-  const when = findWhen(head, now);
-  const date = when?.dateExplicit ? when.date : null;
-  const names = when ? cutSpans(head, when.spans) : head;
-  const tokens = names.split(DELETE_SPLIT).filter((w) => squeeze(w).length >= 2);
-  if (!tokens.length) return null;
 
   const nowIso = isoKst(now);
   const today = nowIso.slice(0, 10);
-  const from = date && date < today ? date : today;
+  // 날짜와 그 뒤 말: on = 그날 하나, from = 그날부터 앞으로(첫 지울 날)
+  let on = null;
+  let from = null;
+  const spans = [];
+  const when = findWhen(head, now);
+  const week = !when?.dateExplicit && WEEK.exec(head);
+  if (when?.dateExplicit || week) {
+    const end = week ? week.index + week[0].length : Math.max(...when.spans.map((sp) => sp[1]));
+    const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+    const day = week ? addDays(monday, week[1] === "이번" ? 0 : 7) : when.date;
+    const after = head.slice(end);
+    const fm = FROM_MARK.exec(after);
+    const um = !fm && UNTIL_MARK.exec(after);
+    if (um) from = addDays(day, week ? 7 : 1);
+    else if (fm || stop) from = day;
+    else if (!week) on = day;
+    spans.push(...(week ? [[week.index, end]] : when.spans), [end, end + (fm ?? um ?? [""])[0].length]);
+  } else if (when) spans.push(...when.spans);
+  const names = cutSpans(head, spans);
+  const tokens = names.split(DELETE_SPLIT).filter((w) => squeeze(w).length >= 2);
+  if (!tokens.length) return null;
+  const range = stop || from !== null;
+
   const { results } = await env.DB.prepare(
     `SELECT id, title, start, "end", source, ext_id, gcal_id FROM events
       WHERE user_id = ? AND moved_to IS NULL AND start >= ? AND start < ? ORDER BY start LIMIT 3000`,
   )
-    .bind(userId, from, addDays(today, DELETE_DAYS))
+    .bind(userId, addDays(on && on < today ? on : today, -NAME_DAYS), addDays(today, DELETE_DAYS))
     .all();
   // 이름 찾기: 글에 통째로 든 일정 이름(긴 이름 안의 짧은 이름은 뺀다 — '고3 초청채플'이면 '채플'은 아님), 남은 낱말은 줄임말로
   const flat = squeeze(names);
@@ -467,26 +493,29 @@ export async function findDeletion(env, userId, text, now = new Date()) {
   }
   if (missing.length && !said) return null;
 
-  // 반복 일정은 묶음 하나로(lib/series.js seriesKey). 첫 줄 = 그 날짜의 첫 것, 날짜가 없으면 앞으로의 첫 것(오늘 것이 다 지났으면 마지막 것)
-  const groups = new Map();
+  // 지울 수 있는 줄: 그날 것(on), 아니면 아직 시작 안 한 것(그날부터면 그날 0시 뒤). 반복 일정은 묶음 하나로(lib/series.js sameSeries —
+  // 같은 이름 · 시각이면 다른 캘린더에서 온 것도 함께)
+  const open = (r) => (on ? r.start.slice(0, 10) === on : r.start >= (r.start.length > 10 ? nowIso : today) && (!from || r.start >= from));
+  const groups = [];
   for (const r of results) {
-    if (!hit.includes(r.title)) continue;
-    const k = `${r.source}\n${r.title}\n${seriesKey(r)}`;
-    groups.set(k, [...(groups.get(k) ?? []), r]);
+    if (!hit.includes(r.title) || !open(r)) continue;
+    const g = groups.find((rows) => sameSeries(rows[0], r));
+    if (g) g.push(r);
+    else groups.push([r]);
   }
-  const linked = [...groups.values()].some((g) => g[0].source === "google") && (await isLinked(env, userId));
-  const items = [];
-  for (const rows of groups.values()) {
-    const first = date ? rows.find((r) => r.start.slice(0, 10) === date) : rows.find((r) => r.start >= (r.start.length > 10 ? nowIso : today)) ?? rows.at(-1);
-    if (!first) continue; // 그날에는 없는 묶음
-    const next = rows.filter((r) => r.start >= first.start);
+  const linked = groups.some((g) => g.some((r) => r.source === "google")) && (await isLinked(env, userId));
+  const items = groups.map((rows) => {
+    const first = rows[0];
+    // 날짜 하나를 썼으면 그날 것 하나, 아니면 그날부터 앞으로 몇 번(같은 묶음의 그 뒤 줄, 그날 밖 것까지)
+    const next = on ? results.filter((r) => r.start >= first.start && sameSeries(first, r)) : rows;
     const days = [...new Set(next.map((r) => new Date(`${r.start.slice(0, 10)}T00:00:00Z`).getUTCDay()))].sort();
-    items.push({ id: first.id, title: first.title, start: first.start, end: first.end, source: first.source, count: next.length, days, hide: hides(first, linked) });
-  }
-  if (!items.length && !said) return null;
+    return { id: first.id, title: first.title, start: first.start, end: first.end, source: first.source, count: next.length, days, hide: hides(first, linked) };
+  });
   items.sort((a, b) => (a.start < b.start ? -1 : 1));
-  const gone = date && !items.length ? hit.map((t) => `${t}(${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일)`) : [];
-  return { kind: "delete", by: "rule", date, items: items.slice(0, 10), missing: [...missing, ...gone] };
+  // 이름은 찾았는데 지울 것이 없음(그날 없음 · 앞으로 남은 것 없음)
+  const md = (d) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`;
+  const none = hit.filter((t) => !items.some((it) => it.title === t)).map((t) => (on ? `${t}(${md(on)})` : from && from > today ? `${t}(${md(from)}부터)` : t));
+  return { kind: "delete", by: "rule", date: on ?? from, ...(range ? { from: true } : {}), items: items.slice(0, 10), missing, none };
 }
 
 /**

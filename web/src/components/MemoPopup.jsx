@@ -209,14 +209,15 @@ function TaskPopup({ popup, plan, busy, error, onSave, onCancel, onEditing, sour
 // 지우기 팝업: popup { items: [{ id, title, start, source, count: 이것부터 앞으로 몇 번, days: 요일(0 = 일), hide: 가리기만 }], date: 메모에 쓴 날, missing: 못 찾은 낱말 }.
 // 반복 일정은 '앞으로 모두'(날을 안 썼으면 켜 둠 — 지난 것은 남는다, 날을 썼으면 그날 하나만). 다른 캘린더에서 온 것은 Tachyon에서만 지운다고 알린다
 function DeletePopup({ popup, busy, error, onSave, onCancel }) {
-  const { items, date, missing = [] } = popup;
-  const [ahead, setAhead] = useState(!date);
+  // from = '오늘부로 종료'처럼 그날부터 끝난다는 메모(12-07) → 앞으로 모두가 기본. none = 이름은 있는데 지울 것이 남지 않은 일정
+  const { items, date, from = false, missing = [], none = [] } = popup;
+  const [ahead, setAhead] = useState(!date || from);
   const repeats = items.some((it) => it.count > 1);
   const feeds = [...new Set(items.filter((it) => it.hide).map((it) => FEED_NAME[it.source]))].join(' · ');
   const weekly = (days) => days.map((d) => (d + 6) % 7).sort().map((i) => WEEKDAYS[i]).join('·');
   return (
     <div className="popup front" role="dialog" aria-modal="true" aria-labelledby="memo-popup-title">
-      <p className="popup-title" id="memo-popup-title">{!items.length ? '지울 일정을 찾지 못했어요' : items.length > 1 ? `일정 ${items.length}개를 지울까요?` : '이 일정을 지울까요?'}</p>
+      <p className="popup-title" id="memo-popup-title">{!items.length ? (none.length ? '지울 일정이 남아 있지 않아요' : '지울 일정을 찾지 못했어요') : items.length > 1 ? `일정 ${items.length}개를 지울까요?` : '이 일정을 지울까요?'}</p>
       {items.length > 0 && (
         <dl className="popup-rows">
           {items.map((it, i) => (
@@ -237,6 +238,7 @@ function DeletePopup({ popup, busy, error, onSave, onCancel }) {
         </label>
       )}
       {feeds && <p className="hint">{feeds}에서 온 일정은 Tachyon 달력에서만 지워요. {feeds}에는 그대로 남아요.</p>}
+      {none.length > 0 && <p className="hint">지울 것이 남지 않은 일정: {none.join(', ')}. 이미 지웠거나 그 뒤로 없어요.</p>}
       {missing.length > 0 && <p className="hint">달력에서 못 찾은 말: {missing.join(', ')}. 달력에 보이는 이름대로 써 주세요.</p>}
       {error && (
         <p className="error" role="alert" style={{ marginTop: 6 }}>

@@ -125,7 +125,7 @@ test('메모 지우기: 날짜를 쓰면 그날 것, 줄임말 · 붙은 토씨,
   assert.equal((await ask('예시동아리랑 예시 저녁 예배 삭제해 줘')).items.length, 2); // '랑'은 떼고 띄어쓰기는 무시
   assert.equal((await ask('예동 빼 줘')).items[0].title, '예시 동아리'); // 줄임말(첫 글자부터 차례로)
   // '일정'이라는 말이 있으면 못 찾은 이름을 알린다. 없으면 여느 메모(할 일 '사진 지우기')
-  assert.deepEqual(await ask('예시 축구 일정에서 지우기'), { kind: 'delete', by: 'rule', date: null, items: [], missing: ['예시', '축구'] });
+  assert.deepEqual(await ask('예시 축구 일정에서 지우기'), { kind: 'delete', by: 'rule', date: null, items: [], missing: ['예시', '축구'], none: [] });
   assert.notEqual((await ask('폰 사진 지우기'))?.kind, 'delete');
   assert.notEqual((await ask('예시 아침 모임 회의록 파일 삭제'))?.kind, 'delete'); // 일정 이름 말고 다른 낱말이 남으면 지우기가 아니다
 });
@@ -136,4 +136,32 @@ test('구글 주소 일정(연동 안 함)도 이제 지우기 = 가리기(전�
   const r = await call(`/api/events/${id}`, { method: 'DELETE' });
   assert.deepEqual([r.status, r.data.hidden], [200, [id]]);
   assert.ok(!(await visible()).includes('예시 수업 11-12'));
+});
+
+test('메모 "…오늘부로 종료" · "다음 주부터 그만" · "이번 주까지만": 그날부터 앞으로 모두, 다른 캘린더의 같은 이름 · 시각도 한 묶음(12-07)', async () => {
+  const { env, user, call, visible } = await setup();
+  const ask = (text) => suggestEvent(env, text, new Date(NOW), { userId: user.id });
+  // 구글 주소 캘린더에도 같은 이름 · 시각의 아침 모임(폰 것이 끝난 뒤 이어지는 것)
+  env.DB.sqlite.prepare("INSERT INTO events (user_id, title, start, \"end\", source, ext_id) VALUES (?, '예시 아침 모임', '2026-11-23T08:00:00+09:00', '2026-11-23T09:00:00+09:00', 'google', 'u2@example.invalid')").run(user.id);
+
+  const stop = await ask('예시 아침 모임, 예시 저녁 예배 오늘부로 종료');
+  assert.deepEqual([stop.kind, stop.date, stop.from, stop.missing, stop.none], ['delete', '2026-11-09', true, [], []]);
+  assert.deepEqual(stop.items.map((it) => [it.title, it.start.slice(5, 10), it.count]), [
+    ['예시 아침 모임', '11-10', 4], // 오늘 8시는 지났다. 폰 3번 + 구글 1번
+    ['예시 저녁 예배', '11-11', 2],
+  ]);
+
+  const next = await ask('예시 저녁 예배, 예시 동아리 다음 주부터 그만');
+  assert.deepEqual([next.date, next.from, next.items.map((it) => [it.title, it.start.slice(5, 10), it.count]), next.none], ['2026-11-16', true, [['예시 저녁 예배', '11-18', 1]], ['예시 동아리(11월 16일부터)']]);
+  const until = await ask('예시 저녁 예배 이번 주까지만 하고 종료');
+  assert.deepEqual([until.date, until.items.map((it) => it.start.slice(5, 10))], ['2026-11-16', ['11-18']]);
+
+  // 저장하면 다른 캘린더 것까지 가린다. 같은 메모를 또 쓰면 앞으로 남은 것이 없다고 알린다
+  const memo = env.DB.sqlite.prepare('INSERT INTO memos (user_id, text) VALUES (?, ?) RETURNING id').get(user.id, 'x');
+  const saved = await call(`/api/memo/${memo.id}/save`, { method: 'POST', body: { kind: 'delete', items: [{ id: stop.items[0].id, scope: 'after' }] } });
+  assert.equal(saved.data.hidden.length, 4);
+  assert.deepEqual((await visible()).filter((t) => t.startsWith('예시 아침 모임')), ['예시 아침 모임 11-02', '예시 아침 모임 11-09']);
+  const again = await ask('예시 아침 모임 오늘부로 종료');
+  assert.deepEqual([again.items, again.none], [[], ['예시 아침 모임']]);
+  assert.notEqual((await ask('예시 아침 모임 회의록 정리 종료'))?.kind, 'delete'); // 일정 이름 말고 다른 낱말이 남으면 여느 메모
 });

@@ -1,6 +1,7 @@
 // 반복 일정 묶음 · 지우기 (12-04 사람: "반복되는 일정 지울 때 전체/일부 지울 수 있게", 메모 '…일정에서 지우기'로도 — 3_memo_popup.js)
 //
-// DB에는 되풀이 규칙 칸이 없다. 반복 일정은 날마다 한 줄씩이다. 묶음 = 같은 출처 · 같은 이름 · 같은 열쇠(seriesKey):
+// DB에는 되풀이 규칙 칸이 없다. 반복 일정은 날마다 한 줄씩이다. 묶음 = 같은 이름이고, 같은 출처면 같은 열쇠(seriesKey),
+// 다른 출처면 같은 시작 시각(12-07: 구글 일정이 끝난 뒤 같은 이름 · 시각의 폰 캘린더 일정이 이어져, 구글 것만 지우고 폰 것이 남았다):
 //   폰 캘린더 '<폰 일정 id>@<시작>' → 폰 일정 id          주소 캘린더(ICS) '<UID>#<반복 열쇠>' → UID
 //   구글 연동 '<id>_<날짜>' → id                          eTL API 수업 'api-class-<과목>-<날>-<시각>' → 'api-class-<과목>'
 //   메모 매주 'memo:<id>:w3' → 'memo:<id>'                달력에서 넣은 매주 'add:<열쇠>:w3' → 'add:<열쇠>'(7_items.js createEvent)
@@ -22,6 +23,11 @@ export const hides = (row, linked) => FEEDS.has(row.source) && !(row.source === 
 
 const weekday = (start) => new Date(`${start.slice(0, 10)}T00:00:00Z`).getUTCDay();
 
+const clock = (start) => (start.length > 10 ? start.slice(11, 16) : '');
+/** 같은 묶음인가(위 규칙) */
+export const sameSeries = (a, b) =>
+  a.id === b.id || (a.title === b.title && (a.source === b.source ? !a.ext_id === !b.ext_id && seriesKey(a) === seriesKey(b) : clock(a.start) === clock(b.start)));
+
 /** 묶음 열쇠(같은 출처 · 같은 이름 안에서 비교한다). 위 표 그대로 */
 export function seriesKey({ source, ext_id: ext, gcal_id, start }) {
   if (!ext) return `~${weekday(start)}|${start.slice(11, 16)}`;
@@ -37,16 +43,15 @@ const COLS = 'id, title, start, "end", source, ext_id, gcal_id, moved_to';
 
 /**
  * 그 일정과 같은 묶음의 줄(시작 순). 고친 사본에 가려 둔 원본(moved_to > 0)도 넣는다 — 함께 지우려고. 이미 가린 줄(0 · -1)은 뺀다.
- * 없는 일정이면 null. 같은 출처 · 같은 이름만 읽는다((user_id, start) 색인 안에서 그 사람 일정을 한 번 훑는다)
+ * 없는 일정이면 null. 같은 이름만 읽는다((user_id, start) 색인 안에서 그 사람 일정을 한 번 훑는다)
  */
 export async function seriesOf(env, userId, id) {
   const row = await env.DB.prepare(`SELECT ${COLS} FROM events WHERE id = ? AND user_id = ?`).bind(id, userId).first();
   if (!row) return null;
-  const { results } = await env.DB.prepare(`SELECT ${COLS} FROM events WHERE user_id = ? AND source = ? AND title = ? AND (moved_to IS NULL OR moved_to > 0) ORDER BY start`)
-    .bind(userId, row.source, row.title)
+  const { results } = await env.DB.prepare(`SELECT ${COLS} FROM events WHERE user_id = ? AND title = ? AND (moved_to IS NULL OR moved_to > 0) ORDER BY start`)
+    .bind(userId, row.title)
     .all();
-  const key = seriesKey(row);
-  return { row, rows: results.filter((r) => r.id === row.id || (!r.ext_id === !row.ext_id && seriesKey(r) === key)) };
+  return { row, rows: results.filter((r) => sameSeries(row, r)) };
 }
 
 /** 화면에 보이는 줄 수: count = 묶음 모두, after = 이 줄과 그 뒤 */
@@ -65,7 +70,7 @@ export async function removeEvents(env, userId, id, scope, linkedOf) {
     : await seriesOf(env, userId, id);
   if (!found) return null;
   const { row, rows } = found;
-  const linked = row.source === 'google' && (await linkedOf());
+  const linked = rows.some((r) => r.source === 'google') && (await linkedOf());
   const picked = scope === 'after' ? rows.filter((r) => r.start >= row.start) : scope === 'all' ? rows : [row];
   const hide = picked.filter((r) => hides(r, linked));
   const drop = picked.filter((r) => !hides(r, linked));
@@ -73,7 +78,8 @@ export async function removeEvents(env, userId, id, scope, linkedOf) {
   const copies = scope === 'one' ? [] : picked.filter((r) => r.moved_to > 0).map((r) => r.moved_to);
   const gone = [...drop.map((r) => r.id), ...copies];
   // 구글 반복 전체: 원본 id를 지우면 구글이 반복을 통째로 지운다(날마다 줄은 트리거가 따로 보내고, 이미 없으면 넘어간다 — 12_gcal.js)
-  const base = scope === 'all' && linked && row.ext_id === row.gcal_id && row.ext_id?.includes('_') ? seriesKey(row) : null;
+  const g = scope === 'all' && linked && picked.find((r) => r.source === 'google' && r.ext_id === r.gcal_id && r.ext_id?.includes('_'));
+  const base = g ? seriesKey(g) : null;
   const json = (list) => JSON.stringify(list);
   const done = await env.DB.batch([
     env.DB.prepare('UPDATE events SET moved_to = ? WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))').bind(scope === 'one' ? HIDE_ONE : HIDE_ON, userId, json(hide.map((r) => r.id))),
